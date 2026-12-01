@@ -1,0 +1,3 @@
+{
+  "extends": ["../../frontend/studio/biome.json"]
+}

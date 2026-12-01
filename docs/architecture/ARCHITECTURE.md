@@ -1,0 +1,130 @@
+# 系统设计
+
+灵脑使用 FastAPI 官方全栈模板作为唯一工程底座。Studio 位于 frontend/studio；Site 需要开发时再建立 frontend/site，共用后端。产品规则见 PRD。
+
+## 工程目录
+
+```text
+backend/app/main.py           应用入口
+backend/app/core/             配置、连接、安全、邮件发送与共享校验
+backend/app/api/main.py       路由汇总
+backend/app/api/deps.py       请求 Session 与当前用户依赖
+backend/app/api/schemas.py    共享 HTTP 响应
+backend/app/models.py         仅注册所有业务表模型
+backend/app/modules/
+  accounts/                  账号模型、校验、用户/认证路由、服务和邮件内容
+  items/                     模板示例模型、校验、路由与服务
+  system/                    健康检查与管理员邮件测试接口
+  content/                   记录与正文
+  organization/              空间、分类、标签
+  attachments/               附件
+  ingestion/                 来源与导入
+  data_management/           导出恢复的目标 Schema
+  site/                      公开内容的目标 Schema
+backend/app/alembic/          唯一迁移历史
+backend/tests/modules/        按业务组织的接口与服务测试
+backend/scripts/contracts/    目标契约生成工具
+frontend/studio/              React + Vite 工作台
+prototypes/                   静态交互原型
+```
+
+业务模块内部按需要增加 models.py、schemas.py、router.py、service.py。accounts 的认证路由和开发辅助路由分别在 auth_router.py、development_router.py；业务相关文件均在同一目录。共享邮件发送在 core/mail.py，账号邮件内容在 accounts/emails.py。不为简单操作建立通用 repository 或空文件。
+
+## 技术与运行
+
+Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、React Hook Form 与 Zod。后端使用 FastAPI、Pydantic、SQLModel、PostgreSQL、psycopg 和 Alembic。Bun 和 uv 管理工作区与根目录锁文件。
+
+开发时 Studio 和后端分别运行；Studio 生产构建输出到 backend/app/frontend，由 FastAPI 托管。Compose 配置保留在根目录，尚未进行真实容器部署验证。启动见 [开发指南](../development/DEVELOPMENT.md)。
+
+## 模型与实现范围
+
+保留模板的邮箱账号、注册、登录、用户设置、密码找回和示例 Item。认证统一使用模板 Bearer JWT，不保留另一套旧账号、刷新令牌服务或独立应用入口。
+
+记录、正文、目录标签、来源版本、导入与附件的 20 张业务表已转换为 SQLModel，保留原字段类型、约束、索引和中文备注；owner_id 统一关联模板 user.id。与 User、Item 共计 22 张表，共享 SQLModel.metadata，由只负责导入的 app/models.py 注册。只有 app/alembic 一条迁移链；新增迁移已在本机 luma 执行，22 张表已建立；旧库为空，没有搬迁业务记录。
+
+业务模块的模型和目标 Schema 已保留，目标契约生成器位于 scripts/contracts，记录保存、导入执行器、搜索及思考脉络接口仍待实现。目标规格不能当作运行时接口；账号部分以模板当前实现为准，完整业务规则分别见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
+
+## 请求与事务
+
+业务 API 使用 /api/v1 前缀。现有模板接口以运行时 OpenAPI 为准，以下保存流程是待实现的业务要求。
+
+应用使用模板 main.py；core/config.py 解析配置，core/db.py 提供数据库引擎，api/deps.py 提供请求 Session 和当前用户依赖。账号初始化归 accounts/service.py，由 app/initial_data.py 调用。
+
+请求依赖只创建和关闭 Session，不隐式提交。业务用例显式管理事务：成功提交，异常回滚。当前使用同步 psycopg 3，同步数据库路由放在线程池执行，不直接阻塞 async 事件循环。
+
+记录保存的目标流程如下，业务路由和服务尚未实现：
+
+```mermaid
+sequenceDiagram
+    participant UI as Studio
+    participant API as API 与认证
+    participant Service as 保存服务
+    participant DB as PostgreSQL
+    UI->>API: 内容修改 + expected_version
+    API->>API: 校验请求和所有者
+    API->>Service: 已授权的保存请求
+    Service->>DB: 开始事务，按 owner_id/id/version 更新
+    alt 版本匹配
+        Service->>DB: 保存正文、纯文本、归属标签及索引任务
+        Service->>DB: 增加版本，提交事务
+        Service-->>UI: 新记录版本
+    else 版本已变化
+        Service->>DB: 回滚
+        Service-->>UI: 409 version_conflict
+    end
+```
+
+- owner_id 来源于有效会话，不接受客户端指定。数据库复合外键是关联防错，不能替代查询和接口权限检查。
+- 正文、plain_text、version、updated_at 和对应索引任务同事务保存，数据库不会自动维护这些业务字段。
+- JSONB 更新赋予新值；当前未配置嵌套 JSON 原地修改追踪。
+- 版本号只用于并发控制，不提供编辑历史恢复。
+- 外部文件写入不能与 PostgreSQL 共用事务，使用上传状态、失败重试和孤儿清理协调。
+
+请求与响应见 [业务 API 规格](API-TARGET.md)，字段、外键和索引见 [数据库设计](DATABASE-TARGET.md)。
+
+## 内容采集
+
+主动记录和外部导入遵循统一来源契约，保留所有者、输入类型、幂等标识、原始时间、载荷引用和权限。Studio 输入可以同步保存；普通编辑不重新跑外部解析。
+
+```mermaid
+flowchart LR
+    Input[Studio / 文件 / URL / ChatGPT 导出] --> Source[来源身份与版本]
+    Source --> Raw[原始资料与附件]
+    Source --> Job[导入批次与输入项]
+    Raw --> Run[处理尝试 / 解析器版本]
+    Job --> Run
+    Run --> Normal[不可变解析结果]
+    Normal --> Validate[清洗与结构校验]
+    Validate --> Content[可编辑记录]
+    Content --> Index[按内容版本建立索引任务]
+    Index --> Search[搜索投影]
+    Index -. 后续阶段 .-> Vector[分块与向量检索]
+```
+
+| 数据 | 职责 |
+| --- | --- |
+| Source / SourceVersion | 来源身份、输入版本、原始时间和校验摘要 |
+| RawAsset / Attachment | 文件、JSON 或网页快照及其内部存储引用 |
+| ImportJob / ImportItem | 批次与单项状态，允许部分成功 |
+| IngestionRun | 每次尝试的解析器、版本、配置、阶段、错误与租约 |
+| NormalizedDocument | 某次处理生成的规范结果，与用户正文分开 |
+| Content / ContentBody | 用户可修改的笔记，以 Tiptap JSON 为正文权威格式 |
+| ContentSource / IndexJob | 原文引用及可重建的搜索投影任务 |
+
+原始资料和解析结果不随用户编辑改写。重新导入创建输入版本，重新处理创建新尝试；已有笔记先产生候选结果，经用户确认并校验当前版本后应用，不静默覆盖。
+
+幂等请求复用结果，部分失败保留原件与成功项。接收文件与解析完成分别反馈；URL 不能一概用作全局唯一键，外部身份规则按适配器确定。适配顺序为 Markdown/附件、URL、ChatGPT、DOCX/PDF；解析器在接入前验证许可与资源消耗。
+
+索引任务按内容版本领取，租约 token、到期时间与状态同时更新。完成前复查 token、到期时间和内容版本，旧结果不能覆盖新版。删除记录后旧任务不能重新暴露内容，引用归零的文件才允许回收。
+
+采集执行器验收应覆盖：输入重试与中断不重复生成、解析升级保留旧版本、重新导入识别变化、部分失败和缺失附件有反馈、编辑与重解析并发冲突、删除后的索引和引用清理。
+
+Site 发布阶段须分别保存私人编辑内容与上次成功发布的公开版本。普通自动保存只更新私人记录；所有者预览并执行「更新发布」后才替换公开版本。公开查询从已发布版本读取，不能直接返回当前编辑正文。公开版本及其附件范围的持久化结构在 Site 阶段设计。
+
+V1.0 Release 提供人工思考主题与成员关系。主题引用现有记录，支持多主题归属和按时间回看，默认私有。对应模块、表与接口尚未实现，不将普通关联图作为主题对象替代。中英文界面、响应式阅读和基础编辑由正式前端承接，用户原文不自动翻译。
+
+## 认证与数据权限
+
+当前登录、注册、找回密码与用户管理统一沿用模板。User 是唯一账号模型，JWT 与密码哈希使用 core/security.py，业务接口通过 api/deps.py 校验当前用户。前端仍使用模板认证流程，服务端刷新 Cookie 与会话撤销没有作为第二套认证保留。
+
+私人数据按当前用户隔离，不能接受客户端任意指定 owner_id。数据库复合外键约束关联归属，不能替代查询授权。未来若扩展会话机制，应在现有账号体系内实现，并同步客户端和接口契约。
