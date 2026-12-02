@@ -1,119 +1,115 @@
-# FastAPI Project - Frontend
+# Studio 前端开发
 
-The frontend is built with [Vite](https://vitejs.dev/), [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router), [Tailwind CSS](https://tailwindcss.com/), and [shadcn/ui](https://ui.shadcn.com/).
+Studio 使用 [Vite](https://vitejs.dev/)、[React](https://react.dev/)、[TypeScript](https://www.typescriptlang.org/)、[TanStack Query](https://tanstack.com/query)、[TanStack Router](https://tanstack.com/router)、[Tailwind CSS](https://tailwindcss.com/) 和 [shadcn/ui](https://ui.shadcn.com/)。
 
-## Requirements
+## 环境要求
 
-- [Bun](https://bun.sh/)
+安装 [Bun](https://bun.sh/)。依赖由仓库根目录的 Bun 工作区统一管理，保留现有根目录布局。
 
-## Quick Start
+## 快速启动
 
-From the project root, install the dependencies and start the frontend development server:
+在项目根目录安装依赖并启动前端：
 
 ```bash
 bun install
 bun run dev
 ```
 
-Then open <http://localhost:5173/> in your browser.
+浏览器打开 <http://localhost:5173/>。
 
-Run `uv run bash scripts/prestart.sh` and `uv run fastapi dev` from the `backend` directory, with PostgreSQL running in Docker Compose. See [../development.md](../development.md) for the complete setup.
+后端与数据库的启动方式见 [开发指南](../../docs/development/DEVELOPMENT.md)。已有本机 PostgreSQL 时不需要 Docker；使用 Compose 时，可在 `backend` 目录执行 `uv run bash scripts/prestart.sh` 和 `uv run fastapi dev`，执行初始化前先核对数据库目标。
 
-To serve the frontend with FastAPI, run `bun run build` from the `frontend/studio` directory and open `http://localhost:8000`.
+如果需要由 FastAPI 托管页面，在 `frontend/studio` 目录执行 `bun run build`，再访问 `http://localhost:8000`。
 
-Check `frontend/studio/package.json` to see the other available commands.
+其他命令见当前目录的 `package.json`。
 
-## Removing the Frontend
+## 基于模板构建纯后端项目
 
-If you are developing an API-only app and want to remove the frontend, you can do it easily:
+灵脑保留 Studio，不执行本节操作。若将来将模板另用于纯 API 项目，需要一起调整以下位置：
 
-- Remove the `./frontend/studio` directory.
+- 移除 `frontend/studio`。
+- 移除 `backend/app/main.py` 中的 `app.frontend()`。
+- 移除 `backend/Dockerfile` 的前端构建阶段和 `COPY --from=frontend-build`。
+- 移除 `compose.override.yml` 中的 `playwright` 服务。
+- 同步根工作区、脚本和 CI 对该前端的引用，避免留下失效路径。
 
-- In the `backend/app/main.py` file, remove the `app.frontend()` call.
+## 生成接口客户端
 
-- In the `backend/Dockerfile` file, remove the frontend build stage and the `COPY --from=frontend-build` instruction.
+### 使用工程脚本
 
-- In the `compose.override.yml` file, remove the `playwright` service.
-
-Done, you now have an API-only app. 🤓
-
-## Generate Client
-
-### Automatically
-
-- From the project root, run the script:
+在项目根目录运行：
 
 ```bash
 bash ./scripts/generate-client.sh
 ```
 
-- Commit the changes.
+检查生成结果，再按需要提交。该脚本根据后端的运行时 OpenAPI 生成客户端，不使用尚未实现的目标业务契约。
 
-### Manually
+### 手动生成
 
-- Make sure the backend is running.
-
-- Download the OpenAPI JSON file from `http://localhost:8000/api/v1/openapi.json` and copy it to a new file `openapi.json` at the root of the `frontend/studio` directory.
-
-- To generate the frontend client, run:
+1. 启动后端。
+2. 从 `http://localhost:8000/api/v1/openapi.json` 获取 OpenAPI JSON，保存为 `frontend/studio/openapi.json`。
+3. 在 `frontend/studio` 目录执行：
 
 ```bash
 bun run generate-client
 ```
 
-- Commit the changes.
+4. 检查并提交生成的客户端变更。
 
-Regenerate the client whenever backend changes affect the OpenAPI schema.
+后端改动影响 OpenAPI 时，应重新生成客户端，不手工修改生成文件。
 
-## Using a Remote API
+## 使用远程后端
 
-By default, the built frontend uses the same origin as the FastAPI app. If you want to use a remote API while running the Vite development server, you can set the environment variable `VITE_API_URL` to the URL of the remote API. For example, you can set it in the `frontend/studio/.env` file:
+构建后的前端默认与 FastAPI 同源。使用 Vite 开发服务器时，可在 `frontend/studio/.env` 中指定远程后端地址：
 
 ```env
 VITE_API_URL=https://my-domain.example.com
 ```
 
-Then, when you run the frontend, it will use that URL as the base URL for the API.
+重启前端开发服务器后，该地址会作为 API 请求的基础地址。前后端来源不同时，还需与后端允许的跨域来源一致。
 
-## Code Structure
+## 代码目录
 
-The frontend code is structured as follows:
+| 路径 | 内容 |
+| --- | --- |
+| `frontend/studio/src` | 前端源码 |
+| `frontend/studio/public` | 静态资源 |
+| `frontend/studio/src/client` | 根据 OpenAPI 生成的客户端 |
+| `frontend/studio/src/components` | 页面与通用组件，`ui` 子目录存放基础 UI 组件 |
+| `frontend/studio/src/hooks` | 自定义 Hook |
+| `frontend/studio/src/lib` | 共享工具 |
+| `frontend/studio/src/routes` | 页面与路由 |
 
-- `frontend/studio/src` - The main frontend code.
-- `frontend/studio/public` - Static assets.
-- `frontend/studio/src/client` - The generated OpenAPI client.
-- `frontend/studio/src/components` - The components of the frontend, including the shadcn/ui components in `frontend/studio/src/components/ui`.
-- `frontend/studio/src/hooks` - Custom hooks.
-- `frontend/studio/src/lib` - Shared frontend utilities.
-- `frontend/studio/src/routes` - The frontend routes and pages.
+## Playwright 端到端测试
 
-## End-to-End Testing with Playwright
-
-The frontend includes initial end-to-end tests using Playwright. To run the tests, you need to have the Docker Compose stack running. Start the stack with the following command:
+项目保留 Playwright 端到端用例。先启动测试所需的后端和数据库；模板提供以下 Compose 启动命令，在根目录运行：
 
 ```bash
 docker compose run --rm backend bash scripts/prestart.sh
 docker compose up -d --wait backend
 ```
 
-Then, you can run the tests with the following command:
+以下测试命令在 `frontend/studio` 目录运行：
 
 ```bash
 bunx playwright test
 ```
 
-You can also run your tests in UI mode to see the browser and interact with it running:
+使用可视化界面调试：
 
 ```bash
 bunx playwright test --ui
 ```
 
-To stop and remove the Docker Compose stack and clean the data created in tests, use the following command:
+测试配置中的账号创建和清理可能写入数据。应使用测试专用环境，不能对日常使用或生产数据库直接运行。此前只完成了用例收集，不代表完整浏览器流程已经通过。
+
+结束后，如需删除测试专用 Compose 服务及数据卷，回到根目录执行：
 
 ```bash
 docker compose down -v
 ```
 
-To update the tests, navigate to the tests directory and modify the existing test files or add new ones as needed.
+`-v` 会删除数据卷，仅用于确认可丢弃的测试数据环境。
 
-For more information on writing and running Playwright tests, refer to the official [Playwright documentation](https://playwright.dev/docs/intro).
+在当前目录 `tests` 中修改或新增用例。更多编写和运行方式见 [Playwright 文档](https://playwright.dev/docs/intro)。

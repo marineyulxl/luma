@@ -1,4 +1,4 @@
-# 灵脑 Studio · DESIGN
+# 灵脑 Studio 设计规范
 
 本文说明 Studio 的页面职责、交互和视觉参考，功能范围与验收依据 [PRD](../product/PRD.md)。[Studio 原型](../../prototypes/studio/index.html) 用于查看现有界面，具体差异见下节。
 

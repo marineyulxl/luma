@@ -2,7 +2,7 @@
 
 # 灵脑 / Luma：个人数字第二大脑的开源项目与采集架构深度研究
 
-## Executive Summary
+## 调研摘要
 
 **[已核实事实]** 本次研究以 2026 年 11 月 13 日为时间点，重点核验了 Dotstell、AFFiNE、Mimir、Life OS、Blinko、Memos，以及 MDX 方向的 MDMX / MDXEditor。前面讨论中有几项信息需要纠正：Dotstell 目前 GitHub 仅约 **5 Stars**，并不是成熟社区项目；Mimir `mimir-foundation/mimir` 目前也只有约 **5 Stars / 42 commits**，属于非常早期项目；Life OS `karim-coder/life-os` 约 **9 Stars / 41 commits**；而 AFFiNE、Memos、Blinko 分别约有 **74.4k、64.4k、11.2k Stars**，成熟度明显高一个数量级。citeturn279146search0turn475867view0turn963688search3turn803814search9turn504803view3turn504803view2
 

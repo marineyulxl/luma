@@ -87,6 +87,9 @@ Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>�
 | 环境、运行与构建 | [开发指南](docs/development/DEVELOPMENT.md) |
 | 测试范围与验证结果 | [测试与验收](docs/development/TESTING.md) |
 | 容器部署 | [Docker Compose 部署](deployment-docker-compose.md) |
+| 模板历史版本变化 | [发布说明](release-notes.md) |
 | 关键问题与文档变更 | [Q&A](docs/QA.md) / [变更记录](docs/CHANGELOG.md) |
 
 `*-TARGET.md` 保留完整业务规格，不代表所有接口已经实现。业务模型已并入模板 SQLModel 和迁移链；入口、配置、账号、迁移和测试均只维护一套。旧账号与业务数据没有搬迁，业务接口实现范围见 API 文档。
+
+发布说明保留上游模板的版本历史，正文已翻译为中文；`Release Notes`、`Latest Changes` 及分类标题是发布工具识别标记，保留英文。该历史不代表灵脑已实现相应功能。
