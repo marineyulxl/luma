@@ -4,7 +4,7 @@
 
 ## 环境与依赖
 
-使用 Python 3.14、uv、Bun 和本机 PostgreSQL；本地开发不要求 Docker。后端从 backend 目录读取根目录 .env，不使用旧项目的环境文件。
+使用 Python 3.14、uv、Bun 和本机 PostgreSQL；日常开发使用本机前后端和本机 PostgreSQL，支持代码热更新；Docker 用于部署及容器验证，日常无需启动。后端从 backend 目录读取根目录 .env，不使用旧项目的环境文件。
 
 ```powershell
 uv sync --all-packages --locked
@@ -23,7 +23,7 @@ uv run alembic upgrade head
 uv run python app/initial_data.py
 ```
 
-initial_data.py 根据 FIRST_SUPERUSER 和 FIRST_SUPERUSER_PASSWORD 创建首次管理员；普通用户仍可注册。
+initial_data.py 根据 FIRST_SUPERUSER 和 FIRST_SUPERUSER_PASSWORD 创建首次管理员；当前不开放公开注册。
 
 ## 启动
 

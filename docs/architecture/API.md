@@ -16,8 +16,10 @@
 
 | 方法与路径 | 输入 | 结果 |
 | --- | --- | --- |
-| POST /api/v1/login/access-token | 表单 username（邮箱）、password | 返回 Access Token，设置刷新 Cookie |
+| POST /api/v1/login/access-token | 表单 username（自定义账号，兼容旧邮箱）、password | 返回 Access Token，设置刷新 Cookie |
 | POST /api/v1/login/refresh | 刷新 Cookie | 返回新 Access Token，轮换刷新 Cookie；无效返回 401 |
 | POST /api/v1/login/logout | 刷新 Cookie | 撤销会话并清除 Cookie；重复退出成功 |
 
 以上三项要求 Origin 与 FRONTEND_HOST 一致，否则返回 403。会话存储与期限见 [系统设计](ARCHITECTURE.md)。业务接口使用 Authorization: Bearer；无效、过期或已撤销的会话返回 401，权限不足返回 403。
+
+当前不提供公开注册接口 /api/v1/users/signup，账号由管理方式创建。登录使用账号与密码，兼容已有邮箱账号。

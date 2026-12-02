@@ -38,7 +38,7 @@ Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、Reac
 
 ## 模型与实现范围
 
-保留模板的邮箱账号、注册、登录、用户设置、密码找回和示例 Item。认证采用双 Token：Access Token 为 15 分钟 JWT，仅存前端内存；Refresh Token 为随机令牌，通过 HttpOnly、SameSite=Strict Cookie 传递，生产启用 Secure。数据库 auth_session 只保存刷新令牌 SHA-256 摘要，会话绝对有效期 30 天。刷新时持行锁轮换令牌，旧令牌失效；退出撤销当前会话，修改或重置密码、停用账号撤销该用户全部会话。业务请求校验 JWT 及对应会话，撤销立即生效。
+账号使用独立 username 与密码，不要求邮箱；公开注册页面和接口已移除。username 转小写保存并唯一，email 可为空；旧邮箱账号保留兼容登录。登录页不提供邮件找回入口，底层邮件恢复接口保留兼容。保留用户设置和示例 Item。认证采用双 Token：Access Token 为 15 分钟 JWT，仅存前端内存；Refresh Token 为随机令牌，通过 HttpOnly、SameSite=Strict Cookie 传递，生产启用 Secure。数据库 auth_session 只保存刷新令牌 SHA-256 摘要，会话绝对有效期 30 天。刷新时持行锁轮换令牌，旧令牌失效；退出撤销当前会话，修改或重置密码、停用账号撤销该用户全部会话。业务请求校验 JWT 及对应会话，撤销立即生效。
 
 登录保持 POST /api/v1/login/access-token（表单），新增 POST /api/v1/login/refresh 和 POST /api/v1/login/logout。三者要求 Origin 与 FRONTEND_HOST 一致；Cookie 路径限定 /api/v1/login。刷新返回 Access Token，Refresh Token 不进入响应正文。前端启动时恢复会话，同一页面内并发刷新合并，业务请求遇到 401 刷新后最多重试一次；403 权限不足不触发退出。多标签页同时刷新可能有一个请求失败并需要重新登录。
 
