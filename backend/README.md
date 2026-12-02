@@ -1,21 +1,22 @@
-# FastAPI Project - Backend
+# 后端开发
 
-## Requirements
+## 环境要求
 
-* PostgreSQL, installed locally or provided by Docker Compose.
-* [uv](https://docs.astral.sh/uv/) for Python package and environment management.
+- PostgreSQL：使用本机安装或 Docker Compose 提供的服务。
+- [uv](https://docs.astral.sh/uv/)：管理 Python 依赖与虚拟环境。
+- 项目要求的 Python 版本见 `pyproject.toml`。
 
-## Local Development
+## 本机开发
 
-For local PostgreSQL on Windows, use the [project development guide](../docs/development/DEVELOPMENT.md). Docker is optional. The following steps use PostgreSQL in Docker Compose; verify the database target before initializing it.
+Windows 和本机 PostgreSQL 的操作以 [项目开发指南](../docs/development/DEVELOPMENT.md) 为准，无需 Docker。以下是使用 Compose 数据库的另一种方式，初始化前必须核对目标。
 
-From the project root, start PostgreSQL and Mailpit:
+在项目根目录启动 PostgreSQL 和 Mailpit：
 
 ```console
 $ docker compose up -d db mailpit
 ```
 
-Then, from `./backend/`, install the dependencies, prepare the database, and start the development server:
+进入 `backend` 安装依赖、初始化数据库并启动服务：
 
 ```console
 $ uv sync
@@ -23,122 +24,119 @@ $ uv run bash scripts/prestart.sh
 $ uv run fastapi dev
 ```
 
-The API is available at `http://localhost:8000`, with automatic interactive docs at `http://localhost:8000/docs`.
+后端地址为 `http://localhost:8000`，接口文档为 `http://localhost:8000/docs`。Bash 脚本需要 Git Bash、WSL 或相应的 Linux 环境。
 
-## General Workflow
+## 代码组织与日常修改
 
-Run backend commands from `./backend/` with `uv run`. Make sure your editor uses the Python interpreter at `.venv/bin/python` in the project root.
+后端命令从 `backend` 目录用 `uv run` 执行。编辑器使用根目录工作区的 Python 解释器：Windows 为 `.venv/Scripts/python.exe`，Linux 和 macOS 为 `.venv/bin/python`。
 
-Business code lives in `app/modules/<domain>/`: table models in `models.py`, request/response schemas in `schemas.py`, routes in `router.py`, and reusable business operations in `service.py`. `app/models.py` only registers table models; `app/api/main.py` only aggregates routers.
+业务代码放在 `app/modules/<领域>/`：
 
-## VS Code
+| 文件 | 职责 |
+| --- | --- |
+| `models.py` | SQLModel 数据表模型 |
+| `schemas.py` | 请求和响应校验 |
+| `router.py` | HTTP 接口 |
+| `service.py` | 需要复用的业务规则与事务 |
 
-There are already configurations in place to run the backend through the VS Code debugger, so that you can use breakpoints, pause and explore variables, etc.
+`app/models.py` 只导入并注册各业务表模型，`app/api/main.py` 只汇总路由。简单功能不必提前创建所有层次。
 
-The setup is also already configured so you can run the tests through the VS Code Python tests tab.
+## 编辑器调试
 
-## Full Stack with Docker Compose
+Cursor、VS Code 或 PyCharm 先选择工作区解释器，再按需要配置 FastAPI 调试。当前不保证仓库内已经提供完整的编辑器启动配置。
 
-To run the backend and built frontend/studio in Docker Compose:
+测试使用 pytest，可以在终端运行，也可以配置编辑器的测试入口。不要把解释器误选成系统 Python 或旧项目的虚拟环境。
+
+## 通过 Compose 运行应用
+
+在项目根目录执行：
 
 ```console
 $ docker compose run --rm backend bash scripts/prestart.sh
 $ docker compose watch
 ```
 
-The application is available at `http://localhost:8000`.
+应用地址为 `http://localhost:8000`。
 
-### Docker Compose Override
+### 本地覆盖配置
 
-The `compose.override.yml` file contains local settings for published ports, source synchronization, automatic image rebuilds, and backend reloads. Docker Compose applies it automatically when you run `docker compose` without an explicit file list.
+`compose.override.yml` 提供本地端口、源码同步、镜像重建和后端重载设置。不显式列出配置文件时，Compose 会自动加载它。
 
-To open a shell in the backend container:
+进入后端容器：
 
 ```console
 $ docker compose exec backend bash
 ```
 
-## Backend Tests
+## 后端测试
 
-To test the backend from the `backend` directory, run:
+在 `backend` 目录运行：
 
 ```console
 $ uv run bash scripts/test.sh
 ```
 
-The tests run with Pytest. Modify existing tests or add new ones in `./backend/tests/`.
+也可以直接运行 `uv run pytest -q`。用例放在 `backend/tests`，接口和服务测试按业务放在 `tests/modules`。
 
-If you use GitHub Actions, the tests will run automatically.
+数据库测试使用本地开发库内随机创建的临时 schema；HTTP 请求也通过隔离连接执行。结束时仅清理本次测试 schema，不删除 `public` 下的真实业务数据。邮件发送在测试中模拟。
 
-### Test a Running Stack
+仓库保留 GitHub Actions 测试配置；远程是否运行成功，以对应工作流结果为准。
 
-If your stack is already up and you just want to run the tests, you can use:
+### 容器内测试入口
+
+模板保留以下入口：
 
 ```bash
 docker compose exec backend bash scripts/tests-start.sh
 ```
 
-The `/app/backend/scripts/tests-start.sh` script calls `pytest`. If you need to pass extra arguments to `pytest`, you can pass them to that command and they will be forwarded.
-
-For example, to stop on first error:
+该脚本调用测试脚本并转发 pytest 参数。例如在首次失败时停止：
 
 ```bash
 docker compose exec backend bash scripts/tests-start.sh -x
 ```
 
-### Test Coverage
+当前测试隔离只接受本地 `development` 连接，不能据此认定容器内的数据库连接已适配。容器运行前应核对该限制和测试目标，不直接对正式数据环境执行。
 
-When the tests run, they generate `htmlcov/index.html`. Open it in your browser to inspect the test coverage.
+### 测试覆盖率
 
-## Migrations
+通过 `scripts/test.sh` 运行时会生成 `htmlcov/index.html`，可在浏览器打开查看。直接运行 pytest 不会自动生成覆盖率报告。
 
-Make sure you create a revision of your models and upgrade the database with that revision every time you change them. From the `backend` directory, use `uv` to run Alembic against the PostgreSQL container:
+## 数据库迁移
 
-* Alembic is already configured to import your SQLModel models from `./backend/app/models.py`.
+模型修改和数据库结构变更通过 Alembic 管理。在 `backend` 目录操作，Alembic 从 `app/models.py` 导入完整模型注册。
 
-* After changing a model (for example, adding a column), create a revision:
+模型变更后生成版本：
 
 ```console
 $ uv run alembic revision --autogenerate -m "Add column last_name to User model"
 ```
 
-* Commit to the git repository the files generated in the alembic directory.
+检查生成文件中的字段、约束、索引、备注和降级逻辑，并将迁移文件纳入 Git。自动生成不保证数据迁移一定安全。
 
-* After creating the revision, run the migration in the database (this is what will actually change the database):
+核对数据库目标后执行：
 
 ```console
 $ uv run alembic upgrade head
 ```
 
-If you don't want to use migrations at all, uncomment the lines in the file at `./backend/app/core/db.py` that end in:
+应用启动不使用 `create_all` 自动建表。已经应用的迁移不删除、不改写；测试临时 schema 的初始化不属于正式数据库迁移。当前项目已建立迁移历史，不能套用模板中删除旧版本再重建的初始化做法。
 
-```python
-SQLModel.metadata.create_all(engine)
-```
+## 邮件模板
 
-and comment the line in the file `scripts/prestart.sh` that contains:
+邮件模板使用 [React Email](https://react.email)，代码在根目录 `packages/react-email/`。其中 `emails` 保存各类邮件组件，`ui` 保存布局、标题、按钮、链接和提示块等共享组件。
 
-```console
-$ alembic upgrade head
-```
+生成的 HTML 位于 `backend/app/email-templates/`，后端实际发送这些文件，不手工修改生成产物。
 
-If you don't want to start with the default models and want to remove them / modify them, from the beginning, without having any previous revision, you can remove the revision files (`.py` Python files) under `./backend/app/alembic/versions/`. And then create a first migration as described above.
-
-## Email Templates
-
-The email templates are written with [React Email](https://react.email) in `./packages/react-email/`. The `emails` directory holds one component per email and the `ui` directory holds the shared components (layout, heading, button, link, callout).
-
-The rendered HTML in `./backend/app/email-templates/` is generated from those components. It is what the application sends and should not be edited by hand.
-
-To preview the emails while editing them, start the dev server from the root of the project:
+在项目根目录启动邮件预览：
 
 ```console
 $ bun run email:dev
 ```
 
-Values coming from the backend are declared as Jinja placeholders in the component props, for example `username = "{{ username }}"`. The context for each email is built in `generate_*_email()` in `./backend/app/modules/accounts/emails.py`, so a new placeholder needs to be added there too.
+后端传入的数据通过 Jinja 占位符声明，例如 `username = "{{ username }}"`。账号邮件上下文在 `app/modules/accounts/emails.py` 的 `generate_*_email()` 中生成；新增占位符时同步维护上下文，通用测试邮件见 `app/core/mail.py`。
 
-Once you are done, regenerate the templates used by the application:
+修改完成后重新导出：
 
 ```console
 $ bun run email:export

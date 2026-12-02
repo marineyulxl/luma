@@ -38,9 +38,11 @@ Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、Reac
 
 ## 模型与实现范围
 
-保留模板的邮箱账号、注册、登录、用户设置、密码找回和示例 Item。认证统一使用模板 Bearer JWT，不保留另一套旧账号、刷新令牌服务或独立应用入口。
+保留模板的邮箱账号、注册、登录、用户设置、密码找回和示例 Item。认证采用双 Token：Access Token 为 15 分钟 JWT，仅存前端内存；Refresh Token 为随机令牌，通过 HttpOnly、SameSite=Strict Cookie 传递，生产启用 Secure。数据库 auth_session 只保存刷新令牌 SHA-256 摘要，会话绝对有效期 30 天。刷新时持行锁轮换令牌，旧令牌失效；退出撤销当前会话，修改或重置密码、停用账号撤销该用户全部会话。业务请求校验 JWT 及对应会话，撤销立即生效。
 
-记录、正文、目录标签、来源版本、导入与附件的 20 张业务表已转换为 SQLModel，保留原字段类型、约束、索引和中文备注；owner_id 统一关联模板 user.id。与 User、Item 共计 22 张表，共享 SQLModel.metadata，由只负责导入的 app/models.py 注册。只有 app/alembic 一条迁移链；新增迁移已在本机 luma 执行，22 张表已建立；旧库为空，没有搬迁业务记录。
+登录保持 POST /api/v1/login/access-token（表单），新增 POST /api/v1/login/refresh 和 POST /api/v1/login/logout。三者要求 Origin 与 FRONTEND_HOST 一致；Cookie 路径限定 /api/v1/login。刷新返回 Access Token，Refresh Token 不进入响应正文。前端启动时恢复会话，同一页面内并发刷新合并，业务请求遇到 401 刷新后最多重试一次；403 权限不足不触发退出。多标签页同时刷新可能有一个请求失败并需要重新登录。
+
+记录、正文、目录标签、来源版本、导入与附件的 20 张业务表已转换为 SQLModel，保留原字段类型、约束、索引和中文备注；owner_id 统一关联模板 user.id。与 User、Item 共计 22 张业务和模板表；认证另有 auth_session 会话表，共享 SQLModel.metadata，由只负责导入的 app/models.py 注册。只有 app/alembic 一条迁移链；新增迁移已在本机 luma 执行，22 张表已建立；旧库为空，没有搬迁业务记录。
 
 业务模块的模型和目标 Schema 已保留，目标契约生成器位于 scripts/contracts，记录保存、导入执行器、搜索及思考脉络接口仍待实现。目标规格不能当作运行时接口；账号部分以模板当前实现为准，完整业务规则分别见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
 
@@ -125,6 +127,10 @@ V1.0 Release 提供人工思考主题与成员关系。主题引用现有记录�
 
 ## 认证与数据权限
 
-当前登录、注册、找回密码与用户管理统一沿用模板。User 是唯一账号模型，JWT 与密码哈希使用 core/security.py，业务接口通过 api/deps.py 校验当前用户。前端仍使用模板认证流程，服务端刷新 Cookie 与会话撤销没有作为第二套认证保留。
+当前登录、注册、找回密码与用户管理统一沿用模板。User 是唯一账号模型，JWT 与密码哈希使用 core/security.py，业务接口通过 api/deps.py 校验当前用户。前端使用内存 Access Token，通过刷新 Cookie 恢复会话；刷新与撤销服务属于 accounts 模块，保持唯一账号体系。
 
 私人数据按当前用户隔离，不能接受客户端任意指定 owner_id。数据库复合外键约束关联归属，不能替代查询授权。未来若扩展会话机制，应在现有账号体系内实现，并同步客户端和接口契约。
+
+## 前端代码检查
+
+根目录 biome.json 统一维护前端格式与检查规则。frontend/studio/biome.json 和 packages/react-email/biome.json 设置 root: false 并继承根配置；包内保留现有 lint 命令。Bun workspace 管理依赖与脚本，Biome 独立管理检查规则。

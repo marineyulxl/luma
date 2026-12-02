@@ -1,1 +1,1 @@
-Generic single-database configuration.
+单数据库 Alembic 迁移配置；使用 backend/alembic.ini，模型统一由 app/models.py 注册。
