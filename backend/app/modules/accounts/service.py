@@ -15,6 +15,8 @@ DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$MjQyZWE1MzBjYjJlZTI0Yw$YTU4NGM5ZTZm
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
+    if user_create.username:
+        user_create.username = user_create.username.lower()
     db_obj = User.model_validate(
         user_create, update={"hashed_password": get_password_hash(user_create.password)}
     )
@@ -48,8 +50,16 @@ def get_user_by_email(*, session: Session, email: str) -> User | None:
     return session_user
 
 
+def get_user_by_username(*, session: Session, username: str) -> User | None:
+    return session.exec(select(User).where(User.username == username.lower())).first()
+
+
 def authenticate(*, session: Session, email: str, password: str) -> User | None:
-    db_user = get_user_by_email(session=session, email=email)
+    db_user = (
+        get_user_by_email(session=session, email=email)
+        if "@" in email
+        else get_user_by_username(session=session, username=email)
+    )
     if not db_user:
         verify_password(password, DUMMY_HASH)
         return None

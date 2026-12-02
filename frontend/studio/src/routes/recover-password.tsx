@@ -9,7 +9,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { LoginService } from "@/client"
-import { AuthLayout } from "@/components/Common/AuthLayout"
+import { AccountLayout } from "@/components/Common/AccountLayout"
 import {
   Form,
   FormControl,
@@ -25,7 +25,7 @@ import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
-  email: z.email({ message: "Invalid email address" }),
+  email: z.email({ message: "请输入有效的邮箱地址" }),
 })
 
 type FormData = z.infer<typeof formSchema>
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/recover-password")({
   head: () => ({
     meta: [
       {
-        title: "Recover Password - FastAPI Template",
+        title: "找回密码 · 灵脑",
       },
     ],
   }),
@@ -66,7 +66,7 @@ function RecoverPassword() {
   const mutation = useMutation({
     mutationFn: recoverPassword,
     onSuccess: () => {
-      showSuccessToast("Password recovery email sent successfully")
+      showSuccessToast("如果该邮箱已注册，你将收到密码重置邮件")
       form.reset()
     },
     onError: handleError.bind(showErrorToast),
@@ -78,27 +78,27 @@ function RecoverPassword() {
   }
 
   return (
-    <AuthLayout>
+    <AccountLayout
+      title="找回密码"
+      description="输入注册邮箱，通过重置链接找回密码"
+    >
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-6"
         >
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Password Recovery</h1>
-          </div>
-
           <div className="grid gap-4">
             <FormField
               control={form.control}
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>邮箱</FormLabel>
                   <FormControl>
                     <Input
                       data-testid="email-input"
-                      placeholder="user@example.com"
+                      placeholder="name@example.com"
+                      autoComplete="email"
                       type="email"
                       {...field}
                     />
@@ -113,18 +113,18 @@ function RecoverPassword() {
               className="w-full"
               loading={mutation.isPending}
             >
-              Continue
+              发送重置链接
             </LoadingButton>
           </div>
 
           <div className="text-center text-sm">
-            Remember your password?{" "}
+            想起密码了？{" "}
             <RouterLink to="/login" className="underline underline-offset-4">
-              Log in
+              返回登录
             </RouterLink>
           </div>
         </form>
       </Form>
-    </AuthLayout>
+    </AccountLayout>
   )
 }
