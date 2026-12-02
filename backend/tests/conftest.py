@@ -66,7 +66,10 @@ def client(database_engine: Engine, db: Session) -> Generator[TestClient]:
     previous = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = isolated_session
     try:
-        with patch("app.core.mail.send_email"), TestClient(app) as test_client:
+        with (
+            patch("app.core.mail.send_email"),
+            TestClient(app, headers={"Origin": settings.FRONTEND_HOST}) as test_client,
+        ):
             yield test_client
     finally:
         if previous is None:
@@ -75,12 +78,12 @@ def client(database_engine: Engine, db: Session) -> Generator[TestClient]:
             app.dependency_overrides[get_db] = previous
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def superuser_token_headers(client: TestClient) -> dict[str, str]:
     return get_superuser_token_headers(client)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def normal_user_token_headers(client: TestClient, db: Session) -> dict[str, str]:
     return authentication_token_from_email(
         client=client, email=settings.EMAIL_TEST_USER, db=db

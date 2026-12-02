@@ -8,12 +8,9 @@ import {
   type UserRegister,
   UsersService,
 } from "@/client"
+import { endSession, isLoggedIn, setAccessToken } from "@/lib/auth"
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
-
-const isLoggedIn = () => {
-  return localStorage.getItem("access_token") !== null
-}
 
 const useAuth = () => {
   const navigate = useNavigate()
@@ -42,7 +39,7 @@ const useAuth = () => {
     const response = await LoginService.loginAccessToken({
       body: data,
     })
-    localStorage.setItem("access_token", response.data.access_token)
+    setAccessToken(response.data.access_token)
   }
 
   const loginMutation = useMutation({
@@ -53,9 +50,13 @@ const useAuth = () => {
     onError: handleError.bind(showErrorToast),
   })
 
-  const logout = () => {
-    localStorage.removeItem("access_token")
-    navigate({ to: "/login" })
+  const logout = async () => {
+    try {
+      await endSession()
+    } finally {
+      queryClient.clear()
+      navigate({ to: "/login" })
+    }
   }
 
   return {

@@ -214,6 +214,19 @@ def test_update_password_me(
     assert user_db.email == settings.FIRST_SUPERUSER
     verified, _ = verify_password(new_password, user_db.hashed_password)
     assert verified
+    assert (
+        client.get(
+            f"{settings.API_V1_STR}/users/me", headers=superuser_token_headers
+        ).status_code
+        == 401
+    )
+    login = client.post(
+        f"{settings.API_V1_STR}/login/access-token",
+        data={"username": settings.FIRST_SUPERUSER, "password": new_password},
+    )
+    superuser_token_headers = {
+        "Authorization": f"Bearer {login.json()['access_token']}"
+    }
     old_data = {
         "current_password": new_password,
         "new_password": settings.FIRST_SUPERUSER_PASSWORD,
