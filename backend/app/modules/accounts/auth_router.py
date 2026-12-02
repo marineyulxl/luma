@@ -1,16 +1,18 @@
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlmodel import select
 
 from app.api.deps import CurrentUser, SessionDep, get_current_active_superuser
 from app.api.schemas import Message
 from app.core import mail, security
 from app.core.config import settings
-from app.modules.accounts import service
+from app.modules.accounts import service, session_service
 from app.modules.accounts.emails import generate_reset_password_email
+from app.modules.accounts.models import AuthSession, User
 from app.modules.accounts.schemas import NewPassword, Token, UserPublic, UserUpdate
 from app.modules.accounts.service import (
     generate_password_reset_token,
@@ -22,11 +24,15 @@ router = APIRouter(tags=["login"])
 
 @router.post("/login/access-token")
 def login_access_token(
-    session: SessionDep, form_data: Annotated[OAuth2PasswordRequestForm, Depends()]
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> Token:
     """
     OAuth2 compatible token login, get an access token for future requests
     """
+    check_origin(request)
     user = service.authenticate(
         session=session, email=form_data.username, password=form_data.password
     )
@@ -34,10 +40,16 @@ def login_access_token(
         raise HTTPException(status_code=400, detail="Incorrect email or password")
     elif not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
+    row, refresh = session_service.issue(session, user.id)
+    set_refresh_cookie(response, refresh)
+    return session_token(row)
+
+
+def session_token(row: AuthSession) -> Token:
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return Token(
         access_token=security.create_access_token(
-            user.id, expires_delta=access_token_expires
+            row.user_id, expires_delta=access_token_expires, session_id=str(row.id)
         )
     )
 
@@ -111,3 +123,57 @@ def recover_password_html_content(email: str, session: SessionDep) -> Any:
     return HTMLResponse(
         content=email_data.html_content, headers={"subject:": email_data.subject}
     )
+
+
+COOKIE_NAME = "luma_refresh"
+COOKIE_PATH = f"{settings.API_V1_STR}/login"
+
+
+def check_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin != settings.FRONTEND_HOST:
+        raise HTTPException(status_code=403, detail="Untrusted origin")
+
+
+def set_refresh_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        httponly=True,
+        secure=settings.FASTAPI_ENV != "development",
+        samesite="strict",
+        path=COOKIE_PATH,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+    )
+
+
+@router.post("/login/refresh", response_model=Token)
+def refresh_token(request: Request, response: Response, session: SessionDep) -> Token:
+    check_origin(request)
+    result = session_service.rotate(session, request.cookies.get(COOKIE_NAME, ""))
+    if result is None:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    row, token = result
+    user = session.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=401, detail="Inactive session")
+    set_refresh_cookie(response, token)
+    return session_token(row)
+
+
+@router.post("/login/logout", response_model=Message)
+def logout(request: Request, response: Response, session: SessionDep) -> Message:
+    check_origin(request)
+
+    row = session.exec(
+        select(AuthSession).where(
+            AuthSession.token_hash
+            == session_service.digest(request.cookies.get(COOKIE_NAME, ""))
+        )
+    ).first()
+    if row:
+        row.revoked = True
+        session.add(row)
+        session.commit()
+    response.delete_cookie(COOKIE_NAME, path=COOKIE_PATH)
+    return Message(message="Logged out")

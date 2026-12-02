@@ -31,6 +31,10 @@ def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
         password = user_data["password"]
         hashed_password = get_password_hash(password)
         extra_data["hashed_password"] = hashed_password
+    if "password" in user_data or user_data.get("is_active") is False:
+        from app.modules.accounts.session_service import revoke_all
+
+        revoke_all(session, db_user.id)
     db_user.sqlmodel_update(user_data, update=extra_data)
     session.add(db_user)
     session.commit()
@@ -66,7 +70,7 @@ def generate_password_reset_token(email: str) -> str:
     expires = now + delta
     exp = expires.timestamp()
     encoded_jwt = jwt.encode(
-        {"exp": exp, "nbf": now, "sub": email},
+        {"exp": exp, "nbf": now, "sub": email, "purpose": "password_reset"},
         settings.SECRET_KEY,
         algorithm=security.ALGORITHM,
     )
@@ -78,6 +82,8 @@ def verify_password_reset_token(token: str) -> str | None:
         decoded_token = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
         )
+        if decoded_token.get("purpose") != "password_reset":
+            return None
         return str(decoded_token["sub"])
     except InvalidTokenError:
         return None

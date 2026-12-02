@@ -107,6 +107,9 @@ def update_password_me(
             status_code=400, detail="New password cannot be the same as the current one"
         )
     hashed_password = get_password_hash(body.new_password)
+    from app.modules.accounts.session_service import revoke_all
+
+    revoke_all(session, current_user.id)
     current_user.hashed_password = hashed_password
     session.add(current_user)
     session.commit()

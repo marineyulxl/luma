@@ -1,5 +1,7 @@
 from collections.abc import Generator
+from datetime import UTC, datetime
 from typing import Annotated
+from uuid import UUID
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -11,7 +13,7 @@ from sqlmodel import Session
 from app.core import security
 from app.core.config import settings
 from app.core.db import engine
-from app.modules.accounts.models import User
+from app.modules.accounts.models import AuthSession, User
 from app.modules.accounts.schemas import TokenPayload
 
 reusable_oauth2 = OAuth2PasswordBearer(
@@ -36,9 +38,20 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
         token_data = TokenPayload(**payload)
     except InvalidTokenError, ValidationError:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
         )
+    try:
+        row = session.get(AuthSession, UUID(payload["sid"]))
+    except KeyError, ValueError, TypeError:
+        row = None
+    if (
+        row is None
+        or row.revoked
+        or row.expires_at <= datetime.now(UTC)
+        or str(row.user_id) != token_data.sub
+    ):
+        raise HTTPException(status_code=401, detail="Session expired")
     user = session.get(User, token_data.sub)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
