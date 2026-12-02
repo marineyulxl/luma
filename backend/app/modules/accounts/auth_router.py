@@ -37,7 +37,7 @@ def login_access_token(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
-        raise HTTPException(status_code=400, detail="Incorrect email or password")
+        raise HTTPException(status_code=400, detail="账号或密码错误")
     elif not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
     row, refresh = session_service.issue(session, user.id)
@@ -71,10 +71,10 @@ def recover_password(email: str, session: SessionDep) -> Message:
     if user:
         password_reset_token = generate_password_reset_token(email=email)
         email_data = generate_reset_password_email(
-            email_to=user.email, email=email, token=password_reset_token
+            email_to=email, email=email, token=password_reset_token
         )
         mail.send_email(
-            email_to=user.email,
+            email_to=email,
             subject=email_data.subject,
             html_content=email_data.html_content,
         )
@@ -118,7 +118,7 @@ def recover_password_html_content(email: str, session: SessionDep) -> Any:
         )
     password_reset_token = generate_password_reset_token(email=email)
     email_data = generate_reset_password_email(
-        email_to=user.email, email=email, token=password_reset_token
+        email_to=email, email=email, token=password_reset_token
     )
     return HTMLResponse(
         content=email_data.html_content, headers={"subject:": email_data.subject}

@@ -10,7 +10,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { LoginService } from "@/client"
-import { AuthLayout } from "@/components/Common/AuthLayout"
+import { AccountLayout } from "@/components/Common/AccountLayout"
 import {
   Form,
   FormControl,
@@ -33,14 +33,12 @@ const formSchema = z
   .object({
     new_password: z
       .string()
-      .min(1, { message: "Password is required" })
-      .min(8, { message: "Password must be at least 8 characters" }),
-    confirm_password: z
-      .string()
-      .min(1, { message: "Password confirmation is required" }),
+      .min(1, { message: "请输入新密码" })
+      .min(8, { message: "密码至少为 8 个字符" }),
+    confirm_password: z.string().min(1, { message: "请再次输入新密码" }),
   })
   .refine((data) => data.new_password === data.confirm_password, {
-    message: "The passwords don't match",
+    message: "两次输入的密码不一致",
     path: ["confirm_password"],
   })
 
@@ -60,7 +58,7 @@ export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
       {
-        title: "Reset Password - FastAPI Template",
+        title: "重置密码 · 灵脑",
       },
     ],
   }),
@@ -85,7 +83,7 @@ function ResetPassword() {
     mutationFn: (data: { new_password: string; token: string }) =>
       LoginService.resetPassword({ body: data }),
     onSuccess: () => {
-      showSuccessToast("Password updated successfully")
+      showSuccessToast("密码已更新，请重新登录")
       form.reset()
       navigate({ to: "/login" })
     },
@@ -93,31 +91,32 @@ function ResetPassword() {
   })
 
   const onSubmit = (data: FormData) => {
+    if (mutation.isPending) return
     mutation.mutate({ new_password: data.new_password, token })
   }
 
   return (
-    <AuthLayout>
+    <AccountLayout
+      title="重置密码"
+      description="设置新密码后，重新登录你的账号"
+    >
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-6"
         >
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Reset Password</h1>
-          </div>
-
           <div className="grid gap-4">
             <FormField
               control={form.control}
               name="new_password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>New Password</FormLabel>
+                  <FormLabel>新密码</FormLabel>
                   <FormControl>
                     <PasswordInput
                       data-testid="new-password-input"
-                      placeholder="New Password"
+                      placeholder="至少 8 个字符"
+                      autoComplete="new-password"
                       {...field}
                     />
                   </FormControl>
@@ -131,11 +130,12 @@ function ResetPassword() {
               name="confirm_password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm Password</FormLabel>
+                  <FormLabel>确认新密码</FormLabel>
                   <FormControl>
                     <PasswordInput
                       data-testid="confirm-password-input"
-                      placeholder="Confirm Password"
+                      placeholder="再次输入新密码"
+                      autoComplete="new-password"
                       {...field}
                     />
                   </FormControl>
@@ -149,18 +149,18 @@ function ResetPassword() {
               className="w-full"
               loading={mutation.isPending}
             >
-              Reset Password
+              保存新密码
             </LoadingButton>
           </div>
 
           <div className="text-center text-sm">
-            Remember your password?{" "}
+            想起密码了？{" "}
             <RouterLink to="/login" className="underline underline-offset-4">
-              Log in
+              返回登录
             </RouterLink>
           </div>
         </form>
       </Form>
-    </AuthLayout>
+    </AccountLayout>
   )
 }
