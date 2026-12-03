@@ -16,7 +16,9 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
+import { Route as LayoutRecordsRouteImport } from './routes/_layout/records'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutThreadsRouteImport } from './routes/_layout/threads'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -52,9 +54,19 @@ const LayoutItemsRoute = LayoutItemsRouteImport.update({
   path: '/items',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutRecordsRoute = LayoutRecordsRouteImport.update({
+  id: '/records',
+  path: '/records',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutThreadsRoute = LayoutThreadsRouteImport.update({
+  id: '/threads',
+  path: '/threads',
   getParentRoute: () => LayoutRoute,
 } as any)
 
@@ -65,7 +77,9 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof LayoutAdminRoute
   '/items': typeof LayoutItemsRoute
+  '/records': typeof LayoutRecordsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/threads': typeof LayoutThreadsRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -73,7 +87,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof LayoutAdminRoute
   '/items': typeof LayoutItemsRoute
+  '/records': typeof LayoutRecordsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/threads': typeof LayoutThreadsRoute
   '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesById {
@@ -84,7 +100,9 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/items': typeof LayoutItemsRoute
+  '/_layout/records': typeof LayoutRecordsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
+  '/_layout/threads': typeof LayoutThreadsRoute
   '/_layout/': typeof LayoutIndexRoute
 }
 export interface FileRouteTypes {
@@ -96,7 +114,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/admin'
     | '/items'
+    | '/records'
     | '/settings'
+    | '/threads'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -104,7 +124,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/admin'
     | '/items'
+    | '/records'
     | '/settings'
+    | '/threads'
     | '/'
   id:
     | '__root__'
@@ -114,7 +136,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_layout/admin'
     | '/_layout/items'
+    | '/_layout/records'
     | '/_layout/settings'
+    | '/_layout/threads'
     | '/_layout/'
   fileRoutesById: FileRoutesById
 }
@@ -176,11 +200,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutItemsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/records': {
+      id: '/_layout/records'
+      path: '/records'
+      fullPath: '/records'
+      preLoaderRoute: typeof LayoutRecordsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/settings': {
       id: '/_layout/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof LayoutSettingsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/threads': {
+      id: '/_layout/threads'
+      path: '/threads'
+      fullPath: '/threads'
+      preLoaderRoute: typeof LayoutThreadsRouteImport
       parentRoute: typeof LayoutRoute
     }
   }
@@ -189,14 +227,18 @@ declare module '@tanstack/react-router' {
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutItemsRoute: typeof LayoutItemsRoute
+  LayoutRecordsRoute: typeof LayoutRecordsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
+  LayoutThreadsRoute: typeof LayoutThreadsRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
   LayoutItemsRoute: LayoutItemsRoute,
+  LayoutRecordsRoute: LayoutRecordsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
+  LayoutThreadsRoute: LayoutThreadsRoute,
   LayoutIndexRoute: LayoutIndexRoute,
 }
 

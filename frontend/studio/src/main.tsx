@@ -10,6 +10,7 @@ import { StrictMode } from "react"
 import ReactDOM from "react-dom/client"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
+import { initializeLanguage } from "./i18n"
 import { initializeAuth, setAccessToken } from "./lib/auth"
 import "./index.css"
 import { routeTree } from "./routeTree.gen"
@@ -36,7 +37,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
-await initializeAuth()
+await Promise.all([initializeAuth(), initializeLanguage()])
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,35 +1,27 @@
-import { createFileRoute } from "@tanstack/react-router"
-
-import useAuth from "@/hooks/useAuth"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { ArrowRight } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 export const Route = createFileRoute("/_layout/")({
-  component: Dashboard,
-  head: () => ({
-    meta: [
-      {
-        title: "Dashboard - FastAPI Template",
-      },
-    ],
-  }),
+  component: Home,
 })
 
-function Dashboard() {
-  const { user: currentUser } = useAuth()
-
+function Home() {
+  const { t } = useTranslation()
   return (
-    <div>
-      <div>
-        <h1 className="text-2xl truncate max-w-sm">
-          Hi,{" "}
-          {currentUser?.full_name ||
-            currentUser?.username ||
-            currentUser?.email}{" "}
-          👋
-        </h1>
-        <p className="text-muted-foreground">
-          Welcome back, nice to see you again!!!
-        </p>
+    <section className="mx-auto max-w-3xl py-6">
+      <title>{`${t("nav.home")} · ${t("brand.name")}`}</title>
+      <h1 className="text-2xl font-semibold">{t("home.today")}</h1>
+      <div className="mt-10 flex items-center justify-between border-b pb-3">
+        <h2 className="font-medium">{t("home.recent")}</h2>
+        <Link
+          to="/records"
+          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          {t("nav.records")}
+          <ArrowRight className="size-4" />
+        </Link>
       </div>
-    </div>
+    </section>
   )
 }

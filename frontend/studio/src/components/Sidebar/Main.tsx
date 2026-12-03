@@ -34,13 +34,14 @@ export function Main({ items }: MainProps) {
   return (
     <SidebarGroup>
       <SidebarGroupContent>
-        <SidebarMenu>
+        <SidebarMenu className="gap-1">
           {items.map((item) => {
             const isActive = currentPath === item.path
 
             return (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
+                  className="h-11 gap-3 rounded-md md:h-9"
                   tooltip={item.title}
                   isActive={isActive}
                   asChild
