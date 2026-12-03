@@ -1,6 +1,8 @@
 import { Link as RouterLink } from "@tanstack/react-router"
 import { ChevronsUpDown, LogOut, Settings } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
+import type { UserPublic } from "@/client"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -40,7 +42,10 @@ function UserInfo({ fullName, email }: UserInfoProps) {
   )
 }
 
-export function User({ user }: { user: any }) {
+type SidebarUser = Pick<UserPublic, "full_name" | "username" | "email">
+
+export function User({ user }: { user: SidebarUser | null | undefined }) {
+  const { t } = useTranslation()
   const { logout } = useAuth()
   const { isMobile, setOpenMobile } = useSidebar()
 
@@ -66,8 +71,8 @@ export function User({ user }: { user: any }) {
               data-testid="user-menu"
             >
               <UserInfo
-                fullName={user?.full_name}
-                email={user?.username ?? user?.email ?? ""}
+                fullName={user.full_name ?? undefined}
+                email={user.username ?? user.email ?? ""}
               />
               <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
             </SidebarMenuButton>
@@ -80,20 +85,20 @@ export function User({ user }: { user: any }) {
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <UserInfo
-                fullName={user?.full_name}
-                email={user?.username ?? user?.email ?? ""}
+                fullName={user.full_name ?? undefined}
+                email={user.username ?? user.email ?? ""}
               />
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <RouterLink to="/settings" onClick={handleMenuClick}>
               <DropdownMenuItem>
                 <Settings />
-                User Settings
+                {t("account.settings")}
               </DropdownMenuItem>
             </RouterLink>
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut />
-              Log Out
+              {t("account.signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

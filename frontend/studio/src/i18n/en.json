@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "Luma Studio"
+  },
+  "nav": {
+    "home": "Home",
+    "records": "All records",
+    "threads": "Thought threads",
+    "spaces": "Spaces",
+    "import": "Import",
+    "trash": "Trash",
+    "settings": "Settings",
+    "accounts": "Accounts",
+    "toggle": "Toggle navigation"
+  },
+  "spaces": {
+    "unavailable": "Space management is not available yet."
+  },
+  "theme": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "search": {
+    "label": "Search records",
+    "unavailable": "Record search is not available yet."
+  },
+  "language": {
+    "label": "Interface language"
+  },
+  "home": {
+    "today": "Today",
+    "recent": "Recent records"
+  },
+  "records": {
+    "list": "Record list",
+    "body": "Record text",
+    "unavailable": "The record list is not available yet.",
+    "placeholder": "Record text will appear here."
+  },
+  "threads": {
+    "unavailable": "Thought threads are not available yet."
+  },
+  "account": {
+    "settings": "Account settings",
+    "signOut": "Sign out"
+  }
+}

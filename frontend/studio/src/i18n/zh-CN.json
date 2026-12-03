@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "灵脑 Studio"
+  },
+  "nav": {
+    "home": "首页",
+    "records": "全部记录",
+    "threads": "思考脉络",
+    "spaces": "空间",
+    "import": "导入",
+    "trash": "回收站",
+    "settings": "设置",
+    "accounts": "账号管理",
+    "toggle": "展开或收起目录"
+  },
+  "spaces": {
+    "unavailable": "空间管理尚未开放"
+  },
+  "theme": {
+    "label": "外观",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统"
+  },
+  "search": {
+    "label": "搜索记录",
+    "unavailable": "记录搜索尚未开放"
+  },
+  "language": {
+    "label": "界面语言"
+  },
+  "home": {
+    "today": "此刻",
+    "recent": "最近记录"
+  },
+  "records": {
+    "list": "记录列表",
+    "body": "记录正文",
+    "unavailable": "记录列表尚未接入。",
+    "placeholder": "记录正文将在这里显示"
+  },
+  "threads": {
+    "unavailable": "思考脉络尚未开放。"
+  },
+  "account": {
+    "settings": "个人设置",
+    "signOut": "退出登录"
+  }
+}
