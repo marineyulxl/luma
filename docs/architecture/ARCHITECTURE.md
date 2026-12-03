@@ -34,7 +34,7 @@ prototypes/                   静态交互原型
 
 Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、React Hook Form 与 Zod。后端使用 FastAPI、Pydantic、SQLModel、PostgreSQL、psycopg 和 Alembic。Bun 和 uv 管理工作区与根目录锁文件。
 
-开发时 Studio 和后端分别运行；Studio 生产构建输出到 backend/app/frontend，由 FastAPI 托管。Compose 配置保留在根目录，尚未进行真实容器部署验证。启动见 [开发指南](../development/DEVELOPMENT.md)。
+开发时 Studio 和后端分别运行；Studio 生产构建输出到 backend/app/frontend，由 FastAPI 托管。Compose 配置保留在根目录。已用已有镜像挂载当前代码完成本机容器启动、迁移与健康检查；完整镜像重建因 Docker Hub 超时未完成，未完成生产部署验证。日常运行使用本机前后端和本机 PostgreSQL。启动见 [开发指南](../development/DEVELOPMENT.md)。
 
 ## 模型与实现范围
 
@@ -127,9 +127,9 @@ V1.0 Release 提供人工思考主题与成员关系。主题引用现有记录�
 
 ## 认证与数据权限
 
-当前登录、注册、找回密码与用户管理统一沿用模板。User 是唯一账号模型，JWT 与密码哈希使用 core/security.py，业务接口通过 api/deps.py 校验当前用户。前端使用内存 Access Token，通过刷新 Cookie 恢复会话；刷新与撤销服务属于 accounts 模块，保持唯一账号体系。
+当前在同一模板账号体系内实现自定义账号密码登录与双 Token；公开注册关闭，管理接口保留，邮件恢复仅为底层兼容能力。User 是唯一账号模型，JWT 与密码哈希使用 core/security.py，业务接口通过 api/deps.py 校验当前用户。前端使用内存 Access Token，通过刷新 Cookie 恢复会话；刷新与撤销服务属于 accounts 模块，保持唯一账号体系。
 
-私人数据按当前用户隔离，不能接受客户端任意指定 owner_id。数据库复合外键约束关联归属，不能替代查询授权。未来若扩展会话机制，应在现有账号体系内实现，并同步客户端和接口契约。
+私人数据按当前用户隔离，不能接受客户端任意指定 owner_id。数据库复合外键约束关联归属，不能替代查询授权。认证尚需补齐登录限流、7 天未刷新失效与完整密码组合校验；这些是 PRD 要求，不是当前已实现能力。后续扩展在同一账号体系内完成。
 
 ## 前端代码检查
 
