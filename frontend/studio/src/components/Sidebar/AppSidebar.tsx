@@ -1,15 +1,23 @@
 import {
   Copy,
-  Diamond,
-  Home,
+  Globe,
   Import,
   Network,
   Settings,
+  SquarePen,
   Trash2,
   Users,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Appearance } from "@/components/Common/Appearance"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
@@ -31,18 +39,21 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="flex-row items-center gap-3 px-4 py-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <Diamond
-          aria-hidden
-          className="size-5 shrink-0 fill-slate-500 text-slate-600"
+        <img
+          src="/assets/images/luma-logo.png"
+          alt=""
+          width={32}
+          height={32}
+          className="shrink-0 rounded-lg"
         />
-        <strong className="truncate text-base group-data-[collapsible=icon]:hidden">
+        <strong className="truncate text-base text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
           {t("brand.name")}
         </strong>
       </SidebarHeader>
       <SidebarContent>
         <Main
           items={[
-            { icon: Home, title: t("nav.home"), path: "/" },
+            { icon: SquarePen, title: t("nav.newNote"), path: "/" },
             { icon: Copy, title: t("nav.records"), path: "/records" },
             { icon: Network, title: t("nav.threads"), path: "/threads" },
           ]}
@@ -54,7 +65,7 @@ export function AppSidebar() {
           </span>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="border-t">
+      <SidebarFooter className="border-t group-data-[collapsible=icon]:[&_[data-sidebar=group]]:p-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -87,7 +98,7 @@ export function AppSidebar() {
         <div className="flex items-center justify-between gap-2 border-t px-2 pt-3 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
           <fieldset
             aria-label={t("language.label")}
-            className="flex rounded-full border p-0.5 group-data-[collapsible=icon]:flex-col"
+            className="language-switch flex whitespace-nowrap rounded-full border p-0.5 group-data-[collapsible=icon]:hidden"
           >
             {(["zh-CN", "en"] as const).map((code) => (
               <button
@@ -102,6 +113,33 @@ export function AppSidebar() {
               </button>
             ))}
           </fieldset>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="hidden size-8 group-data-[collapsible=icon]:inline-flex"
+                aria-label={t("language.label")}
+                title={t("language.label")}
+              >
+                <Globe aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="end">
+              <DropdownMenuRadioGroup
+                value={i18n.language}
+                onValueChange={(code) => void i18n.changeLanguage(code)}
+              >
+                <DropdownMenuRadioItem value="zh-CN" lang="zh-CN">
+                  中文
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="en" lang="en">
+                  English
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Appearance />
         </div>
       </SidebarFooter>

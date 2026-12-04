@@ -10,7 +10,7 @@ function Records() {
   const { t } = useTranslation()
   return (
     <div className="grid w-full md:grid-cols-[clamp(15rem,24vw,25rem)_minmax(0,1fr)]">
-      <title>{`${t("nav.records")} · ${t("brand.name")}`}</title>
+      <title>{`${t("nav.records")} | ${t("brand.name")}`}</title>
       <section aria-label={t("records.list")} className="p-5 md:border-r">
         <h1 className="mb-5 text-xl font-semibold">{t("nav.records")}</h1>
         <p className="text-sm text-muted-foreground">

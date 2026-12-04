@@ -1,9 +1,8 @@
 {
   "brand": {
-    "name": "灵脑 Studio"
+    "name": "灵脑"
   },
   "nav": {
-    "home": "首页",
     "records": "全部记录",
     "threads": "思考脉络",
     "spaces": "空间",
@@ -11,7 +10,8 @@
     "trash": "回收站",
     "settings": "设置",
     "accounts": "账号管理",
-    "toggle": "展开或收起目录"
+    "toggle": "展开或收起目录",
+    "newNote": "新建笔记"
   },
   "spaces": {
     "unavailable": "空间管理尚未开放"
@@ -29,10 +29,6 @@
   "language": {
     "label": "界面语言"
   },
-  "home": {
-    "today": "此刻",
-    "recent": "最近记录"
-  },
   "records": {
     "list": "记录列表",
     "body": "记录正文",
@@ -45,5 +41,11 @@
   "account": {
     "settings": "个人设置",
     "signOut": "退出登录"
+  },
+  "note": {
+    "untitled": "新建 note",
+    "title": "标题",
+    "body": "写下此刻的想法……",
+    "unsaved": "当前输入尚未保存"
   }
 }

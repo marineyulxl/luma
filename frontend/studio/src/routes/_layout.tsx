@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_layout")({
 })
 
 const titles: Record<string, import("i18next").ParseKeys> = {
-  "/": "nav.home",
+  "/": "nav.newNote",
   "/records": "nav.records",
   "/settings": "nav.settings",
   "/admin": "nav.accounts",

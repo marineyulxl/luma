@@ -1,9 +1,8 @@
 {
   "brand": {
-    "name": "Luma Studio"
+    "name": "Luma"
   },
   "nav": {
-    "home": "Home",
     "records": "All records",
     "threads": "Thought threads",
     "spaces": "Spaces",
@@ -11,7 +10,8 @@
     "trash": "Trash",
     "settings": "Settings",
     "accounts": "Accounts",
-    "toggle": "Toggle navigation"
+    "toggle": "Toggle navigation",
+    "newNote": "New note"
   },
   "spaces": {
     "unavailable": "Space management is not available yet."
@@ -29,10 +29,6 @@
   "language": {
     "label": "Interface language"
   },
-  "home": {
-    "today": "Today",
-    "recent": "Recent records"
-  },
   "records": {
     "list": "Record list",
     "body": "Record text",
@@ -45,5 +41,11 @@
   "account": {
     "settings": "Account settings",
     "signOut": "Sign out"
+  },
+  "note": {
+    "untitled": "New note",
+    "title": "Title",
+    "body": "Start writing…",
+    "unsaved": "Your changes have not been saved"
   }
 }

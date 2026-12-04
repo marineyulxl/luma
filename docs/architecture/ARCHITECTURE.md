@@ -131,6 +131,10 @@ V1.0 Release 提供人工思考主题与成员关系。主题引用现有记录�
 
 私人数据按当前用户隔离，不能接受客户端任意指定 owner_id。数据库复合外键约束关联归属，不能替代查询授权。认证尚需补齐登录限流、7 天未刷新失效与完整密码组合校验；这些是 PRD 要求，不是当前已实现能力。后续扩展在同一账号体系内完成。
 
+## 目录图标
+
+Emoji 选择器使用 Emoji Mart，数据随应用本地加载；内置图标复用 Lucide React。图片上传复用私人文件存储及访问控制。相关功能尚待实现。
+
 ## 前端代码检查
 
 根目录 biome.json 统一维护前端格式与检查规则。frontend/studio/biome.json 和 packages/react-email/biome.json 设置 root: false 并继承根配置；包内保留现有 lint 命令。Bun workspace 管理依赖与脚本，Biome 独立管理检查规则。
