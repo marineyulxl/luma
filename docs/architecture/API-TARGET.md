@@ -135,6 +135,225 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 
 删除空间或分类时，含正常或回收站记录、含子分类均返回 409，用户先显式处理归属。标签删除只解除标签连接并保留记录，受影响记录递增版本以防旧标签写回。分类平铺分页返回 parent_id，客户端取完所需页后组树，不能把不完整分页当完整树。内容类型为四个固定值，label_key 由前端翻译。无类型显示为未设置。
 
+### 目录管理待实现变更
+
+以下为目录模块开发目标，尚未写入 Schema 和生成的 OpenAPI；实施时同步字段表及机器契约。
+
+- SpaceCreate、SpacePatch、SpaceDetail、CategoryCreate、CategoryPatch、CategoryDetail 增加 icon。创建省略或传 null 表示默认；修改省略保持原值，null 恢复默认。响应固定返回 icon，可为 null。
+- icon 为对象，kind 为 emoji、builtin 或 image。emoji/builtin 使用 value（Emoji 字符序列或 Lucide 稳定图标键）；image 使用 attachment_id（已就绪 PNG、JPG、WebP 附件 UUID）。其余字段不得同时传入；服务器验证类型及引用归属。
+- CategoryPatch 的 sort_order 表示目标父级内从 0 开始的插入位置；移动或排序时同时提交 expected_target_order（目标同级当前完整 ID 顺序，排除当前节点）。parent_id 缺省保留，null 表示根级；移动时可省略 sort_order 表示追加。事务内校验已读顺序和 expected_updated_at，重排受影响同级节点并更新其更新时间，顺序变化返回 409 order_conflict。非法位置返回 422。
+- 空间和分类创建使用 request_id 幂等，相同标识与原始创建载荷返回 200，载荷不同返回 409 idempotency_conflict。创建、排序及删除遵循一致的目录锁协议。
+- 复用附件上传和下载接口。被目录图标引用的附件禁止直接删除（409 reference_conflict），完整备份包含图片及引用。
+
+### 目录接口示例
+
+以下 JSON 包含目录管理待实现变更中的 icon 和 expected_target_order。示例使用虚构 UUID 与时间，供开发对照目标请求及响应。
+
+#### 空间
+
+**POST /api/v1/spaces** — 创建，JSON 请求
+
+```json
+{
+  "request_id": "10000000-0000-4000-8000-000000000001",
+  "name": "技术研究",
+  "description": "",
+  "icon": { "kind": "emoji", "value": "💻" }
+}
+```
+
+**201 Created**（相同请求幂等重试返回 200）。SpaceDetail 同时适用于 GET 和 PATCH /api/v1/spaces/{space_id} 的 200 响应。
+
+```json
+{
+  "id": "20000000-0000-4000-8000-000000000001",
+  "name": "技术研究",
+  "description": "",
+  "icon": { "kind": "emoji", "value": "💻" },
+  "sort_order": 0,
+  "content_count": 0,
+  "category_count": 0,
+  "updated_at": "2026-12-04T07:30:00Z"
+}
+```
+
+**GET /api/v1/spaces?limit=30** — 200 OK
+
+```json
+{
+  "items": [
+    {
+      "id": "20000000-0000-4000-8000-000000000001",
+      "name": "技术研究",
+      "description": "",
+      "icon": { "kind": "emoji", "value": "💻" },
+      "sort_order": 0,
+      "content_count": 0,
+      "category_count": 0,
+      "updated_at": "2026-12-04T07:30:00Z"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+**PATCH /api/v1/spaces/{space_id}** — 重命名并恢复默认图标，JSON 请求，成功返回 200 SpaceDetail。
+
+```json
+{
+  "expected_updated_at": "2026-12-04T07:30:00Z",
+  "name": "技术笔记",
+  "icon": null
+}
+```
+
+**PUT /api/v1/spaces/order** — 调整两个空间的顺序，JSON 请求，成功返回 204，无响应体。
+
+```json
+{
+  "expected_order": [
+    "20000000-0000-4000-8000-000000000001",
+    "20000000-0000-4000-8000-000000000002"
+  ],
+  "ordered_ids": [
+    "20000000-0000-4000-8000-000000000002",
+    "20000000-0000-4000-8000-000000000001"
+  ]
+}
+```
+
+**DELETE /api/v1/spaces/{space_id}?expected_updated_at=2026-12-04T07:30:00Z** — 成功返回 204，无响应体。
+
+#### 分类
+
+**POST /api/v1/spaces/{space_id}/categories** — 创建根分类，JSON 请求
+
+```json
+{
+  "request_id": "10000000-0000-4000-8000-000000000002",
+  "name": "前端开发",
+  "parent_id": null,
+  "icon": { "kind": "builtin", "value": "folder" }
+}
+```
+
+**201 Created**（相同请求幂等重试返回 200）。CategoryDetail 同时适用于 GET 和 PATCH /api/v1/categories/{category_id} 的 200 响应。
+
+```json
+{
+  "id": "30000000-0000-4000-8000-000000000001",
+  "space_id": "20000000-0000-4000-8000-000000000001",
+  "parent_id": null,
+  "name": "前端开发",
+  "icon": { "kind": "builtin", "value": "folder" },
+  "sort_order": 0,
+  "updated_at": "2026-12-04T07:31:00Z"
+}
+```
+
+**GET /api/v1/spaces/{space_id}/categories?limit=30** — 200 OK
+
+```json
+{
+  "items": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "space_id": "20000000-0000-4000-8000-000000000001",
+      "parent_id": null,
+      "name": "前端开发",
+      "icon": { "kind": "builtin", "value": "folder" },
+      "sort_order": 0,
+      "updated_at": "2026-12-04T07:31:00Z"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+**PATCH /api/v1/categories/{category_id}** — 移到同空间的某个父分类下，置于其第一个子节点，JSON 请求，成功返回 200 CategoryDetail。
+
+```json
+{
+  "expected_updated_at": "2026-12-04T07:31:00Z",
+  "parent_id": "30000000-0000-4000-8000-000000000002",
+  "expected_target_order": [
+    "30000000-0000-4000-8000-000000000003"
+  ],
+  "sort_order": 0
+}
+```
+
+**DELETE /api/v1/categories/{category_id}?expected_updated_at=2026-12-04T07:31:00Z** — 成功返回 204，无响应体。
+
+#### 图片图标
+
+先通过 POST /api/v1/attachments 上传，使用 multipart/form-data 字段 request_id、file。上传成功返回 201 AttachmentDetail（幂等重试 200）。
+
+```json
+{
+  "id": "40000000-0000-4000-8000-000000000001",
+  "original_name": "react.png",
+  "mime_type": "image/png",
+  "byte_size": 8192,
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "ready",
+  "created_at": "2026-12-04T07:32:00Z"
+}
+```
+
+随后 PATCH /api/v1/categories/{category_id} 设置图标，成功返回 200 CategoryDetail。
+
+```json
+{
+  "expected_updated_at": "2026-12-04T07:31:00Z",
+  "icon": {
+    "kind": "image",
+    "attachment_id": "40000000-0000-4000-8000-000000000001"
+  }
+}
+```
+
+GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制内容，Content-Type 为已校验的媒体类型。
+
+#### 目录记录列表
+
+**GET /api/v1/contents?space_id=20000000-0000-4000-8000-000000000001&category_id=30000000-0000-4000-8000-000000000001&limit=30** — 200 OK
+
+```json
+{
+  "items": [
+    {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "title": "React 路由选型",
+      "content_type": "knowledge",
+      "space_id": "20000000-0000-4000-8000-000000000001",
+      "category_id": "30000000-0000-4000-8000-000000000001",
+      "display_name": "React 路由选型",
+      "version": 1,
+      "created_at": "2026-12-04T07:33:00Z",
+      "updated_at": "2026-12-04T07:33:00Z"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+#### 失败响应
+
+**409 Conflict** — 使用旧更新时间修改目录，客户端可重新读取数据再提交。
+
+```json
+{
+  "code": "timestamp_conflict",
+  "message": "目录已被修改，请重新读取后重试",
+  "details": [],
+  "current_version": null,
+  "current_updated_at": "2026-12-04T07:35:00Z"
+}
+```
+
+非空目录删除返回 409，使用相同 ErrorResponse 结构，code 为 directory_not_empty。名称重复为 name_conflict，顺序冲突为 order_conflict；完整错误码见本文章节「错误代码」。
+
 ## 记录接口
 
 | 方法 | 路径 | operationId | 请求 | 成功响应 |

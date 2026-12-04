@@ -121,6 +121,22 @@ erDiagram
 - 分类移动事务检查同空间父节点、环路和目标唯一性；并发移动按空间加事务级锁，重新读取树后校验。
 - 删除非空空间/分类默认阻止，用户先迁移或处理内容与子级。清空位置属于独立整理操作，同事务递增受影响记录版本；不能把确认删除解释为自动清空归属或级联删除正文。
 
+### 目录管理待实现变更
+
+Space、Category 复用现有表，计划通过迁移补齐以下字段；现有模型和迁移尚未包含这些字段。
+
+| 字段 | 类型 | 可空 | 备注 |
+| --- | --- | --- | --- |
+| icon_kind | text | 是 | emoji、builtin、image，空表示默认 |
+| icon_value | text | 是 | Emoji 字符序列或内置图标键 |
+| icon_attachment_id | uuid | 是 | 上传图片的附件 ID |
+| create_request_id | uuid | 是 | 新建幂等请求 ID；存量记录可为空 |
+| create_request_hash | text | 是 | 原始创建载荷摘要；存量记录可为空 |
+
+两表分别增加 UNIQUE(owner_id,create_request_id)，新建时请求 ID 与摘要同时填写并保持不变。增加 CHECK 保证两字段同时为空或同时有值；图标字段组合按 icon_kind 约束，图片以 (owner_id,icon_attachment_id) 复合外键引用 attachments(owner_id,id)，ON DELETE RESTRICT。关联时校验附件状态及媒体类型，替换图标仅解除旧引用。
+
+空间按 (owner_id,sort_order,id)、分类按 (owner_id,space_id,parent_id,sort_order,id) 查询；增加对应排序索引。空间结构写入以所有者级事务锁协调，分类结构写入按空间加锁，涉及空间删除同时遵守目录锁顺序（所有者 → 空间）；记录归属、分类及附件引用事务遵守统一锁协议。排序锁内重读当前数据、校验版本和顺序，再更新受影响节点。
+
 ## 8. 删除、恢复与文件一致性
 
 软删除设置 `deleted_at` 并更新版本。回收站单独查询已删除记录，普通搜索、关联预览和附件入口均过滤这些记录。接入 Site 后，已发布记录移入回收站时须同时撤回发布。从回收站恢复只恢复私人访问。所有者须重新发布才能再次公开。
