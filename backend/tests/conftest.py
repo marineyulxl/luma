@@ -1,53 +1,26 @@
 """Database tests use temporary schemas instead of application tables."""
 
-import re
 from collections.abc import Generator
 from unittest.mock import patch
-from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from sqlalchemy.engine import make_url
-from sqlalchemy.schema import CreateSchema, DropSchema
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session
 
 from app.api.deps import get_db
 from app.core.config import settings
 from app.main import app
 from app.modules.accounts.service import initialize_superuser
+from tests.database import temporary_schema_engine
 from tests.helpers import get_superuser_token_headers
 from tests.modules.accounts.factories import authentication_token_from_email
 
 
 @pytest.fixture(scope="session")
 def database_engine() -> Generator[Engine]:
-    url = make_url(str(settings.DATABASE_URL))
-    if settings.FASTAPI_ENV != "development" or url.host not in {
-        "localhost",
-        "127.0.0.1",
-        "::1",
-    }:
-        pytest.fail("Database tests require a local development database")
-    schema = "luma_test_" + uuid4().hex
-    admin_engine = create_engine(url)
-    test_engine = create_engine(
-        url, connect_args={"options": f"-c search_path={schema} -c timezone=UTC"}
-    )
-    created = False
-    try:
-        with admin_engine.begin() as conn:
-            conn.execute(CreateSchema(schema))
-        created = True
-        SQLModel.metadata.create_all(test_engine)
-        yield test_engine
-    finally:
-        test_engine.dispose()
-        if created:
-            assert re.fullmatch(r"luma_test_[0-9a-f]{32}", schema)
-            with admin_engine.begin() as conn:
-                conn.execute(DropSchema(schema, cascade=True))
-        admin_engine.dispose()
+    with temporary_schema_engine() as engine:
+        yield engine
 
 
 @pytest.fixture(scope="session")

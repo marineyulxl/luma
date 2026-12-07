@@ -83,7 +83,15 @@ VITE_API_URL=https://my-domain.example.com
 
 ## Playwright 端到端测试
 
-项目保留 Playwright 端到端用例。先启动测试所需的后端和数据库；模板提供以下 Compose 启动命令，在根目录运行：
+本机开发时，在 backend 目录运行以下命令，自动启动隔离测试服务、生成临时 PostgreSQL schema，结束后清理：
+
+```powershell
+uv run python -m scripts.run_studio_tests
+```
+
+可附加测试文件、`--ui` 等 Playwright 参数。Windows 默认使用 Microsoft Edge，也可设置 PLAYWRIGHT_BROWSER_CHANNEL。每个用例建立独立登录会话。
+
+独立的 Compose 测试环境可使用以下启动命令（在仓库根目录运行）：
 
 ```bash
 docker compose run --rm backend bash scripts/prestart.sh
@@ -102,7 +110,7 @@ bunx playwright test
 bunx playwright test --ui
 ```
 
-测试配置中的账号创建和清理可能写入数据。应使用测试专用环境，不能对日常使用或生产数据库直接运行。此前只完成了用例收集，不代表完整浏览器流程已经通过。
+直接运行 Playwright 时须提供独立测试环境的 PLAYWRIGHT_BASE_URL 和 VITE_API_URL，账号创建和清理会写入测试数据。日常业务数据库使用上述临时 schema 方式验证。
 
 结束后，如需删除测试专用 Compose 服务及数据卷，回到根目录执行：
 

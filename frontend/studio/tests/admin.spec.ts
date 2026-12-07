@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
+import { expect, test } from "./fixtures"
 import { createUser } from "./utils/privateApi"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
@@ -180,7 +180,7 @@ test.describe("Admin user management", () => {
 })
 
 test.describe("Admin page access control", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
 
   test("Non-superuser cannot access admin page", async ({ page }) => {
     const email = randomEmail()

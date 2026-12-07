@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import 'dotenv/config'
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'
+const baseURL = process.env.PLAYWRIGHT_BASE_URL
+if (!baseURL || !process.env.VITE_API_URL) {
+  throw new Error(
+    "Run uv run python -m scripts.run_studio_tests from backend, or set PLAYWRIGHT_BASE_URL and VITE_API_URL to an isolated test environment.",
+  )
+}
 
 /**
  * Read environment variables from file.
@@ -34,15 +39,12 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
-    { name: 'setup', testMatch: /.*\.setup\.ts/ },
-
     {
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        storageState: 'playwright/.auth/user.json',
+        channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL,
       },
-      dependencies: ['setup'],
     },
 
     // {
@@ -84,12 +86,4 @@ export default defineConfig({
     // },
   ],
 
-  /* Run your local dev server before starting the tests */
-  webServer: process.env.PLAYWRIGHT_BASE_URL
-    ? undefined
-    : {
-        command: 'bun run dev',
-        url: baseURL,
-        reuseExistingServer: !process.env.CI,
-      },
 });

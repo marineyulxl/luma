@@ -45,6 +45,12 @@ Studio 输出到 backend/app/frontend。后端测试只允许本地 development 
 uv run pytest -q
 ```
 
+在 backend 目录运行 Studio 浏览器回归，自动使用独立端口和临时 PostgreSQL schema：
+
+```powershell
+uv run python -m scripts.run_studio_tests
+```
+
 前端测试说明见 frontend/studio/README.md，验证结果统一放 TESTING.md。
 
 ## 实现边界

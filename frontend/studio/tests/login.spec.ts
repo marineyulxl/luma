@@ -1,117 +1,71 @@
-import { expect, type Page, test } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { randomPassword } from "./utils/random.ts"
+import { expect, test } from "@playwright/test"
+import { firstSuperuser, firstSuperuserPassword } from "./config"
+import { logInUser, logOutUser } from "./utils/user"
 
-test.use({ storageState: { cookies: [], origins: [] } })
-
-const fillForm = async (page: Page, email: string, password: string) => {
-  await page.getByTestId("email-input").fill(email)
-  await page.getByTestId("password-input").fill(password)
-}
-
-const verifyInput = async (page: Page, testId: string) => {
-  const input = page.getByTestId(testId)
-  await expect(input).toBeVisible()
-  await expect(input).toHaveText("")
-  await expect(input).toBeEditable()
-}
-
-test("Inputs are visible, empty and editable", async ({ page }) => {
+test("登录页提供账号、密码与登录按钮", async ({ page }) => {
   await page.goto("/login")
-
-  await verifyInput(page, "email-input")
-  await verifyInput(page, "password-input")
-})
-
-test("Log In button is visible", async ({ page }) => {
-  await page.goto("/login")
-
-  await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
-})
-
-test("Forgot Password link is visible", async ({ page }) => {
-  await page.goto("/login")
-
+  await expect(page.getByTestId("username-input")).toBeEditable()
+  await expect(page.getByTestId("username-input")).toHaveValue("")
+  await expect(page.getByTestId("password-input")).toHaveAttribute(
+    "type",
+    "password",
+  )
   await expect(
-    page.getByRole("link", { name: "Forgot your password?" }),
+    page.getByRole("button", { name: "登录", exact: true }),
   ).toBeVisible()
 })
 
-test("Log in with valid email and password ", async ({ page }) => {
-  await page.goto("/login")
-
-  await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
-
-  await page.waitForURL("/")
-
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
+test("账号密码登录后打开新建笔记，刷新仍保持会话", async ({ page }) => {
+  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
 })
 
-test("Log in with invalid email", async ({ page }) => {
+test("未填写账号时提示校验错误", async ({ page }) => {
   await page.goto("/login")
-
-  await fillForm(page, "invalidemail", firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
-
-  await expect(page.getByText("Invalid email address")).toBeVisible()
+  await page.getByTestId("password-input").fill(firstSuperuserPassword)
+  await page.getByRole("button", { name: "登录", exact: true }).click()
+  await expect(page.getByText("请输入账号", { exact: true })).toBeVisible()
 })
 
-test("Log in with invalid password", async ({ page }) => {
-  const password = randomPassword()
-
+test("密码错误显示登录失败", async ({ page }) => {
   await page.goto("/login")
-  await fillForm(page, firstSuperuser, password)
-  await page.getByRole("button", { name: "Log In" }).click()
-
-  await expect(page.getByText("Incorrect email or password")).toBeVisible()
+  await page.getByTestId("username-input").fill(firstSuperuser)
+  await page.getByTestId("password-input").fill("invalid-password-123")
+  await page.getByRole("button", { name: "登录", exact: true }).click()
+  await expect(page.getByText("账号或密码错误")).toBeVisible()
 })
 
-test("Successful log out", async ({ page }) => {
-  await page.goto("/login")
-
-  await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
-
-  await page.waitForURL("/")
-
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
-
-  await page.getByTestId("user-menu").click()
-  await page.getByRole("menuitem", { name: "Log out" }).click()
-  await page.waitForURL("/login")
-})
-
-test("Logged-out user cannot access protected routes", async ({ page }) => {
-  await page.goto("/login")
-
-  await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
-
-  await page.waitForURL("/")
-
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
-
-  await page.getByTestId("user-menu").click()
-  await page.getByRole("menuitem", { name: "Log out" }).click()
-  await page.waitForURL("/login")
-
+test("退出后受保护页面跳回登录", async ({ page }) => {
+  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  await logOutUser(page)
   await page.goto("/settings")
-  await page.waitForURL("/login")
-})
-
-test("Redirects to /login when token is wrong", async ({ page }) => {
-  await page.goto("/settings")
-  await page.evaluate(() => {
-    localStorage.setItem("access_token", "invalid_token")
-  })
-  await page.goto("/settings")
-  await page.waitForURL("/login")
   await expect(page).toHaveURL("/login")
+})
+
+test("退出请求失败时保留当前页面并允许重试", async ({ page }) => {
+  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  const logoutUrl = "**/api/v1/login/logout"
+  await page.route(logoutUrl, (route) => route.fulfill({ status: 503 }))
+  await page.getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: "退出登录" }).click()
+  await expect(page.getByText("退出登录失败，请重试")).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
+  await page.unroute(logoutUrl)
+  await logOutUser(page)
+  await expect(page).toHaveURL("/login")
+})
+
+test("展开和折叠侧栏均可切换语言，刷新保留选择", async ({ page }) => {
+  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  await page.getByRole("button", { name: "EN", exact: true }).click()
+  await page.getByRole("link", { name: "All records" }).click()
+  await expect(page.getByRole("heading", { name: "All records" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("heading", { name: "All records" })).toBeVisible()
+  await page.getByRole("button", { name: "Toggle navigation" }).click()
+  await page.getByRole("button", { name: "Interface language" }).click()
+  await page.getByRole("menuitemradio", { name: "中文" }).click()
+  await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible()
 })

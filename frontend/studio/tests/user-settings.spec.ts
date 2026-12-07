@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
+import { expect, test } from "./fixtures"
 import { createUser } from "./utils/privateApi.ts"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser, logOutUser } from "./utils/user"
@@ -22,7 +22,7 @@ test("All tabs are visible", async ({ page }) => {
 })
 
 test.describe("Edit user profile", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
   let email: string
   let password: string
 
@@ -55,15 +55,15 @@ test.describe("Edit user profile", () => {
     page,
   }) => {
     await page.getByRole("button", { name: "Edit" }).click()
-    await page.getByLabel("Email").fill("")
+    await page.getByLabel("Email").fill("invalid-email")
     await page.locator("body").click()
 
-    await expect(page.getByText("Invalid email address")).toBeVisible()
+    await expect(page.getByText("请输入有效邮箱")).toBeVisible()
   })
 })
 
 test.describe("Edit user email", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
 
   test("Edit user email with a valid email", async ({ page }) => {
     const email = randomEmail()
@@ -87,7 +87,7 @@ test.describe("Edit user email", () => {
 })
 
 test.describe("Cancel edit actions", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
 
   test("Cancel edit action restores original name", async ({ page }) => {
     const email = randomEmail()
@@ -125,7 +125,7 @@ test.describe("Cancel edit actions", () => {
 })
 
 test.describe("Change password", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
 
   test("Update password successfully", async ({ page }) => {
     const email = randomEmail()
@@ -150,7 +150,7 @@ test.describe("Change password", () => {
 })
 
 test.describe("Change password validation", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
   let email: string
   let password: string
 
@@ -224,33 +224,13 @@ test("User can switch between theme modes", async ({ page }) => {
 test("Selected mode is preserved across sessions", async ({ page }) => {
   await page.goto("/settings")
 
-  await page.getByTestId("theme-button").click()
-  if (
-    await page.evaluate(() =>
-      document.documentElement.classList.contains("dark"),
-    )
-  ) {
-    await page.getByTestId("light-mode").click()
-    await page.getByTestId("theme-button").click()
-  }
-
-  const isLightMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("light"),
-  )
-  expect(isLightMode).toBe(true)
-
+  await expect(page.locator("html")).toHaveClass(/light/)
   await page.getByTestId("theme-button").click()
   await page.getByTestId("dark-mode").click()
-  let isDarkMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  )
-  expect(isDarkMode).toBe(true)
+  await expect(page.locator("html")).toHaveClass(/dark/)
 
   await logOutUser(page)
   await logInUser(page, firstSuperuser, firstSuperuserPassword)
 
-  isDarkMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  )
-  expect(isDarkMode).toBe(true)
+  await expect(page.locator("html")).toHaveClass(/dark/)
 })

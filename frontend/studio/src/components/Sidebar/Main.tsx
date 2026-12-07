@@ -9,11 +9,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import type { FileRouteTypes } from "@/routeTree.gen"
 
 export type Item = {
   icon: LucideIcon
   title: string
-  path: string
+  path: FileRouteTypes["to"]
 }
 
 interface MainProps {
@@ -22,8 +23,9 @@ interface MainProps {
 
 export function Main({ items }: MainProps) {
   const { isMobile, setOpenMobile } = useSidebar()
-  const router = useRouterState()
-  const currentPath = router.location.pathname
+  const currentPath = useRouterState({
+    select: (state) => state.location.pathname,
+  })
 
   const handleMenuClick = () => {
     if (isMobile) {
@@ -39,7 +41,7 @@ export function Main({ items }: MainProps) {
             const isActive = currentPath === item.path
 
             return (
-              <SidebarMenuItem key={item.title}>
+              <SidebarMenuItem key={item.path}>
                 <SidebarMenuButton
                   className="h-11 gap-3 rounded-md md:h-9"
                   tooltip={item.title}

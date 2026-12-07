@@ -1,6 +1,5 @@
 import {
   Copy,
-  Globe,
   Import,
   Network,
   Settings,
@@ -10,14 +9,6 @@ import {
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Appearance } from "@/components/Common/Appearance"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
@@ -30,11 +21,12 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { LanguageSwitch } from "./LanguageSwitch"
 import { Main } from "./Main"
 import { User } from "./User"
 
 export function AppSidebar() {
-  const { i18n, t } = useTranslation()
+  const { t } = useTranslation()
   const { user } = useAuth()
   return (
     <Sidebar collapsible="icon">
@@ -90,56 +82,19 @@ export function AppSidebar() {
           items={[
             { icon: Settings, title: t("nav.settings"), path: "/settings" },
             ...(user?.is_superuser
-              ? [{ icon: Users, title: t("nav.accounts"), path: "/admin" }]
+              ? [
+                  {
+                    icon: Users,
+                    title: t("nav.accounts"),
+                    path: "/admin" as const,
+                  },
+                ]
               : []),
           ]}
         />
         <User user={user} />
         <div className="flex items-center justify-between gap-2 border-t px-2 pt-3 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-          <fieldset
-            aria-label={t("language.label")}
-            className="language-switch flex whitespace-nowrap rounded-full border p-0.5 group-data-[collapsible=icon]:hidden"
-          >
-            {(["zh-CN", "en"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                lang={code}
-                aria-pressed={i18n.language === code}
-                onClick={() => void i18n.changeLanguage(code)}
-                className="min-h-8 rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm group-data-[collapsible=icon]:px-1"
-              >
-                {code === "en" ? "EN" : "中文"}
-              </button>
-            ))}
-          </fieldset>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="hidden size-8 group-data-[collapsible=icon]:inline-flex"
-                aria-label={t("language.label")}
-                title={t("language.label")}
-              >
-                <Globe aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="right" align="end">
-              <DropdownMenuRadioGroup
-                value={i18n.language}
-                onValueChange={(code) => void i18n.changeLanguage(code)}
-              >
-                <DropdownMenuRadioItem value="zh-CN" lang="zh-CN">
-                  中文
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="en" lang="en">
-                  English
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <LanguageSwitch />
           <Appearance />
         </div>
       </SidebarFooter>

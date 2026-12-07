@@ -57,7 +57,7 @@ export function User({ user }: { user: SidebarUser | null | undefined }) {
     }
   }
   const handleLogout = async () => {
-    logout()
+    await logout()
   }
 
   return (

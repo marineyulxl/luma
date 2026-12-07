@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { createUser } from "./utils/privateApi"
 import {
   randomEmail,
@@ -20,7 +20,7 @@ test("Add Item button is visible", async ({ page }) => {
 })
 
 test.describe("Items management", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
   let email: string
   const password = randomPassword()
 
@@ -116,7 +116,7 @@ test.describe("Items management", () => {
 })
 
 test.describe("Items empty state", () => {
-  test.use({ storageState: { cookies: [], origins: [] } })
+  test.use({ authenticated: false })
 
   test("Shows empty state message when no items exist", async ({ page }) => {
     const email = randomEmail()
