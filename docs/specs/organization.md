@@ -15,7 +15,7 @@
 
 ### 后端与数据库
 
-复用 [organization 模型与 Schema](../../backend/app/modules/organization/) 及现有 SQLModel 迁移链。当前 Space、Category 已有基础表、同范围名称约束及 sort_order；业务路由与服务尚未实现。
+复用 [organization 模型与 Schema](../../backend/app/modules/organization/) 及现有 SQLModel 迁移链。Space、Category 的基础表、图标、创建幂等字段及排序索引已在模型和迁移中定义，业务路由与服务尚未实现。
 
 - 新增 organization/router.py、service.py，注册到 api/main.py。所有查询与写入按当前账号 owner_id 限定。
 - 复用目录模型及名称规范化规则，按 [目标数据库设计](../architecture/DATABASE-TARGET.md#目录管理待实现变更) 补充图标、创建幂等字段及排序索引。通过 Alembic 迁移保留已有数据。
@@ -55,7 +55,7 @@
 
 ## 开发任务
 
-- [ ] T001 补全 backend/app/modules/organization/models.py 与 schemas.py，新增 Alembic 迁移，更新目标契约生成产物。
+- [x] T001 补全 backend/app/modules/organization/models.py 与 schemas.py，新增 Alembic 迁移 a2f7e9c4b610，更新目标契约生成产物。
 - [ ] T002 实现 organization/service.py、router.py 及 api/main.py 注册，完成空间、分类查询与增删改。
 - [ ] T003 实现排序、分类移动、并发校验与非空目录删除检查，覆盖重复请求、跨账号及非法父级。
 - [ ] T004 完成附件上传、鉴权读取和引用检查，接通目录图片图标持久化。
@@ -78,4 +78,4 @@
 | 响应式与偏好 | 展开、折叠侧栏、触控菜单、中文英文切换、浅色深色模式均可操作；用户目录名保留原文 |
 | 备份（AC-53） | 完整备份恢复后图标类型、值与图片内容一致（依赖数据管理模块） |
 
-当前验证：已核对 PRD、目标接口、SQLModel 表及现有侧栏代码。业务接口、迁移、上传、拖拽和端到端验收尚未运行。
+当前验证（2026-12-07）：T001 后端完整回归 92 项通过，覆盖图标组合、移动请求校验、目标 OpenAPI 一致性、PostgreSQL 临时 schema 迁移回退及升级、存量目录保留、幂等唯一约束、跨账号附件引用和排序索引。Ruff、mypy、全迁移链离线 SQL 生成通过。新迁移已应用至本机 luma，Alembic check 无差异。目录业务接口、上传、拖拽和端到端验收尚未运行。

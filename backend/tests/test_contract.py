@@ -236,7 +236,9 @@ def test_organization_patch_preserves_omitted_values_and_allows_explicit_root():
         "expected_updated_at": stamp,
         "description": "changed",
     }
-    category = CategoryPatch(expected_updated_at=stamp, parent_id=None)
+    category = CategoryPatch(
+        expected_updated_at=stamp, parent_id=None, expected_target_order=[]
+    )
     assert category.model_dump(exclude_unset=True)["parent_id"] is None
     assert "name" not in category.model_fields_set
     with pytest.raises(ValidationError):

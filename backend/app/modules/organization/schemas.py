@@ -1,11 +1,31 @@
 """organization 业务数据模型。"""
 
-from typing import Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from app.core.schemas import ApiModel, Page
+
+
+class EmojiIcon(ApiModel):
+    kind: Literal["emoji"]
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class BuiltinIcon(ApiModel):
+    kind: Literal["builtin"]
+    value: str = Field(pattern=r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+
+
+class ImageIcon(ApiModel):
+    kind: Literal["image"]
+    attachment_id: UUID
+
+
+DirectoryIcon = Annotated[
+    EmojiIcon | BuiltinIcon | ImageIcon, Field(discriminator="kind")
+]
 
 
 class NamedCreate(ApiModel):
@@ -21,6 +41,7 @@ class NamedCreate(ApiModel):
 
 class SpaceCreate(NamedCreate):
     description: str = ""
+    icon: DirectoryIcon | None = None
 
 
 class NamedPatch(ApiModel):
@@ -38,12 +59,14 @@ class NamedPatch(ApiModel):
 
 class SpacePatch(NamedPatch):
     description: str = ""
+    icon: DirectoryIcon | None = None
 
 
 class SpaceDetail(ApiModel):
     id: UUID
     name: str
     description: str
+    icon: DirectoryIcon | None
     sort_order: int
     content_count: int = Field(ge=0)
     category_count: int = Field(ge=0)
@@ -71,11 +94,28 @@ class OrderRequest(ApiModel):
 
 class CategoryCreate(NamedCreate):
     parent_id: UUID | None = None
+    icon: DirectoryIcon | None = None
 
 
 class CategoryPatch(NamedPatch):
     parent_id: UUID | None = None
-    sort_order: int = 0
+    sort_order: int = Field(default=0, ge=0)
+    expected_target_order: list[UUID] = Field(default_factory=list)
+    icon: DirectoryIcon | None = None
+
+    @model_validator(mode="after")
+    def validate_order(self) -> Self:
+        moving = bool({"parent_id", "sort_order"} & self.model_fields_set)
+        has_order = "expected_target_order" in self.model_fields_set
+        if moving != has_order:
+            raise ValueError("移动或排序时必须同时提供目标同级顺序")
+        if len(set(self.expected_target_order)) != len(self.expected_target_order):
+            raise ValueError("目标同级顺序不能重复")
+        if "sort_order" in self.model_fields_set and self.sort_order > len(
+            self.expected_target_order
+        ):
+            raise ValueError("排序位置超出目标同级范围")
+        return self
 
 
 class CategoryDetail(ApiModel):
@@ -83,6 +123,7 @@ class CategoryDetail(ApiModel):
     space_id: UUID
     parent_id: UUID | None
     name: str
+    icon: DirectoryIcon | None
     sort_order: int
     updated_at: AwareDatetime
 

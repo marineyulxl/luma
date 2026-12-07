@@ -65,7 +65,7 @@
 | not_found | 404 | 资源不存在或不可见 |
 | version_conflict | 409 | 记录或主题版本已变化 |
 | timestamp_conflict | 409 | 空间、分类或标签已被修改，返回 current_updated_at |
-| order_conflict | 409 | 空间完整顺序或集合已被其他操作改变 |
+| order_conflict | 409 | 空间或分类目标同级完整顺序或集合已被其他操作改变 |
 | publication_version_conflict | 409 | 发布状态版本已改变，current_version 返回当前 publication_version |
 | idempotency_conflict | 409 | request_id 已用于不同载荷 |
 | name_conflict | 409 | 同范围名称重复 |
@@ -137,7 +137,7 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 
 ### 目录管理待实现变更
 
-以下为目录模块开发目标，尚未写入 Schema 和生成的 OpenAPI；实施时同步字段表及机器契约。
+以下目录规则已写入请求响应 Schema 及生成的目标 OpenAPI，业务服务和运行时接口仍待实现。
 
 - SpaceCreate、SpacePatch、SpaceDetail、CategoryCreate、CategoryPatch、CategoryDetail 增加 icon。创建省略或传 null 表示默认；修改省略保持原值，null 恢复默认。响应固定返回 icon，可为 null。
 - icon 为对象，kind 为 emoji、builtin 或 image。emoji/builtin 使用 value（Emoji 字符序列或 Lucide 稳定图标键）；image 使用 attachment_id（已就绪 PNG、JPG、WebP 附件 UUID）。其余字段不得同时传入；服务器验证类型及引用归属。
@@ -147,7 +147,7 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 
 ### 目录接口示例
 
-以下 JSON 包含目录管理待实现变更中的 icon 和 expected_target_order。示例使用虚构 UUID 与时间，供开发对照目标请求及响应。
+以下 JSON 与目标 Schema 对齐。示例使用虚构 UUID 与时间，供开发对照目标请求及响应。
 
 #### 空间
 
@@ -625,6 +625,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | request_id | uuid | 是 | — | 客户端生成的幂等请求标识 |
 | name | string | 是 | — | 名称 |
 | parent_id | uuid / null | 否 | None | 父分类ID，空值表示根分类 |
+| icon | DirectoryIcon / null | 否 | None | 分类图标 |
 
 ### CategoryDetail
 
@@ -634,6 +635,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | space_id | uuid | 是 | — | 空间ID |
 | parent_id | uuid / null | 是 | — | 父分类ID，空值表示根分类 |
 | name | string | 是 | — | 名称 |
+| icon | DirectoryIcon / null | 是 | — | 分类图标 |
 | sort_order | integer | 是 | — | 同级排序值 |
 | updated_at | date-time | 是 | — | 最近更新时间 |
 
@@ -651,7 +653,19 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | name | string | 否 | '' | 名称 |
 | expected_updated_at | date-time | 是 | — | 客户端读取的更新时间，用于并发校验 |
 | parent_id | uuid / null | 否 | None | 父分类ID，空值表示根分类 |
-| sort_order | integer | 否 | 0 | 同级排序值 |
+| sort_order | integer，≥0 | 否 | 0 | 目标同级插入位置，省略表示移动时追加 |
+| expected_target_order | uuid[] | 移动或排序时必填 | [] | 目标同级完整 ID 顺序，排除当前分类 |
+| icon | DirectoryIcon / null | 否 | None | 缺省不变，null 恢复默认 |
+
+### DirectoryIcon
+
+按 kind 区分三种互斥结构。
+
+| kind | 必填字段 | 含义 |
+| --- | --- | --- |
+| emoji | value: string | 非空 Emoji 字符序列 |
+| builtin | value: string | 稳定 Lucide 图标键，小写短横线命名 |
+| image | attachment_id: uuid | 私人图片附件 ID |
 
 ### ContentCreate
 
@@ -1291,6 +1305,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | request_id | uuid | 是 | — | 客户端生成的幂等请求标识 |
 | name | string | 是 | — | 名称 |
 | description | string | 否 | '' | 说明 |
+| icon | DirectoryIcon / null | 否 | None | 空间图标 |
 
 ### SpaceDetail
 
@@ -1299,6 +1314,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | id | uuid | 是 | — | 当前资源ID |
 | name | string | 是 | — | 名称 |
 | description | string | 是 | — | 说明 |
+| icon | DirectoryIcon / null | 是 | — | 空间图标 |
 | sort_order | integer | 是 | — | 同级排序值 |
 | content_count | integer | 是 | — | 记录数量 |
 | category_count | integer | 是 | — | 分类数量 |
@@ -1318,6 +1334,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | name | string | 否 | '' | 名称 |
 | expected_updated_at | date-time | 是 | — | 客户端读取的更新时间，用于并发校验 |
 | description | string | 否 | '' | 说明 |
+| icon | DirectoryIcon / null | 否 | None | 缺省不变，null 恢复默认 |
 
 ### TagDetail
 

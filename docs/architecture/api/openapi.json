@@ -11566,6 +11566,69 @@
         "title": "NamedCreate",
         "type": "object"
       },
+      "BuiltinIcon": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "builtin",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "BuiltinIcon",
+        "type": "object"
+      },
+      "EmojiIcon": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "emoji",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "EmojiIcon",
+        "type": "object"
+      },
+      "ImageIcon": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "image",
+            "title": "Kind",
+            "type": "string"
+          },
+          "attachment_id": {
+            "format": "uuid",
+            "title": "Attachment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "attachment_id"
+        ],
+        "title": "ImageIcon",
+        "type": "object"
+      },
       "SpaceCreate": {
         "additionalProperties": false,
         "properties": {
@@ -11583,6 +11646,36 @@
             "default": "",
             "title": "Description",
             "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "builtin": "#/components/schemas/BuiltinIcon",
+                    "emoji": "#/components/schemas/EmojiIcon",
+                    "image": "#/components/schemas/ImageIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EmojiIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuiltinIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImageIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
           }
         },
         "required": [
@@ -11629,6 +11722,36 @@
             "default": "",
             "title": "Description",
             "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "builtin": "#/components/schemas/BuiltinIcon",
+                    "emoji": "#/components/schemas/EmojiIcon",
+                    "image": "#/components/schemas/ImageIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EmojiIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuiltinIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImageIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
           }
         },
         "required": [
@@ -11652,6 +11775,35 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "builtin": "#/components/schemas/BuiltinIcon",
+                    "emoji": "#/components/schemas/EmojiIcon",
+                    "image": "#/components/schemas/ImageIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EmojiIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuiltinIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImageIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
           },
           "sort_order": {
             "title": "Sort Order",
@@ -11677,6 +11829,7 @@
           "id",
           "name",
           "description",
+          "icon",
           "sort_order",
           "content_count",
           "category_count",
@@ -11766,6 +11919,36 @@
             ],
             "default": null,
             "title": "Parent Id"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "builtin": "#/components/schemas/BuiltinIcon",
+                    "emoji": "#/components/schemas/EmojiIcon",
+                    "image": "#/components/schemas/ImageIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EmojiIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuiltinIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImageIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
           }
         },
         "required": [
@@ -11803,8 +11986,47 @@
           },
           "sort_order": {
             "default": 0,
+            "minimum": 0,
             "title": "Sort Order",
             "type": "integer"
+          },
+          "expected_target_order": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Expected Target Order",
+            "type": "array"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "builtin": "#/components/schemas/BuiltinIcon",
+                    "emoji": "#/components/schemas/EmojiIcon",
+                    "image": "#/components/schemas/ImageIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EmojiIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuiltinIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImageIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
           }
         },
         "required": [
@@ -11842,6 +12064,35 @@
             "title": "Name",
             "type": "string"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "builtin": "#/components/schemas/BuiltinIcon",
+                    "emoji": "#/components/schemas/EmojiIcon",
+                    "image": "#/components/schemas/ImageIcon"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EmojiIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuiltinIcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImageIcon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
           "sort_order": {
             "title": "Sort Order",
             "type": "integer"
@@ -11857,6 +12108,7 @@
           "space_id",
           "parent_id",
           "name",
+          "icon",
           "sort_order",
           "updated_at"
         ],

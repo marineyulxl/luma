@@ -123,7 +123,7 @@ erDiagram
 
 ### 目录管理待实现变更
 
-Space、Category 复用现有表，计划通过迁移补齐以下字段；现有模型和迁移尚未包含这些字段。
+Space、Category 复用现有表，模型与迁移 a2f7e9c4b610 已定义以下字段；实际应用数据库迁移状态见现行数据库设计。
 
 | 字段 | 类型 | 可空 | 备注 |
 | --- | --- | --- | --- |
@@ -135,7 +135,7 @@ Space、Category 复用现有表，计划通过迁移补齐以下字段；现有
 
 两表分别增加 UNIQUE(owner_id,create_request_id)，新建时请求 ID 与摘要同时填写并保持不变。增加 CHECK 保证两字段同时为空或同时有值；图标字段组合按 icon_kind 约束，图片以 (owner_id,icon_attachment_id) 复合外键引用 attachments(owner_id,id)，ON DELETE RESTRICT。关联时校验附件状态及媒体类型，替换图标仅解除旧引用。
 
-空间按 (owner_id,sort_order,id)、分类按 (owner_id,space_id,parent_id,sort_order,id) 查询；增加对应排序索引。空间结构写入以所有者级事务锁协调，分类结构写入按空间加锁，涉及空间删除同时遵守目录锁顺序（所有者 → 空间）；记录归属、分类及附件引用事务遵守统一锁协议。排序锁内重读当前数据、校验版本和顺序，再更新受影响节点。
+空间按 (owner_id,sort_order,id)、分类按 (owner_id,space_id,parent_id,sort_order,id) 查询；模型已增加对应排序索引及两表的 (owner_id,icon_attachment_id) 外键查询索引。空间结构写入以所有者级事务锁协调，分类结构写入按空间加锁，涉及空间删除同时遵守目录锁顺序（所有者 → 空间）；记录归属、分类及附件引用事务遵守统一锁协议。排序锁内重读当前数据、校验版本和顺序，再更新受影响节点。
 
 ## 8. 删除、恢复与文件一致性
 
