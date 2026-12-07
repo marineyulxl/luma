@@ -16,6 +16,23 @@ from sqlmodel import Field, SQLModel
 from app.core.schemas import ApiModel
 
 
+def validate_password_text(value: str) -> str:
+    if not value.strip():
+        raise ValueError("密码不能全部为空白字符")
+    if len(value) < 15 and not (
+        any(char.isalpha() for char in value) and any(char.isdigit() for char in value)
+    ):
+        raise ValueError("8–14 位密码需要同时包含字母和数字，15 位以上允许任意组合")
+    return value
+
+
+PasswordText = Annotated[
+    str,
+    ValidationField(min_length=8, max_length=128),
+    AfterValidator(validate_password_text),
+]
+
+
 class UserBase(SQLModel):
     username: str | None = Field(default=None, unique=True, index=True, max_length=32)
     email: EmailStr | None = Field(
@@ -27,14 +44,14 @@ class UserBase(SQLModel):
 
 
 class UserCreate(UserBase):
-    password: str = Field(min_length=8, max_length=128)
+    password: PasswordText
 
 
 class UserRegister(SQLModel):
     username: str = ValidationField(
         min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$"
     )
-    password: str = Field(min_length=8, max_length=128)
+    password: PasswordText
     full_name: str | None = Field(default=None, max_length=255)
 
 
@@ -43,7 +60,7 @@ class UserUpdate(SQLModel):
     is_active: bool | None = None
     is_superuser: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    password: PasswordText | None = None
 
 
 class UserUpdateMe(SQLModel):
@@ -53,7 +70,7 @@ class UserUpdateMe(SQLModel):
 
 class UpdatePassword(SQLModel):
     current_password: str = Field(min_length=8, max_length=128)
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: PasswordText
 
 
 class UserPublic(UserBase):
@@ -77,27 +94,18 @@ class TokenPayload(SQLModel):
 
 class NewPassword(SQLModel):
     token: str
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: PasswordText
 
 
 class PrivateUserCreate(BaseModel):
     email: str
-    password: str
+    password: PasswordText
     full_name: str
     is_verified: bool = False
 
 
 def validate_new_password(password: SecretStr) -> SecretStr:
-    value = password.get_secret_value()
-    if not value.strip():
-        raise ValueError("密码不能全部为空白字符")
-    if len(value) < 15 and (
-        not (
-            any(char.isalpha() for char in value)
-            and any(char.isdigit() for char in value)
-        )
-    ):
-        raise ValueError("8–14 位密码需要同时包含字母和数字，15 位以上允许任意组合")
+    validate_password_text(password.get_secret_value())
     return password
 
 

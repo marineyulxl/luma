@@ -40,7 +40,8 @@
   },
   "account": {
     "settings": "Account settings",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "logoutFailed": "Sign out failed. Please try again."
   },
   "note": {
     "untitled": "New note",

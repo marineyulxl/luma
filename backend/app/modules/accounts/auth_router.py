@@ -1,5 +1,5 @@
 from datetime import timedelta
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
@@ -12,6 +12,7 @@ from app.core import mail, security
 from app.core.config import settings
 from app.modules.accounts import service, session_service
 from app.modules.accounts.emails import generate_reset_password_email
+from app.modules.accounts.login_limit import login_limiter
 from app.modules.accounts.models import AuthSession, User
 from app.modules.accounts.schemas import NewPassword, Token, UserPublic, UserUpdate
 from app.modules.accounts.service import (
@@ -22,7 +23,15 @@ from app.modules.accounts.service import (
 router = APIRouter(tags=["login"])
 
 
-@router.post("/login/access-token")
+@router.post(
+    "/login/access-token",
+    responses={
+        429: {
+            "description": "登录请求频率超过限制",
+            "headers": {"Retry-After": {"schema": {"type": "integer"}}},
+        }
+    },
+)
 def login_access_token(
     request: Request,
     response: Response,
@@ -33,6 +42,14 @@ def login_access_token(
     OAuth2 compatible token login, get an access token for future requests
     """
     check_origin(request)
+    source = request.client.host if request.client else "unknown"
+    retry_after = login_limiter.reserve(source)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="登录请求过于频繁，请稍后重试",
+            headers={"Retry-After": str(retry_after)},
+        )
     user = service.authenticate(
         session=session, email=form_data.username, password=form_data.password
     )
@@ -40,6 +57,7 @@ def login_access_token(
         raise HTTPException(status_code=400, detail="账号或密码错误")
     elif not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
+    login_limiter.clear(source)
     row, refresh = session_service.issue(session, user.id)
     set_refresh_cookie(response, refresh)
     return session_token(row)
@@ -55,7 +73,7 @@ def session_token(row: AuthSession) -> Token:
 
 
 @router.post("/login/test-token", response_model=UserPublic)
-def test_token(current_user: CurrentUser) -> Any:
+def test_token(current_user: CurrentUser) -> User:
     """
     Test access token
     """
@@ -106,7 +124,7 @@ def reset_password(session: SessionDep, body: NewPassword) -> Message:
     dependencies=[Depends(get_current_active_superuser)],
     response_class=HTMLResponse,
 )
-def recover_password_html_content(email: str, session: SessionDep) -> Any:
+def recover_password_html_content(email: str, session: SessionDep) -> HTMLResponse:
     """
     HTML Content for Password Recovery
     """

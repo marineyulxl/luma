@@ -15,6 +15,14 @@ def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def is_expired(row: AuthSession, now: datetime) -> bool:
+    return (
+        row.expires_at <= now
+        or row.last_refreshed_at + timedelta(days=settings.REFRESH_TOKEN_IDLE_DAYS)
+        <= now
+    )
+
+
 def issue(session: Session, user_id: UUID) -> tuple[AuthSession, str]:
     token = secrets.token_urlsafe(48)
     row = AuthSession(
@@ -35,11 +43,13 @@ def rotate(session: Session, token: str) -> tuple[AuthSession, str] | None:
         .where(AuthSession.token_hash == digest(token))
         .with_for_update()
     ).first()
-    if row is None or row.revoked or row.expires_at <= datetime.now(UTC):
+    now = datetime.now(UTC)
+    if row is None or row.revoked or is_expired(row, now):
         session.rollback()
         return None
     replacement = secrets.token_urlsafe(48)
     row.token_hash = digest(replacement)
+    row.last_refreshed_at = now
     session.add(row)
     session.commit()
     return row, replacement

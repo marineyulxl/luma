@@ -40,7 +40,8 @@
   },
   "account": {
     "settings": "个人设置",
-    "signOut": "退出登录"
+    "signOut": "退出登录",
+    "logoutFailed": "退出登录失败，请重试"
   },
   "note": {
     "untitled": "新建 note",

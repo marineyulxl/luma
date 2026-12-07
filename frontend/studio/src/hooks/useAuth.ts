@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import {
   type Body_login_login_access_token as AccessToken,
@@ -12,6 +13,7 @@ import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
 const useAuth = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
@@ -40,9 +42,10 @@ const useAuth = () => {
   const logout = async () => {
     try {
       await endSession()
-    } finally {
       queryClient.clear()
-      navigate({ to: "/login" })
+      await navigate({ to: "/login" })
+    } catch {
+      showErrorToast(t("account.logoutFailed"))
     }
   }
 

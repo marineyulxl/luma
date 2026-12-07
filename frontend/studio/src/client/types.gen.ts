@@ -344,6 +344,10 @@ export type loginLoginAccessTokenErrors = {
      * Validation Error
      */
     422: HTTPValidationError;
+    /**
+     * 登录请求频率超过限制
+     */
+    429: unknown;
 };
 
 export type loginLoginAccessTokenError = loginLoginAccessTokenErrors[keyof loginLoginAccessTokenErrors];

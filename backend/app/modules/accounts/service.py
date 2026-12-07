@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 import jwt
 from jwt.exceptions import InvalidTokenError
@@ -26,14 +25,14 @@ def create_user(*, session: Session, user_create: UserCreate) -> User:
     return db_obj
 
 
-def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
+def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> User:
     user_data = user_in.model_dump(exclude_unset=True)
     extra_data = {}
-    if "password" in user_data:
-        password = user_data["password"]
+    password = user_data.pop("password", None)
+    if password is not None:
         hashed_password = get_password_hash(password)
         extra_data["hashed_password"] = hashed_password
-    if "password" in user_data or user_data.get("is_active") is False:
+    if password is not None or user_data.get("is_active") is False:
         from app.modules.accounts.session_service import revoke_all
 
         revoke_all(session, db_user.id)

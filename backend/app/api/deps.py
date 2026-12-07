@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.modules.accounts.models import AuthSession, User
 from app.modules.accounts.schemas import TokenPayload
+from app.modules.accounts.session_service import is_expired
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/login/access-token"
@@ -48,7 +49,7 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
     if (
         row is None
         or row.revoked
-        or row.expires_at <= datetime.now(UTC)
+        or is_expired(row, datetime.now(UTC))
         or str(row.user_id) != token_data.sub
     ):
         raise HTTPException(status_code=401, detail="Session expired")

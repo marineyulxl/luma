@@ -32,15 +32,16 @@ export function refreshSession(): Promise<boolean> {
 }
 
 export async function endSession() {
-  try {
-    await transport.post("/api/v1/login/logout")
-  } finally {
-    accessToken = null
-  }
+  await transport.post("/api/v1/login/logout")
+  accessToken = null
 }
 
 export async function initializeAuth() {
-  localStorage.removeItem("access_token")
+  try {
+    localStorage.removeItem("access_token")
+  } catch {
+    // Session recovery remains available when browser storage is disabled.
+  }
   client.setConfig({
     baseURL,
     auth: () => accessToken ?? "",
