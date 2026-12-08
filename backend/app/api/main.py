@@ -3,7 +3,9 @@ from fastapi import APIRouter
 from app.core.config import settings
 from app.modules.accounts import auth_router, development_router
 from app.modules.accounts import router as accounts
+from app.modules.attachments import router as attachments
 from app.modules.items import router as items
+from app.modules.organization import router as organization
 from app.modules.system import router as system
 
 api_router = APIRouter()
@@ -11,6 +13,8 @@ api_router.include_router(auth_router.router)
 api_router.include_router(accounts.router)
 api_router.include_router(system.router)
 api_router.include_router(items.router)
+api_router.include_router(organization.router)
+api_router.include_router(attachments.router)
 
 if settings.FASTAPI_ENV == "development":
     api_router.include_router(development_router.router)

@@ -15,7 +15,7 @@
 
 ### 后端与数据库
 
-复用 [organization 模型与 Schema](../../backend/app/modules/organization/) 及现有 SQLModel 迁移链。Space、Category 的基础表、图标、创建幂等字段及排序索引已在模型和迁移中定义，业务路由与服务尚未实现。
+复用 [organization 模型与 Schema](../../backend/app/modules/organization/) 及现有 SQLModel 迁移链。空间、分类和图片图标的业务接口已实现。
 
 - 新增 organization/router.py、service.py，注册到 api/main.py。所有查询与写入按当前账号 owner_id 限定。
 - 复用目录模型及名称规范化规则，按 [目标数据库设计](../architecture/DATABASE-TARGET.md#目录管理待实现变更) 补充图标、创建幂等字段及排序索引。通过 Alembic 迁移保留已有数据。
@@ -28,38 +28,39 @@
 
 | 方法 | 路径 | 用途 | 请求 | 成功响应 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| GET | /api/v1/spaces | 空间列表 | limit、cursor | 200 SpacePage | 待实现 |
-| POST | /api/v1/spaces | 创建空间 | SpaceCreate | 201 SpaceDetail；幂等重试 200 | 待实现 |
-| GET | /api/v1/spaces/{space_id} | 空间详情 | 无请求体 | 200 SpaceDetail | 待实现 |
-| PATCH | /api/v1/spaces/{space_id} | 修改名称、简介、图标 | SpacePatch | 200 SpaceDetail | 待实现 |
-| DELETE | /api/v1/spaces/{space_id} | 删除空空间 | expected_updated_at | 204 无响应体 | 待实现 |
-| PUT | /api/v1/spaces/order | 空间排序 | OrderRequest | 204 无响应体 | 待实现 |
-| GET | /api/v1/spaces/{space_id}/categories | 分类列表 | limit、cursor | 200 CategoryPage | 待实现 |
-| POST | /api/v1/spaces/{space_id}/categories | 创建分类 | CategoryCreate | 201 CategoryDetail；幂等重试 200 | 待实现 |
-| GET | /api/v1/categories/{category_id} | 分类详情 | 无请求体 | 200 CategoryDetail | 待实现 |
-| PATCH | /api/v1/categories/{category_id} | 修改名称、图标、父级与顺序 | CategoryPatch | 200 CategoryDetail | 待实现 |
-| DELETE | /api/v1/categories/{category_id} | 删除空分类 | expected_updated_at | 204 无响应体 | 待实现 |
-| POST | /api/v1/attachments | 上传图片图标 | multipart/form-data | 201 AttachmentDetail；幂等重试 200 | 依赖附件 |
-| GET | /api/v1/attachments/{attachment_id}/download | 读取图片图标 | 无请求体 | 200 binary | 依赖附件 |
+| GET | /api/v1/spaces | 空间列表 | limit、cursor | 200 SpacePage | 已实现 |
+| POST | /api/v1/spaces | 创建空间 | SpaceCreate | 201 SpaceDetail；幂等重试 200 | 已实现 |
+| GET | /api/v1/spaces/{space_id} | 空间详情 | 无请求体 | 200 SpaceDetail | 已实现 |
+| PATCH | /api/v1/spaces/{space_id} | 修改名称、简介、图标 | SpacePatch | 200 SpaceDetail | 已实现 |
+| DELETE | /api/v1/spaces/{space_id} | 删除空空间 | expected_updated_at | 204 无响应体 | 已实现 |
+| PUT | /api/v1/spaces/order | 空间排序 | OrderRequest | 204 无响应体 | 已实现 |
+| GET | /api/v1/spaces/{space_id}/categories | 分类列表 | limit、cursor | 200 CategoryPage | 已实现 |
+| POST | /api/v1/spaces/{space_id}/categories | 创建分类 | CategoryCreate | 201 CategoryDetail；幂等重试 200 | 已实现 |
+| GET | /api/v1/categories/{category_id} | 分类详情 | 无请求体 | 200 CategoryDetail | 已实现 |
+| PATCH | /api/v1/categories/{category_id} | 修改名称、图标、父级与顺序 | CategoryPatch | 200 CategoryDetail | 已实现 |
+| DELETE | /api/v1/categories/{category_id} | 删除空分类 | expected_updated_at | 204 无响应体 | 已实现 |
+| POST | /api/v1/attachments | 上传图片图标 | multipart/form-data | 201 AttachmentDetail，幂等重试返回 200 | 已实现 |
+| GET | /api/v1/attachments/{attachment_id}/download | 读取图片图标 | 无请求体 | 200 图片二进制 | 已实现 |
+| DELETE | /api/v1/attachments/{attachment_id} | 删除未被引用的图片 | 无请求体 | 204 无响应体 | 已实现 |
 | GET | /api/v1/contents | 读取选中目录记录 | space_id、category_id、limit、cursor | 200 ContentPage | 依赖记录 |
 
 ### 前端
 
 沿用 Studio 的 TanStack Router、React Query、i18next 和 shadcn/ui。目录组件归入 frontend/studio/src/components/Sidebar/，目录浏览路由在 routes/_layout/ 下，复用已生成 API 客户端。
 
-- 空间行与分类行统一处理节点缩进、展开、选中及悬停操作；「+」创建节点，更多菜单管理节点及在此新建笔记。移动端通过可触控菜单提供同等操作。
+- 侧栏「+」新建空间，目录行的「⋯」菜单提供编辑和新建子分类。编辑弹窗集中设置名称和图标，保存后刷新目录行。移动端复用同一菜单和弹窗。
 - 目录树使用服务端数据，获取完整分类分页后按 parent_id 组树并按 sort_order、id 排序。展开偏好在当前浏览器按账号保存，选中节点由路由确定。
-- 图标选择器支持 Emoji Mart（本地数据）、Lucide React 和图片上传。图片按认证请求获取 Blob 并释放 URL；默认图标支持浅色和深色主题。
+- 图标编辑支持输入 Emoji、选择 Lucide 内置图标、上传预览图片和恢复默认。图片按认证请求获取 Blob 并释放 URL。Emoji Mart 完整选择器留待 T005 后续接入。
 - 拖拽提交目标顺序，失败后回到服务端顺序并显示原因；同时提供菜单移动和排序操作。目录选中后中栏展示记录列表，右栏展示记录正文。
 - 加载、空目录、失败、名称冲突、并发冲突均有可见反馈；新建或修改成功后刷新对应查询缓存。
 
 ## 开发任务
 
 - [x] T001 补全 backend/app/modules/organization/models.py 与 schemas.py，新增 Alembic 迁移 a2f7e9c4b610，更新目标契约生成产物。
-- [ ] T002 实现 organization/service.py、router.py 及 api/main.py 注册，完成空间、分类查询与增删改。
-- [ ] T003 实现排序、分类移动、并发校验与非空目录删除检查，覆盖重复请求、跨账号及非法父级。
-- [ ] T004 完成附件上传、鉴权读取和引用检查，接通目录图片图标持久化。
-- [ ] T005 生成 Studio API 客户端；在 components/Sidebar/ 实现目录树、创建和管理弹窗、排序、图标选择与中英文反馈。
+- [x] T002 实现空间和分类查询与增删改，支持创建幂等、版本校验及非空删除保护。
+- [x] T003 实现空间排序、分类移动和同级排序，校验目标顺序、非法父级及过期版本。
+- [x] T004 完成图片附件上传、鉴权读取和引用检查，接通空间与分类图片图标持久化。
+- [ ] T005 已生成 Studio API 客户端，接通目录树、创建与编辑弹窗及中英文反馈。后续接入目录删除、排序、移动和完整 Emoji 选择器。
 - [ ] T006 接入目录路由及展开偏好，向新建笔记页传递空间、分类，待记录模块完成后验证真实列表与保存归属。
 - [ ] T007 在 backend/tests/modules/organization/ 验证接口及数据库约束，在 frontend/studio/tests/ 验证桌面、移动端目录操作；同步现行 API、数据库及测试文档。
 - [ ] T008 在数据管理模块交付完整备份时验证目录图标随备份恢复。
@@ -78,4 +79,4 @@
 | 响应式与偏好 | 展开、折叠侧栏、触控菜单、中文英文切换、浅色深色模式均可操作；用户目录名保留原文 |
 | 备份（AC-53） | 完整备份恢复后图标类型、值与图片内容一致（依赖数据管理模块） |
 
-当前验证（2026-12-07）：T001 后端完整回归 92 项通过，覆盖图标组合、移动请求校验、目标 OpenAPI 一致性、PostgreSQL 临时 schema 迁移回退及升级、存量目录保留、幂等唯一约束、跨账号附件引用和排序索引。Ruff、mypy、全迁移链离线 SQL 生成通过。新迁移已应用至本机 luma，Alembic check 无差异。目录业务接口、上传、拖拽和端到端验收尚未运行。
+当前验证（2026-12-08）：后端 106 项测试通过。目录接口覆盖创建重试、跨账号隔离、图标修改、排序移动及冲突保护。图片图标覆盖内容和大小校验、幂等重传、鉴权下载、空间与分类引用及解除引用后删除。Studio 桌面和移动端的两项浏览器测试通过，覆盖新建空间与分类、通过目录菜单修改名称和上传图标，以及刷新后重新读取图片。测试使用本机 PostgreSQL 临时 schema 和临时文件目录。

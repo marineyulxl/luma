@@ -14,7 +14,36 @@
     "newNote": "New note"
   },
   "spaces": {
-    "unavailable": "Space management is not available yet."
+    "newSpace": "New space",
+    "newCategory": "New category",
+    "editSpace": "Edit space",
+    "editCategory": "Edit category",
+    "editorDescription": "Set the directory name and icon",
+    "menu": "More options for {{name}}",
+    "edit": "Edit",
+    "name": "Name",
+    "icon": "Icon",
+    "defaultIcon": "Default",
+    "icons": {
+      "folder": "Folder",
+      "book-open": "Book",
+      "briefcase": "Briefcase",
+      "layers": "Layers",
+      "sparkles": "Sparkles"
+    },
+    "emoji": "Emoji",
+    "uploadImage": "Upload image",
+    "invalidImage": "Choose a PNG, JPEG, or WebP image up to 5 MiB.",
+    "duplicateName": "A directory with this name already exists here.",
+    "stale": "This directory has changed. Copy your edits, then reopen the editor and save again.",
+    "saveFailed": "Could not save. Try again.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "loading": "Loading…",
+    "empty": "No spaces yet",
+    "loadFailed": "Could not load the directory.",
+    "retry": "Retry"
   },
   "theme": {
     "label": "Appearance",

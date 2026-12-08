@@ -24,6 +24,7 @@ Thumbs.db
 Desktop.ini
 node_modules/
 backend/app/frontend/
+/backend/data/attachments/
 /test-results/
 /playwright-report/
 /blob-report/

@@ -1,4 +1,5 @@
 import warnings
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import (
@@ -26,6 +27,9 @@ class Settings(BaseSettings):
     PROJECT_NAME: str
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
+    ATTACHMENT_STORAGE_DIR: Path = (
+        Path(__file__).resolve().parents[2] / "data" / "attachments"
+    )
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

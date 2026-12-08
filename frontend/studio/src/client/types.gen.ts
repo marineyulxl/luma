@@ -5,6 +5,54 @@ export type ClientOptions = {
 };
 
 /**
+ * AttachmentDetail
+ */
+export type AttachmentDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Original Name
+     */
+    original_name: string;
+    /**
+     * Mime Type
+     */
+    mime_type: string;
+    /**
+     * Byte Size
+     */
+    byte_size: number;
+    /**
+     * Sha256
+     */
+    sha256: string | null;
+    /**
+     * Status
+     */
+    status: 'pending' | 'ready' | 'failed';
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * Body_attachments_upload
+ */
+export type Body_attachments_upload = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -35,6 +83,192 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * BuiltinIcon
+ */
+export type BuiltinIcon = {
+    /**
+     * Kind
+     */
+    kind: 'builtin';
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * CategoryCreate
+ */
+export type CategoryCreate = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Parent Id
+     */
+    parent_id?: string | null;
+    /**
+     * Icon
+     */
+    icon?: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+};
+
+/**
+ * CategoryDetail
+ */
+export type CategoryDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Space Id
+     */
+    space_id: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Icon
+     */
+    icon: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+    /**
+     * Sort Order
+     */
+    sort_order: number;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * CategoryPage
+ */
+export type CategoryPage = {
+    /**
+     * Items
+     */
+    items: Array<CategoryDetail>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * CategoryPatch
+ */
+export type CategoryPatch = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: string;
+    /**
+     * Parent Id
+     */
+    parent_id?: string | null;
+    /**
+     * Sort Order
+     */
+    sort_order?: number;
+    /**
+     * Expected Target Order
+     */
+    expected_target_order?: Array<string>;
+    /**
+     * Icon
+     */
+    icon?: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+};
+
+/**
+ * EmojiIcon
+ */
+export type EmojiIcon = {
+    /**
+     * Kind
+     */
+    kind: 'emoji';
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * ErrorDetail
+ */
+export type ErrorDetail = {
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * ErrorResponse
+ */
+export type ErrorResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Details
+     */
+    details?: Array<ErrorDetail>;
+    /**
+     * Current Version
+     */
+    current_version?: number | null;
+    /**
+     * Current Updated At
+     */
+    current_updated_at?: string | null;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -42,6 +276,20 @@ export type HTTPValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * ImageIcon
+ */
+export type ImageIcon = {
+    /**
+     * Kind
+     */
+    kind: 'image';
+    /**
+     * Attachment Id
+     */
+    attachment_id: string;
 };
 
 /**
@@ -137,6 +385,20 @@ export type NewPassword = {
 };
 
 /**
+ * OrderRequest
+ */
+export type OrderRequest = {
+    /**
+     * Ordered Ids
+     */
+    ordered_ids: Array<string>;
+    /**
+     * Expected Order
+     */
+    expected_order: Array<string>;
+};
+
+/**
  * PrivateUserCreate
  */
 export type PrivateUserCreate = {
@@ -156,6 +418,120 @@ export type PrivateUserCreate = {
      * Is Verified
      */
     is_verified?: boolean;
+};
+
+/**
+ * SpaceCreate
+ */
+export type SpaceCreate = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Icon
+     */
+    icon?: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+};
+
+/**
+ * SpaceDetail
+ */
+export type SpaceDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Icon
+     */
+    icon: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+    /**
+     * Sort Order
+     */
+    sort_order: number;
+    /**
+     * Content Count
+     */
+    content_count: number;
+    /**
+     * Category Count
+     */
+    category_count: number;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * SpacePage
+ */
+export type SpacePage = {
+    /**
+     * Items
+     */
+    items: Array<SpaceDetail>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * SpacePatch
+ */
+export type SpacePatch = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Icon
+     */
+    icon?: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
 };
 
 /**
@@ -921,6 +1297,478 @@ export type itemsUpdateItemResponses = {
 };
 
 export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
+
+export type spacesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/spaces';
+};
+
+export type spacesListErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type spacesListError = spacesListErrors[keyof spacesListErrors];
+
+export type spacesListResponses = {
+    /**
+     * Successful Response
+     */
+    200: SpacePage;
+};
+
+export type spacesListResponse = spacesListResponses[keyof spacesListResponses];
+
+export type spacesCreateData = {
+    body: SpaceCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/spaces';
+};
+
+export type spacesCreateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type spacesCreateError = spacesCreateErrors[keyof spacesCreateErrors];
+
+export type spacesCreateResponses = {
+    /**
+     * OK
+     */
+    200: SpaceDetail;
+    /**
+     * Successful Response
+     */
+    201: SpaceDetail;
+};
+
+export type spacesCreateResponse = spacesCreateResponses[keyof spacesCreateResponses];
+
+export type spacesReorderData = {
+    body: OrderRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/spaces/order';
+};
+
+export type spacesReorderErrors = {
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type spacesReorderError = spacesReorderErrors[keyof spacesReorderErrors];
+
+export type spacesReorderResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type spacesReorderResponse = spacesReorderResponses[keyof spacesReorderResponses];
+
+export type spacesDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Space Id
+         */
+        space_id: string;
+    };
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
+    url: '/api/v1/spaces/{space_id}';
+};
+
+export type spacesDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type spacesDeleteError = spacesDeleteErrors[keyof spacesDeleteErrors];
+
+export type spacesDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type spacesDeleteResponse = spacesDeleteResponses[keyof spacesDeleteResponses];
+
+export type spacesDetailData = {
+    body?: never;
+    path: {
+        /**
+         * Space Id
+         */
+        space_id: string;
+    };
+    query?: never;
+    url: '/api/v1/spaces/{space_id}';
+};
+
+export type spacesDetailErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type spacesDetailError = spacesDetailErrors[keyof spacesDetailErrors];
+
+export type spacesDetailResponses = {
+    /**
+     * Successful Response
+     */
+    200: SpaceDetail;
+};
+
+export type spacesDetailResponse = spacesDetailResponses[keyof spacesDetailResponses];
+
+export type spacesUpdateData = {
+    body: SpacePatch;
+    path: {
+        /**
+         * Space Id
+         */
+        space_id: string;
+    };
+    query?: never;
+    url: '/api/v1/spaces/{space_id}';
+};
+
+export type spacesUpdateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type spacesUpdateError = spacesUpdateErrors[keyof spacesUpdateErrors];
+
+export type spacesUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: SpaceDetail;
+};
+
+export type spacesUpdateResponse = spacesUpdateResponses[keyof spacesUpdateResponses];
+
+export type categoriesListData = {
+    body?: never;
+    path: {
+        /**
+         * Space Id
+         */
+        space_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/spaces/{space_id}/categories';
+};
+
+export type categoriesListErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesListError = categoriesListErrors[keyof categoriesListErrors];
+
+export type categoriesListResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryPage;
+};
+
+export type categoriesListResponse = categoriesListResponses[keyof categoriesListResponses];
+
+export type categoriesCreateData = {
+    body: CategoryCreate;
+    path: {
+        /**
+         * Space Id
+         */
+        space_id: string;
+    };
+    query?: never;
+    url: '/api/v1/spaces/{space_id}/categories';
+};
+
+export type categoriesCreateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesCreateError = categoriesCreateErrors[keyof categoriesCreateErrors];
+
+export type categoriesCreateResponses = {
+    /**
+     * OK
+     */
+    200: CategoryDetail;
+    /**
+     * Successful Response
+     */
+    201: CategoryDetail;
+};
+
+export type categoriesCreateResponse = categoriesCreateResponses[keyof categoriesCreateResponses];
+
+export type categoriesDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+    };
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
+    url: '/api/v1/categories/{category_id}';
+};
+
+export type categoriesDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesDeleteError = categoriesDeleteErrors[keyof categoriesDeleteErrors];
+
+export type categoriesDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type categoriesDeleteResponse = categoriesDeleteResponses[keyof categoriesDeleteResponses];
+
+export type categoriesDetailData = {
+    body?: never;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{category_id}';
+};
+
+export type categoriesDetailErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesDetailError = categoriesDetailErrors[keyof categoriesDetailErrors];
+
+export type categoriesDetailResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryDetail;
+};
+
+export type categoriesDetailResponse = categoriesDetailResponses[keyof categoriesDetailResponses];
+
+export type categoriesUpdateData = {
+    body: CategoryPatch;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{category_id}';
+};
+
+export type categoriesUpdateErrors = {
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesUpdateError = categoriesUpdateErrors[keyof categoriesUpdateErrors];
+
+export type categoriesUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryDetail;
+};
+
+export type categoriesUpdateResponse = categoriesUpdateResponses[keyof categoriesUpdateResponses];
+
+export type attachmentsUploadData = {
+    body: Body_attachments_upload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/attachments';
+};
+
+export type attachmentsUploadErrors = {
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unsupported Media Type
+     */
+    415: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type attachmentsUploadError = attachmentsUploadErrors[keyof attachmentsUploadErrors];
+
+export type attachmentsUploadResponses = {
+    /**
+     * OK
+     */
+    200: AttachmentDetail;
+    /**
+     * Successful Response
+     */
+    201: AttachmentDetail;
+};
+
+export type attachmentsUploadResponse = attachmentsUploadResponses[keyof attachmentsUploadResponses];
+
+export type attachmentsDownloadData = {
+    body?: never;
+    path: {
+        /**
+         * Attachment Id
+         */
+        attachment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/attachments/{attachment_id}/download';
+};
+
+export type attachmentsDownloadErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type attachmentsDownloadError = attachmentsDownloadErrors[keyof attachmentsDownloadErrors];
+
+export type attachmentsDownloadResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type attachmentsDownloadResponse = attachmentsDownloadResponses[keyof attachmentsDownloadResponses];
+
+export type attachmentsDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Attachment Id
+         */
+        attachment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/attachments/{attachment_id}';
+};
+
+export type attachmentsDeleteErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type attachmentsDeleteError = attachmentsDeleteErrors[keyof attachmentsDeleteErrors];
+
+export type attachmentsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type attachmentsDeleteResponse = attachmentsDeleteResponses[keyof attachmentsDeleteResponses];
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;

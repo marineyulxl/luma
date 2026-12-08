@@ -2,6 +2,7 @@
 **/__pycache__
 **/.venv
 backend/htmlcov
+backend/data/attachments
 frontend/studio/blob-report
 frontend/studio/dist
 frontend/studio/node_modules

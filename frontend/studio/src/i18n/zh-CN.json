@@ -14,7 +14,36 @@
     "newNote": "新建笔记"
   },
   "spaces": {
-    "unavailable": "空间管理尚未开放"
+    "newSpace": "新建空间",
+    "newCategory": "新建分类",
+    "editSpace": "编辑空间",
+    "editCategory": "编辑分类",
+    "editorDescription": "设置目录的名称和图标",
+    "menu": "{{name}}的更多操作",
+    "edit": "编辑",
+    "name": "名称",
+    "icon": "图标",
+    "defaultIcon": "默认",
+    "icons": {
+      "folder": "文件夹",
+      "book-open": "书本",
+      "briefcase": "公文包",
+      "layers": "层叠",
+      "sparkles": "星光"
+    },
+    "emoji": "表情符号",
+    "uploadImage": "上传图片",
+    "invalidImage": "请选择 5 MiB 以内的 PNG、JPEG 或 WebP 图片。",
+    "duplicateName": "同一范围内已存在这个名称。",
+    "stale": "目录已被修改。请复制你的修改，重新打开编辑后再保存。",
+    "saveFailed": "保存失败，请重试。",
+    "cancel": "取消",
+    "save": "保存",
+    "saving": "保存中…",
+    "loading": "加载中…",
+    "empty": "还没有空间",
+    "loadFailed": "加载目录失败。",
+    "retry": "重试"
   },
   "theme": {
     "label": "外观",

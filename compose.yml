@@ -48,6 +48,8 @@ services:
 
   backend:
     image: backend:latest
+    volumes:
+      - app-attachments:/app/backend/data/attachments
     depends_on:
       db:
         condition: service_healthy
@@ -86,3 +88,4 @@ services:
 
 volumes:
   app-db-data:
+  app-attachments:

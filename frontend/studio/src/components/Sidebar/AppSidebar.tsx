@@ -13,14 +13,13 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { DirectoryTree } from "./DirectoryTree"
 import { LanguageSwitch } from "./LanguageSwitch"
 import { Main } from "./Main"
 import { User } from "./User"
@@ -50,12 +49,7 @@ export function AppSidebar() {
             { icon: Network, title: t("nav.threads"), path: "/threads" },
           ]}
         />
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("nav.spaces")}</SidebarGroupLabel>
-          <span className="px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            {t("spaces.unavailable")}
-          </span>
-        </SidebarGroup>
+        {user && <DirectoryTree key={user.id} ownerId={user.id} />}
       </SidebarContent>
       <SidebarFooter className="border-t group-data-[collapsible=icon]:[&_[data-sidebar=group]]:p-0">
         <SidebarMenu>

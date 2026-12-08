@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.request import urlopen
 
@@ -77,7 +78,11 @@ def main() -> int:
         thread = threading.Thread(target=server.run, daemon=True)
         vite: subprocess.Popen[bytes] | None = None
         try:
-            with patch("app.core.mail.send_email"):
+            with (
+                TemporaryDirectory(prefix="luma-studio-attachments-") as store,
+                patch.object(settings, "ATTACHMENT_STORAGE_DIR", Path(store)),
+                patch("app.core.mail.send_email"),
+            ):
                 thread.start()
                 wait_for(f"{api_url}/api/v1/utils/health-check/")
                 vite = subprocess.Popen(

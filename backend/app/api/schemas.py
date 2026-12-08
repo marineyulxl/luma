@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
@@ -26,3 +27,19 @@ class ErrorResponse(BaseModel):
 
 class Message(SQLModel):
     message: str
+
+
+class ApiError(Exception):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        *,
+        updated_at: datetime | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.payload = ErrorResponse(
+            code=code, message=message, current_updated_at=updated_at
+        )
