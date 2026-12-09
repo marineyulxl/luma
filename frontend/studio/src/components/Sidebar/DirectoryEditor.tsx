@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query"
 import { isAxiosError } from "axios"
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { builtinIcons, DirectoryIcon } from "./DirectoryIcon"
+import { DirectoryIconPopover } from "./DirectoryIconPopover"
 import {
   type DirectoryEditorTarget,
   type DirectoryIcon as DirectoryIconValue,
@@ -37,24 +37,19 @@ export function DirectoryEditor({
 }) {
   const { t } = useTranslation()
   const nameId = useId()
-  const emojiId = useId()
-  const fileId = useId()
+  const iconLayer = useRef<HTMLDivElement>(null)
   const [name, setName] = useState(target.current?.name ?? "")
   const [icon, setIcon] = useState<DirectoryIconValue>(
     target.current?.icon ?? null,
   )
   const [file, setFile] = useState<{ data: File; requestId: string }>()
-  const [fileError, setFileError] = useState(false)
   const [requestId] = useState(() => crypto.randomUUID())
   const save = useMutation({
     mutationFn: async () => {
       const selected = file ? await uploadIcon(file.data, file.requestId) : icon
       await saveDirectory(target, {
         name: name.trim(),
-        icon:
-          selected?.kind === "emoji" && !selected.value.trim()
-            ? null
-            : selected,
+        icon: selected,
         request_id: requestId,
       })
     },
@@ -79,7 +74,6 @@ export function DirectoryEditor({
   const chooseIcon = (value: DirectoryIconValue) => {
     setIcon(value)
     setFile(undefined)
-    setFileError(false)
     save.reset()
   }
 
@@ -87,7 +81,7 @@ export function DirectoryEditor({
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm"
+        className="max-h-[calc(100dvh-2rem)] sm:max-w-sm"
         onCloseAutoFocus={(event) => {
           if (returnFocus?.isConnected) {
             event.preventDefault()
@@ -111,7 +105,7 @@ export function DirectoryEditor({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            if (name.trim() && !fileError && !save.isPending) save.mutate()
+            if (name.trim() && !save.isPending) save.mutate()
           }}
         >
           <fieldset disabled={save.isPending} className="grid gap-4">
@@ -125,72 +119,15 @@ export function DirectoryEditor({
               />
             </div>
             <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{t("spaces.icon")}</span>
-                <DirectoryIcon
-                  icon={icon}
-                  ownerId={ownerId}
-                  file={file?.data}
-                  className="size-7"
-                />
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={icon === null && !file ? "secondary" : "outline"}
-                  aria-pressed={icon === null && !file}
-                  onClick={() => chooseIcon(null)}
-                >
-                  {t("spaces.defaultIcon")}
-                </Button>
-                {builtinIcons.map(([value, Glyph]) => {
-                  const selected =
-                    !file && icon?.kind === "builtin" && icon.value === value
-                  return (
-                    <Button
-                      key={value}
-                      type="button"
-                      size="icon-sm"
-                      variant={selected ? "secondary" : "outline"}
-                      aria-label={t(`spaces.icons.${value}`)}
-                      title={t(`spaces.icons.${value}`)}
-                      aria-pressed={selected}
-                      onClick={() => chooseIcon({ kind: "builtin", value })}
-                    >
-                      <Glyph />
-                    </Button>
-                  )
-                })}
-              </div>
-              <Label htmlFor={emojiId}>{t("spaces.emoji")}</Label>
-              <Input
-                id={emojiId}
-                value={!file && icon?.kind === "emoji" ? icon.value : ""}
-                placeholder="📚"
-                maxLength={24}
-                onChange={(event) =>
-                  chooseIcon({ kind: "emoji", value: event.target.value })
-                }
-              />
-              <Label htmlFor={fileId}>{t("spaces.uploadImage")}</Label>
-              <Input
-                id={fileId}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(event) => {
-                  const picked = event.target.files?.[0]
-                  event.target.value = ""
-                  if (!picked) return
-                  setFileError(picked.size > 5 * 1024 * 1024)
-                  setFile(
-                    picked.size > 5 * 1024 * 1024
-                      ? undefined
-                      : {
-                          data: picked,
-                          requestId: crypto.randomUUID(),
-                        },
-                  )
+              <span className="text-sm font-medium">{t("spaces.icon")}</span>
+              <DirectoryIconPopover
+                portalContainer={iconLayer}
+                icon={icon}
+                file={file?.data}
+                ownerId={ownerId}
+                onSelect={chooseIcon}
+                onFile={(data) => {
+                  setFile({ data, requestId: crypto.randomUUID() })
                   save.reset()
                 }}
               />
@@ -201,9 +138,9 @@ export function DirectoryEditor({
               )}
             </div>
           </fieldset>
-          {(fileError || save.isError) && (
+          {save.isError && (
             <p role="alert" className="text-sm text-destructive">
-              {fileError ? t("spaces.invalidImage") : errorMessage}
+              {errorMessage}
             </p>
           )}
           <DialogFooter>
@@ -215,14 +152,12 @@ export function DirectoryEditor({
             >
               {t("spaces.cancel")}
             </Button>
-            <Button
-              type="submit"
-              disabled={save.isPending || !name.trim() || fileError}
-            >
+            <Button type="submit" disabled={save.isPending || !name.trim()}>
               {t(save.isPending ? "spaces.saving" : "spaces.save")}
             </Button>
           </DialogFooter>
         </form>
+        <div ref={iconLayer} className="contents" />
       </DialogContent>
     </Dialog>
   )

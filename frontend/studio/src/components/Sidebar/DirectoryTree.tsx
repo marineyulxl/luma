@@ -1,6 +1,14 @@
+import * as ContextMenu from "@radix-ui/react-context-menu"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronRight, Ellipsis, Pencil, Plus } from "lucide-react"
-import { type ReactNode, useMemo, useRef, useState } from "react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { ChevronRight, Ellipsis, Pencil, Plus, SquarePen } from "lucide-react"
+import {
+  type ComponentType,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CategoryDetail, SpaceDetail } from "@/client"
@@ -17,6 +25,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 import { DirectoryEditor } from "./DirectoryEditor"
@@ -39,13 +48,60 @@ type TreeProps = {
   openEditor: OpenEditor
 }
 
+function DirectoryMenuItems({
+  Item,
+  directory,
+  onNavigate,
+  onEdit,
+  onAdd,
+}: {
+  Item: ComponentType<{
+    asChild?: boolean
+    children: ReactNode
+    className?: string
+    onSelect?: () => void
+  }>
+  directory: SpaceDetail | CategoryDetail
+  onNavigate: () => void
+  onEdit: () => void
+  onAdd: () => void
+}) {
+  const { t } = useTranslation()
+  const itemStyle =
+    "flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+  return (
+    <>
+      <Item asChild className={itemStyle}>
+        <Link
+          to="/"
+          search={{
+            space: "space_id" in directory ? directory.space_id : directory.id,
+            category: "space_id" in directory ? directory.id : undefined,
+          }}
+          onClick={onNavigate}
+        >
+          <SquarePen />
+          {t("spaces.newNoteHere")}
+        </Link>
+      </Item>
+      <Item className={itemStyle} onSelect={onEdit}>
+        <Pencil />
+        {t("spaces.edit")}
+      </Item>
+      <Item className={itemStyle} onSelect={onAdd}>
+        <Plus />
+        {t("spaces.newCategory")}
+      </Item>
+    </>
+  )
+}
+
 function DirectoryRow({
   directory,
   ownerId,
   depth,
   expanded,
   onToggle,
-  onEdit,
   onAdd,
   children,
 }: {
@@ -54,21 +110,33 @@ function DirectoryRow({
   depth: number
   expanded: boolean
   onToggle?: () => void
-  onEdit: (trigger: HTMLElement | null) => void
   onAdd: (trigger: HTMLElement | null) => void
   children?: ReactNode
 }) {
   const { t } = useTranslation()
   const menu = useRef<HTMLButtonElement>(null)
+  const { isMobile, setOpenMobile } = useSidebar()
+  const navigate = useNavigate()
+  const actions = {
+    directory,
+    onNavigate: () => {
+      if (isMobile) setOpenMobile(false)
+    },
+    onEdit: () => {
+      if (isMobile) setOpenMobile(false)
+      void navigate({
+        to: "/records",
+        search: {
+          space: "space_id" in directory ? directory.space_id : directory.id,
+          category: "space_id" in directory ? directory.id : undefined,
+          edit: true,
+        },
+      })
+    },
+    onAdd: () => onAdd(menu.current),
+  }
   const label = (
     <>
-      <ChevronRight
-        className={cn(
-          "size-3 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
-          expanded && "rotate-90",
-          !onToggle && "invisible",
-        )}
-      />
       <DirectoryIcon icon={directory.icon} ownerId={ownerId} />
       <span className="truncate">{directory.name}</span>
     </>
@@ -76,48 +144,73 @@ function DirectoryRow({
 
   return (
     <SidebarMenuItem>
-      <div
-        className="flex items-center"
-        style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}
-      >
-        {onToggle ? (
-          <SidebarMenuButton
-            className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
-            aria-expanded={expanded}
-            onClick={onToggle}
+      <ContextMenu.Root>
+        <ContextMenu.Trigger asChild>
+          <div
+            className="group/directory-row flex items-center"
+            style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}
           >
-            {label}
-          </SidebarMenuButton>
-        ) : (
-          <div className="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-md ps-2 text-sm text-sidebar-foreground md:h-8">
-            {label}
-          </div>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              ref={menu}
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-10 shrink-0 md:size-7"
-              aria-label={t("spaces.menu", { name: directory.name })}
+            {onToggle && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-8 shrink-0"
+                aria-label={directory.name}
+                aria-expanded={expanded}
+                onClick={onToggle}
+              >
+                <ChevronRight
+                  className={cn("size-3", expanded && "rotate-90")}
+                />
+              </Button>
+            )}
+            <SidebarMenuButton
+              asChild
+              className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
             >
-              <Ellipsis />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" sideOffset={4}>
-            <DropdownMenuItem onSelect={() => onEdit(menu.current)}>
-              <Pencil />
-              {t("spaces.edit")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onAdd(menu.current)}>
-              <Plus />
-              {t("spaces.newCategory")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+              <Link
+                to="/records"
+                search={{
+                  space:
+                    "space_id" in directory ? directory.space_id : directory.id,
+                  category: "space_id" in directory ? directory.id : undefined,
+                }}
+                onClick={() => {
+                  if (isMobile) setOpenMobile(false)
+                }}
+              >
+                {label}
+              </Link>
+            </SidebarMenuButton>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={menu}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-10 shrink-0 transition-opacity motion-reduce:transition-none md:size-7 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100 md:pointer-fine:data-[state=open]:opacity-100"
+                  aria-label={t("spaces.menu", { name: directory.name })}
+                >
+                  <Ellipsis />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" sideOffset={4}>
+                <DirectoryMenuItems Item={DropdownMenuItem} {...actions} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Content
+            aria-label={t("spaces.menu", { name: directory.name })}
+            className="z-50 min-w-32 max-h-(--radix-context-menu-content-available-height) overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            <DirectoryMenuItems Item={ContextMenu.Item} {...actions} />
+          </ContextMenu.Content>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
       {expanded && children}
     </SidebarMenuItem>
   )
@@ -141,16 +234,6 @@ function CategoryBranch({
       depth={depth}
       expanded={tree.expanded.has(category.id)}
       onToggle={children.length ? () => tree.toggle(category.id) : undefined}
-      onEdit={(trigger) =>
-        tree.openEditor(
-          {
-            kind: "category",
-            spaceId: category.space_id,
-            current: category,
-          },
-          trigger,
-        )
-      }
       onAdd={(trigger) =>
         tree.openEditor(
           {
@@ -204,9 +287,6 @@ function SpaceBranch({ space, ...tree }: TreeProps & { space: SpaceDetail }) {
       depth={0}
       expanded={expanded}
       onToggle={() => tree.toggle(space.id)}
-      onEdit={(trigger) =>
-        tree.openEditor({ kind: "space", current: space }, trigger)
-      }
       onAdd={(trigger) =>
         tree.openEditor({ kind: "category", spaceId: space.id }, trigger)
       }
@@ -344,6 +424,9 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
                 queryKey: directoryKeys.spaces(ownerId),
               })
             }
+            await queryClient.invalidateQueries({
+              queryKey: directoryKeys.noteDestination(ownerId),
+            })
           }}
         />
       )}

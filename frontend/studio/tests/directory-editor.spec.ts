@@ -12,7 +12,9 @@ for (const mobile of [false, true]) {
   test(`${mobile ? "移动端" : "桌面端"}从侧栏编辑目录名称和图标`, async ({
     page,
   }) => {
-    if (mobile) await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize(
+      mobile ? { width: 390, height: 844 } : { width: 1280, height: 1000 },
+    )
     await logInUser(page, firstSuperuser, firstSuperuserPassword)
 
     const openSidebar = async () => {
@@ -32,25 +34,86 @@ for (const mobile of [false, true]) {
 
     await page.getByRole("button", { name: "新建空间" }).click()
     await dialog.getByRole("textbox", { name: "名称", exact: true }).fill(space)
+    await expect(dialog.getByRole("searchbox")).toHaveCount(0)
+    const picker = page.getByRole("dialog", { name: "选择图标", exact: true })
+    const iconTrigger = dialog.getByRole("button", { name: "选择图标" })
+    await iconTrigger.click()
+    await expect(picker).toBeInViewport({ ratio: 1 })
+    if (!mobile) {
+      await expect(picker).toHaveAttribute("data-side", "bottom")
+      const anchor = await iconTrigger.boundingBox()
+      const panel = await picker.boundingBox()
+      expect(
+        Math.abs((panel?.y ?? 0) - ((anchor?.y ?? 0) + (anchor?.height ?? 0))),
+      ).toBeLessThan(12)
+    }
+    await picker.getByRole("searchbox").fill("books")
+    await picker.getByTitle("Books", { exact: true }).click()
+    await expect(picker).toHaveCount(0)
     await dialog.getByRole("button", { name: "保存", exact: true }).click()
-    await page.getByRole("button", { name: `${space}的更多操作` }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      page.getByRole("link", { name: space, exact: true }),
+    ).toContainText("📚")
+    const spaceMenu = page.getByRole("button", { name: `${space}的更多操作` })
+    if (!mobile) {
+      await page.getByRole("button", { name: "新建空间" }).hover()
+      await expect(spaceMenu).toHaveCSS("opacity", "0")
+      await page.getByRole("button", { name: space, exact: true }).hover()
+      await expect(spaceMenu).toHaveCSS("opacity", "1")
+    } else {
+      await expect(spaceMenu).toHaveCSS("opacity", "1")
+    }
+    await spaceMenu.click()
     await page.getByRole("menuitem", { name: "新建分类" }).click()
     await dialog
       .getByRole("textbox", { name: "名称", exact: true })
       .fill(category)
     await dialog.getByRole("button", { name: "保存", exact: true }).click()
-    await page.getByRole("button", { name: `${category}的更多操作` }).click()
+    await expect(dialog).toHaveCount(0)
+    if (mobile) {
+      await page.getByRole("button", { name: `${category}的更多操作` }).click()
+    } else {
+      await page.getByText(category, { exact: true }).click({ button: "right" })
+      await expect(
+        page.getByRole("menuitem", { name: "在此新建笔记" }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole("menuitem", { name: "新建分类" }),
+      ).toBeVisible()
+    }
     await page.getByRole("menuitem", { name: "编辑", exact: true }).click()
-    await dialog
-      .getByRole("textbox", { name: "名称", exact: true })
-      .fill(updated)
-    await dialog.getByLabel("上传图片").setInputFiles({
+    const main = page.getByRole("main")
+    const name = main.getByRole("textbox", { name: "名称", exact: true })
+    if (mobile)
+      await main.getByRole("button", { name: category, exact: true }).click()
+    await expect(name).toBeFocused()
+    await name.fill(updated)
+    await name.press("Enter")
+    await expect(
+      main.getByRole("heading", { name: updated, exact: true }),
+    ).toBeVisible()
+    const breadcrumbs = page.getByRole("navigation", { name: "目录路径" })
+    await expect(
+      breadcrumbs.getByRole("link", { name: space, exact: true }),
+    ).toBeVisible()
+    await expect(
+      breadcrumbs.getByRole("link", { name: updated, exact: true }),
+    ).toHaveAttribute("aria-current", "page")
+    await main.getByRole("button", { name: "选择图标" }).click()
+    await picker.getByRole("tab", { name: "上传", exact: true }).click()
+    await picker.getByLabel("上传图片").setInputFiles({
       name: "icon.png",
       mimeType: "image/png",
       buffer: icon,
     })
-    await dialog.getByRole("button", { name: "保存", exact: true }).click()
-    await expect(page.getByText(updated, { exact: true })).toBeVisible()
+    await expect(picker).toHaveCount(0)
+    await expect(
+      main.getByRole("button", { name: "选择图标" }).locator("img"),
+    ).toHaveJSProperty("naturalWidth", 8)
+    await openSidebar()
+    if (mobile)
+      await page.getByRole("button", { name: space, exact: true }).click()
     const updatedMenu = page.getByRole("button", {
       name: `${updated}的更多操作`,
     })
@@ -61,5 +124,41 @@ for (const mobile of [false, true]) {
     await openSidebar()
     await page.getByRole("button", { name: space, exact: true }).click()
     await expect(image).toHaveJSProperty("naturalWidth", 8)
+
+    if (mobile) {
+      await page.getByRole("button", { name: `${space}的更多操作` }).click()
+    } else {
+      await page
+        .getByRole("button", { name: space, exact: true })
+        .click({ button: "right" })
+    }
+    await page.getByRole("menuitem", { name: "在此新建笔记" }).click()
+    await expect(
+      page.getByText(`归属 · ${space}`, { exact: true }),
+    ).toBeVisible()
+    await openSidebar()
+    if (mobile)
+      await page.getByRole("button", { name: space, exact: true }).click()
+    await updatedMenu.click()
+    await page.getByRole("menuitem", { name: "在此新建笔记" }).click()
+    await expect(
+      page.getByText(`归属 · ${space} / ${updated}`, { exact: true }),
+    ).toBeVisible()
+    await openSidebar()
+    await page.getByRole("link", { name: "新建笔记", exact: true }).click()
+    await expect(page.getByText(/^归属 · /)).toHaveCount(0)
+    await openSidebar()
+    await page.getByRole("link", { name: space, exact: true }).click()
+    await expect(
+      main.getByRole("heading", { name: space, exact: true }),
+    ).toBeVisible()
+    await main.getByRole("link", { name: updated, exact: true }).click()
+    await expect(
+      main.getByRole("heading", { name: updated, exact: true }),
+    ).toBeVisible()
+    await main.getByRole("link", { name: "新建笔记", exact: true }).click()
+    await expect(
+      main.getByText(`归属 · ${space} / ${updated}`, { exact: true }),
+    ).toBeVisible()
   })
 }

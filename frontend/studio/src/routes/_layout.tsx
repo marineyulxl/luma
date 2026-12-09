@@ -4,10 +4,10 @@ import {
   redirect,
   useRouterState,
 } from "@tanstack/react-router"
-import { Search } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import AppSidebar from "@/components/Sidebar/AppSidebar"
+import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import {
   SidebarInset,
   SidebarProvider,
@@ -39,22 +39,17 @@ function Layout() {
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-6">
           <SidebarTrigger aria-label={t("nav.toggle")} />
-          <span className="truncate text-sm font-medium">
-            {titles[path]
-              ? t(titles[path])
-              : path === "/items"
-                ? "Items"
-                : "Studio"}
-          </span>
-          <button
-            type="button"
-            disabled
-            title={t("search.unavailable")}
-            className="ml-auto flex h-8 items-center gap-2 rounded-md border px-3 text-sm text-muted-foreground"
-          >
-            <Search className="size-4" />
-            {t("search.label")}
-          </button>
+          <DirectoryBreadcrumbs
+            fallback={
+              <span className="truncate text-sm font-medium">
+                {titles[path]
+                  ? t(titles[path])
+                  : path === "/items"
+                    ? "Items"
+                    : "Studio"}
+              </span>
+            }
+          />
         </header>
         <div
           className={

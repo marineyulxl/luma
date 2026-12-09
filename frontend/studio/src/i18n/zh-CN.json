@@ -16,6 +16,11 @@
   "spaces": {
     "newSpace": "新建空间",
     "newCategory": "新建分类",
+    "childCategories": "子分类",
+    "breadcrumbs": "目录路径",
+    "lastEdited": "上次编辑 {{date}}",
+    "noCategories": "暂无子分类",
+    "newNoteHere": "在此新建笔记",
     "editSpace": "编辑空间",
     "editCategory": "编辑分类",
     "editorDescription": "设置目录的名称和图标",
@@ -23,6 +28,7 @@
     "edit": "编辑",
     "name": "名称",
     "icon": "图标",
+    "chooseIcon": "选择图标",
     "defaultIcon": "默认",
     "icons": {
       "folder": "文件夹",
@@ -32,6 +38,8 @@
       "sparkles": "星光"
     },
     "emoji": "表情符号",
+    "builtinIcons": "内置图标",
+    "uploadTab": "上传",
     "uploadImage": "上传图片",
     "invalidImage": "请选择 5 MiB 以内的 PNG、JPEG 或 WebP 图片。",
     "duplicateName": "同一范围内已存在这个名称。",
@@ -76,6 +84,26 @@
     "untitled": "新建 note",
     "title": "标题",
     "body": "写下此刻的想法……",
-    "unsaved": "当前输入尚未保存"
+    "headingPlaceholder": "标题 {{level}}",
+    "format": {
+      "bold": "加粗",
+      "italic": "斜体",
+      "bullets": "项目列表",
+      "numbers": "编号列表",
+      "heading1": "一级标题",
+      "heading2": "二级标题",
+      "heading3": "三级标题",
+      "underline": "下划线",
+      "strike": "删除线",
+      "code": "行内代码",
+      "quote": "引用",
+      "codeBlock": "代码块",
+      "divider": "分隔线",
+      "undo": "撤销",
+      "redo": "重做"
+    },
+    "unsaved": "当前输入尚未保存",
+    "destination": "归属 · {{name}}",
+    "destinationUnavailable": "所选目录不可用"
   }
 }

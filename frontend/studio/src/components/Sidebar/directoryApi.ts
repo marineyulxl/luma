@@ -54,6 +54,11 @@ export function listCategories(spaceId: string, signal: AbortSignal) {
 
 export const directoryKeys = {
   spaces: (ownerId: string) => ["directory", ownerId, "spaces"],
+  noteDestination: (ownerId?: string) => [
+    "directory",
+    ownerId,
+    "note-destination",
+  ],
   categories: (ownerId: string, spaceId: string) => [
     "directory",
     ownerId,

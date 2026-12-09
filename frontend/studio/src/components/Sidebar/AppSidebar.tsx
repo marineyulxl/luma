@@ -2,6 +2,7 @@ import {
   Copy,
   Import,
   Network,
+  Search,
   Settings,
   SquarePen,
   Trash2,
@@ -41,6 +42,18 @@ export function AppSidebar() {
           {t("brand.name")}
         </strong>
       </SidebarHeader>
+      <div className="px-3 pb-2 group-data-[collapsible=icon]:px-2">
+        <SidebarMenuButton
+          disabled
+          tooltip={t("search.unavailable")}
+          aria-label={t("search.label")}
+          title={t("search.unavailable")}
+          className="gap-2 border border-sidebar-border text-muted-foreground"
+        >
+          <Search />
+          <span>{t("search.label")}</span>
+        </SidebarMenuButton>
+      </div>
       <SidebarContent>
         <Main
           items={[

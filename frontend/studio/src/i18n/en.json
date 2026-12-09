@@ -16,6 +16,11 @@
   "spaces": {
     "newSpace": "New space",
     "newCategory": "New category",
+    "childCategories": "Subcategories",
+    "breadcrumbs": "Directory path",
+    "lastEdited": "Last edited {{date}}",
+    "noCategories": "No subcategories yet",
+    "newNoteHere": "New note here",
     "editSpace": "Edit space",
     "editCategory": "Edit category",
     "editorDescription": "Set the directory name and icon",
@@ -23,6 +28,7 @@
     "edit": "Edit",
     "name": "Name",
     "icon": "Icon",
+    "chooseIcon": "Choose icon",
     "defaultIcon": "Default",
     "icons": {
       "folder": "Folder",
@@ -32,6 +38,8 @@
       "sparkles": "Sparkles"
     },
     "emoji": "Emoji",
+    "builtinIcons": "Icons",
+    "uploadTab": "Upload",
     "uploadImage": "Upload image",
     "invalidImage": "Choose a PNG, JPEG, or WebP image up to 5 MiB.",
     "duplicateName": "A directory with this name already exists here.",
@@ -76,6 +84,26 @@
     "untitled": "New note",
     "title": "Title",
     "body": "Start writing…",
-    "unsaved": "Your changes have not been saved"
+    "headingPlaceholder": "Heading {{level}}",
+    "format": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "bullets": "Bullet list",
+      "numbers": "Numbered list",
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "underline": "Underline",
+      "strike": "Strikethrough",
+      "code": "Inline code",
+      "quote": "Quote",
+      "codeBlock": "Code block",
+      "divider": "Divider",
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "unsaved": "Your changes have not been saved",
+    "destination": "Location · {{name}}",
+    "destinationUnavailable": "The selected location is unavailable"
   }
 }
