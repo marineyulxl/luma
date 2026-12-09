@@ -4,7 +4,9 @@ import {
   redirect,
   useRouterState,
 } from "@tanstack/react-router"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { EditorHeaderContext } from "@/components/EditorHeaderSlot"
 
 import AppSidebar from "@/components/Sidebar/AppSidebar"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
@@ -31,36 +33,43 @@ const titles: Record<string, import("i18next").ParseKeys> = {
 }
 
 function Layout() {
+  const [editorHeader, setEditorHeader] = useState<HTMLDivElement | null>(null)
   const { t } = useTranslation()
   const path = useRouterState({ select: (state) => state.location.pathname })
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-6">
-          <SidebarTrigger aria-label={t("nav.toggle")} />
-          <DirectoryBreadcrumbs
-            fallback={
-              <span className="truncate text-sm font-medium">
-                {titles[path]
-                  ? t(titles[path])
-                  : path === "/items"
-                    ? "Items"
-                    : "Studio"}
-              </span>
+    <EditorHeaderContext value={editorHeader}>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset className="min-w-0">
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-6">
+            <SidebarTrigger aria-label={t("nav.toggle")} />
+            <DirectoryBreadcrumbs
+              fallback={
+                <span className="truncate text-sm font-medium">
+                  {titles[path]
+                    ? t(titles[path])
+                    : path === "/items"
+                      ? "Items"
+                      : "Studio"}
+                </span>
+              }
+            />
+            <div
+              ref={setEditorHeader}
+              className="ms-auto flex shrink-0 items-center gap-2"
+            />
+          </header>
+          <div
+            className={
+              path === "/records"
+                ? "flex flex-1"
+                : "mx-auto w-full max-w-7xl p-6 md:p-8"
             }
-          />
-        </header>
-        <div
-          className={
-            path === "/records"
-              ? "flex flex-1"
-              : "mx-auto w-full max-w-7xl p-6 md:p-8"
-          }
-        >
-          <Outlet />
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+          >
+            <Outlet />
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    </EditorHeaderContext>
   )
 }

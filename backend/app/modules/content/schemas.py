@@ -1,9 +1,10 @@
 """记录、思考脉络及发布的接口模型；不注册业务路由。"""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, JsonValue, model_validator
+from pydantic import AfterValidator, AwareDatetime, Field, JsonValue, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.core.schemas import ApiModel, Page
 
@@ -67,6 +68,22 @@ class Document(ApiModel):
         return any(node.has_text() for node in self.content)
 
 
+def validate_unique_tags(ids: list[UUID]) -> list[UUID]:
+    if len(set(ids)) != len(ids):
+        raise PydanticCustomError("duplicate_tags", "tag_ids 不能重复")
+    return ids
+
+
+def validate_unique_attachments(ids: list[UUID]) -> list[UUID]:
+    if len(set(ids)) != len(ids):
+        raise PydanticCustomError("duplicate_attachments", "attachment_ids 不能重复")
+    return ids
+
+
+TagIds = Annotated[list[UUID], AfterValidator(validate_unique_tags)]
+AttachmentIds = Annotated[list[UUID], AfterValidator(validate_unique_attachments)]
+
+
 class ContentCreate(ApiModel):
     request_id: UUID
     title: str = ""
@@ -74,19 +91,22 @@ class ContentCreate(ApiModel):
     content_type: ContentType | None = None
     space_id: UUID | None = None
     category_id: UUID | None = None
-    tag_ids: list[UUID] = Field(default_factory=list)
-    attachment_ids: list[UUID] = Field(default_factory=list)
+    tag_ids: TagIds = Field(default_factory=list)
+    attachment_ids: AttachmentIds = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_location(self) -> Self:
         if self.category_id is not None and self.space_id is None:
-            raise ValueError("选择分类时必须同时提供空间")
-        if len(set(self.tag_ids)) != len(self.tag_ids):
-            raise ValueError("tag_ids 不能重复")
-        if len(set(self.attachment_ids)) != len(self.attachment_ids):
-            raise ValueError("attachment_ids 不能重复")
-        if not self.body.has_text() and (not self.attachment_ids):
-            raise ValueError("记录需要文字或附件")
+            raise PydanticCustomError(
+                "category_requires_space",
+                "选择分类时必须同时提供空间",
+            )
+        if (
+            not self.title.strip()
+            and not self.body.has_text()
+            and (not self.attachment_ids)
+        ):
+            raise PydanticCustomError("empty_note", "记录需要文字或附件")
         return self
 
 
@@ -97,8 +117,8 @@ class ContentPatch(ApiModel):
     content_type: ContentType | None = None
     space_id: UUID | None = None
     category_id: UUID | None = None
-    tag_ids: list[UUID] = Field(default_factory=list)
-    attachment_ids: list[UUID] = Field(default_factory=list)
+    tag_ids: TagIds = Field(default_factory=list)
+    attachment_ids: AttachmentIds = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
@@ -108,16 +128,12 @@ class ContentPatch(ApiModel):
         for field in ("title", "body", "tag_ids", "attachment_ids"):
             if field in changed and getattr(self, field) is None:
                 raise ValueError(f"{field} 不允许为 null")
-        if self.tag_ids is not None and len(set(self.tag_ids)) != len(self.tag_ids):
-            raise ValueError("tag_ids 不能重复")
-        if len(set(self.attachment_ids)) != len(self.attachment_ids):
-            raise ValueError("attachment_ids 不能重复")
         if (
             {"body", "attachment_ids"} <= changed
             and (not self.body.has_text())
             and (not self.attachment_ids)
         ):
-            raise ValueError("记录需要文字或附件")
+            raise PydanticCustomError("empty_note", "记录需要文字或附件")
         return self
 
 

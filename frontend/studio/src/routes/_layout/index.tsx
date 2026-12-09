@@ -1,10 +1,13 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import Placeholder from "@tiptap/extension-placeholder"
+import type { JSONContent } from "@tiptap/react"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import {
   Bold,
+  Check,
+  CloudAlert,
   Code,
   Heading1,
   Heading2,
@@ -12,6 +15,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  Loader2,
   Minus,
   Quote,
   Redo2,
@@ -20,15 +24,18 @@ import {
   Underline,
   Undo2,
 } from "lucide-react"
-import { type CSSProperties, useState } from "react"
+import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-
 import { OrganizationService } from "@/client"
+import { client } from "@/client/client.gen"
+import { EditorHeaderSlot } from "@/components/EditorHeaderSlot"
 import { directoryKeys } from "@/components/Sidebar/directoryApi"
 import useAuth from "@/hooks/useAuth"
+import { getApiErrorCode } from "@/utils"
 
 const noteSearch = z.object({
+  note: z.uuid().optional().catch(undefined),
   space: z.uuid().optional().catch(undefined),
   category: z.uuid().optional().catch(undefined),
 })
@@ -39,11 +46,35 @@ export const Route = createFileRoute("/_layout/")({
 })
 
 function NewNote() {
+  const { user } = useAuth()
+  const search = Route.useSearch()
+  return (
+    <NoteEditor
+      key={`${user?.id}:${search.note ?? "new"}:${search.space}:${search.category}`}
+    />
+  )
+}
+function NoteEditor() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { space, category } = Route.useSearch()
+  const { space, category, note } = Route.useSearch()
+  const cache = useQueryClient()
+  const titleElement = useRef<HTMLDivElement>(null)
+  const request = useRef(crypto.randomUUID())
+  const firstPayload = useRef<{ title: string; body: JSONContent } | null>(null)
+  const persisted = useRef<{ id: string; version: number } | null>(null)
+  const lastSaved = useRef("")
+  const busy = useRef(false)
+  const hydrated = useRef(false)
+  const [revision, setRevision] = useState(0)
+  const [saveState, setSaveState] = useState("idle")
+  const [saveErrorCode, setSaveErrorCode] = useState<string>()
+  const [saveFeedback, setSaveFeedback] = useState(0)
+  const saveNow = useRef<(manual?: boolean) => void>(() => {})
   const [title, setTitle] = useState("")
   const editor = useEditor({
+    editable: !note,
+    onUpdate: () => setRevision((value) => value + 1),
     extensions: [
       StarterKit,
       Placeholder.configure({
@@ -64,6 +95,149 @@ function NewNote() {
       },
     },
   })
+  const saved = useQuery({
+    queryKey: ["note", user?.id, note],
+    enabled: !!note,
+    queryFn: async () =>
+      (
+        await client.get<
+          {
+            200: {
+              id: string
+              version: number
+              title: string
+              body: JSONContent
+              space_id: string | null
+              category_id: string | null
+            }
+          },
+          unknown,
+          true
+        >({ url: `/api/v1/contents/${note}` })
+      ).data,
+  })
+  useEffect(() => {
+    if (saved.data && editor && !hydrated.current) {
+      editor.commands.setContent(saved.data.body)
+      editor.setEditable(true)
+      hydrated.current = true
+      persisted.current = { id: saved.data.id, version: saved.data.version }
+      lastSaved.current = JSON.stringify({
+        title: saved.data.title,
+        body: editor.getJSON(),
+      })
+      setSaveState("saved")
+      setTitle(saved.data.title)
+      if (titleElement.current)
+        titleElement.current.textContent = saved.data.title
+    }
+  }, [saved.data, editor])
+  const canEdit = !note || hydrated.current
+  saveNow.current = async (manual = false) => {
+    if (!editor || !canEdit || busy.current) return
+    const payload = {
+      title: titleElement.current?.textContent ?? title,
+      body: editor.getJSON(),
+    }
+    const serialized = JSON.stringify(payload)
+    if (serialized === lastSaved.current) {
+      if (manual) {
+        setSaveState("current")
+        setSaveFeedback((value) => value + 1)
+      }
+      return
+    }
+    if (!persisted.current && !editor.getText().trim() && !payload.title.trim())
+      return
+    busy.current = true
+    setSaveState("saving")
+    try {
+      const current = persisted.current
+      if (!current && !firstPayload.current) firstPayload.current = payload
+      const submitted = current ? payload : firstPayload.current!
+      const { data } = current
+        ? await client.patch<
+            { 200: { id: string; version: number } },
+            unknown,
+            true
+          >({
+            url: `/api/v1/contents/${current.id}`,
+            body: { ...payload, expected_version: current.version },
+            headers: { "Content-Type": "application/json" },
+          })
+        : await client.post<
+            { 201: { id: string; version: number } },
+            unknown,
+            true
+          >({
+            url: "/api/v1/contents",
+            body: {
+              ...submitted,
+              space_id: space ?? null,
+              category_id: category ?? null,
+              request_id: request.current,
+            },
+            headers: { "Content-Type": "application/json" },
+          })
+      persisted.current = data
+      lastSaved.current = current ? serialized : JSON.stringify(submitted)
+      setSaveState("saved")
+      void cache.invalidateQueries({ queryKey: ["notes"] })
+      // A completed request must never replace the live editor with its older snapshot.
+      setRevision((value) => value + 1)
+    } catch (error) {
+      setSaveErrorCode(getApiErrorCode(error))
+      setSaveState("error")
+    } finally {
+      busy.current = false
+    }
+  }
+  useEffect(() => {
+    void revision
+    void title
+    const timer = window.setTimeout(() => saveNow.current(), 1000)
+    return () => window.clearTimeout(timer)
+  }, [revision, title])
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault()
+        saveNow.current(true)
+      }
+    }
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!editor) return
+      const value = JSON.stringify({
+        title: titleElement.current?.textContent ?? "",
+        body: editor.getJSON(),
+      })
+      if (
+        value !== lastSaved.current &&
+        (editor.getText().trim() || titleElement.current?.textContent)
+      )
+        event.preventDefault()
+    }
+    window.addEventListener("keydown", keydown)
+    window.addEventListener("beforeunload", beforeUnload)
+    return () => {
+      window.removeEventListener("keydown", keydown)
+      window.removeEventListener("beforeunload", beforeUnload)
+    }
+  }, [editor])
+  const saveErrorKeys = {
+    category_requires_space: "note.errors.category_requires_space",
+    duplicate_tags: "note.errors.duplicate_tags",
+    duplicate_attachments: "note.errors.duplicate_attachments",
+    empty_note: "note.errors.empty_note",
+    version_conflict: "note.errors.version_conflict",
+    invalid_location: "note.errors.invalid_location",
+    not_found: "note.errors.not_found",
+  } as const
+  const saveErrorMessage = t(
+    saveErrorCode && Object.keys(saveErrorKeys).includes(saveErrorCode)
+      ? saveErrorKeys[saveErrorCode as keyof typeof saveErrorKeys]
+      : "note.saveFailed",
+  )
   const formatting = useEditorState({
     editor,
     selector: ({ editor }) => ({
@@ -84,27 +258,36 @@ function NewNote() {
       canRedo: editor?.can().redo() ?? false,
     }),
   })
+  const destinationSpace = note ? saved.data?.space_id : space
+  const destinationCategory = note ? saved.data?.category_id : category
   const destination = useQuery({
-    queryKey: [...directoryKeys.noteDestination(user?.id), space, category],
-    enabled: Boolean(user && space),
+    queryKey: [
+      ...directoryKeys.noteDestination(user?.id),
+      destinationSpace,
+      destinationCategory,
+    ],
+    enabled: Boolean(user && destinationSpace),
     retry: false,
     queryFn: async ({ signal }) => {
-      if (!space) throw new Error("Missing space")
-      if (!category) {
+      if (!destinationSpace) throw new Error("Missing space")
+      if (!destinationCategory) {
         const { data } = await OrganizationService.spacesDetail({
-          path: { space_id: space },
+          path: { space_id: destinationSpace },
           signal,
         })
         return data.name
       }
       const [spaceResponse, categoryResponse] = await Promise.all([
-        OrganizationService.spacesDetail({ path: { space_id: space }, signal }),
+        OrganizationService.spacesDetail({
+          path: { space_id: destinationSpace },
+          signal,
+        }),
         OrganizationService.categoriesDetail({
-          path: { category_id: category },
+          path: { category_id: destinationCategory },
           signal,
         }),
       ])
-      if (categoryResponse.data.space_id !== space)
+      if (categoryResponse.data.space_id !== destinationSpace)
         throw new Error("Category belongs to another space")
       return `${spaceResponse.data.name} / ${categoryResponse.data.name}`
     },
@@ -112,7 +295,7 @@ function NewNote() {
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6">
       <title>{`${title.trim() || t("note.untitled")} | ${t("brand.name")}`}</title>
-      {space && (
+      {destinationSpace && (
         <p role="status" className="px-2 text-sm text-muted-foreground">
           {destination.data
             ? t("note.destination", { name: destination.data })
@@ -123,11 +306,52 @@ function NewNote() {
               )}
         </p>
       )}
+      <EditorHeaderSlot>
+        <div className="flex min-h-6 items-center justify-end gap-2 px-2 text-xs text-muted-foreground">
+          {saveState !== "idle" && (
+            <span
+              key={saveFeedback}
+              role="status"
+              className="inline-flex items-center gap-1.5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
+            >
+              {saveState === "saving" ? (
+                <Loader2
+                  aria-hidden
+                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                />
+              ) : saveState === "error" ? (
+                <CloudAlert aria-hidden className="size-3.5" />
+              ) : (
+                <Check aria-hidden className="size-3.5" />
+              )}
+              {saveState === "error"
+                ? saveErrorMessage
+                : t(
+                    saveState === "saving"
+                      ? "note.saving"
+                      : saveState === "current"
+                        ? "note.upToDate"
+                        : "note.autoSaved",
+                  )}
+            </span>
+          )}
+          {saveState === "error" && (
+            <button
+              type="button"
+              className="underline underline-offset-2"
+              onClick={() => saveNow.current()}
+            >
+              {t("note.retry")}
+            </button>
+          )}
+        </div>
+      </EditorHeaderSlot>
       {/* biome-ignore lint/a11y/useSemanticElements: The note title is edited as document text. */}
       <div
+        ref={titleElement}
         role="textbox"
         tabIndex={0}
-        contentEditable="plaintext-only"
+        contentEditable={canEdit ? "plaintext-only" : false}
         aria-label={t("note.title")}
         data-placeholder={t("note.title")}
         data-empty={!title}
@@ -256,7 +480,7 @@ function NewNote() {
               type="button"
               aria-label={t(`note.format.${label}`)}
               aria-pressed={active}
-              disabled={!editor || disabled}
+              disabled={!canEdit || !editor || disabled}
               title={t(`note.format.${label}`)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={apply}
@@ -277,11 +501,6 @@ function NewNote() {
           className="data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
         />
       </div>
-      {(title.trim() || formatting?.empty === false) && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("note.unsaved")}
-        </p>
-      )}
     </section>
   )
 }

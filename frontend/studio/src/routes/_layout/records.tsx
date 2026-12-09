@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { OrganizationService } from "@/client"
+import { NoteList } from "@/components/NoteList"
 import { DirectoryIcon } from "@/components/Sidebar/DirectoryIcon"
 import { DirectoryIconPopover } from "@/components/Sidebar/DirectoryIconPopover"
 import {
@@ -49,9 +50,7 @@ function Records() {
       <title>{`${t("nav.records")} | ${t("brand.name")}`}</title>
       <section aria-label={t("records.list")} className="p-5 md:border-r">
         <h1 className="mb-5 text-xl font-semibold">{t("nav.records")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("records.unavailable")}
-        </p>
+        <NoteList />
       </section>
       <section
         aria-label={t("records.body")}
@@ -281,9 +280,7 @@ function DirectoryDetails({
       </section>
       <section>
         <h2 className="mb-2 text-sm font-medium">{t("records.list")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("records.unavailable")}
-        </p>
+        <NoteList space={space} category={category} />
       </section>
       <div ref={iconLayer} className="contents" />
     </section>

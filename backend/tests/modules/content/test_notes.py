@@ -1,0 +1,163 @@
+from uuid import uuid4
+
+
+def test_save_reopen(client, superuser_token_headers, normal_user_token_headers):
+    h = superuser_token_headers
+    payload = {
+        "request_id": str(uuid4()),
+        "title": "Test",
+        "body": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "content": [
+                        {"type": "text", "text": "bold", "marks": [{"type": "bold"}]}
+                    ],
+                }
+            ],
+        },
+    }
+    response = client.post("/api/v1/contents", headers=h, json=payload)
+    assert response.status_code == 201, response.text
+    note = response.json()
+    assert note["body"] == payload["body"]
+    assert client.get(f"/api/v1/contents/{note['id']}", headers=h).json() == note
+    assert (
+        client.get(
+            f"/api/v1/contents/{note['id']}", headers=normal_user_token_headers
+        ).status_code
+        == 404
+    )
+
+
+def test_directory_scope(client, superuser_token_headers, normal_user_token_headers):
+    h = superuser_token_headers
+
+    def space():
+        return client.post(
+            "/api/v1/spaces",
+            headers=h,
+            json={"request_id": str(uuid4()), "name": str(uuid4())},
+        ).json()["id"]
+
+    sid = space()
+    cid = client.post(
+        f"/api/v1/spaces/{sid}/categories",
+        headers=h,
+        json={"request_id": str(uuid4()), "name": str(uuid4())},
+    ).json()["id"]
+    body = {
+        "type": "doc",
+        "content": [
+            {
+                "type": "heading",
+                "attrs": {"level": 2},
+                "content": [{"type": "text", "text": "Section"}],
+            },
+            {
+                "type": "bulletList",
+                "content": [
+                    {
+                        "type": "listItem",
+                        "content": [
+                            {
+                                "type": "paragraph",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "Item",
+                                        "marks": [{"type": "bold"}],
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            },
+        ],
+    }
+    payload = {
+        "request_id": str(uuid4()),
+        "title": "Title",
+        "body": body,
+        "space_id": sid,
+        "category_id": cid,
+    }
+    saved = client.post("/api/v1/contents", headers=h, json=payload)
+    assert saved.status_code == 201, saved.text
+    note = saved.json()
+    assert note["body"] == body and note["category_id"] == cid
+    assert (
+        client.post("/api/v1/contents", headers=h, json=payload).json()["id"]
+        == note["id"]
+    )
+    assert client.get(f"/api/v1/contents/{note['id']}", headers=h).json() == note
+    assert note["id"] in [
+        n["id"]
+        for n in client.get(
+            "/api/v1/contents", headers=h, params={"space_id": sid, "category_id": cid}
+        ).json()["items"]
+    ]
+    assert note["id"] not in [
+        n["id"]
+        for n in client.get(
+            "/api/v1/contents", headers=h, params={"space_id": sid}
+        ).json()["items"]
+    ]
+    assert (
+        client.post(
+            "/api/v1/contents", headers=normal_user_token_headers, json=payload
+        ).status_code
+        == 404
+    )
+    payload.update(request_id=str(uuid4()), space_id=space())
+    assert client.post("/api/v1/contents", headers=h, json=payload).status_code == 422
+
+
+def test_list_only_reads_summary(client, superuser_token_headers, database_engine):
+    from sqlalchemy import event
+
+    statements = []
+
+    def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+        statements.append(statement.lower())
+
+    event.listen(database_engine, "before_cursor_execute", capture)
+    try:
+        response = client.get(
+            "/api/v1/contents?limit=1", headers=superuser_token_headers
+        )
+    finally:
+        event.remove(database_engine, "before_cursor_execute", capture)
+    assert response.status_code == 200
+    assert response.json()["items"]
+    assert "body" not in response.json()["items"][0]
+    assert not any("content_bodies" in sql for sql in statements)
+    assert sum("from contents" in sql for sql in statements) == 1
+
+
+def test_update_version_and_owner(
+    client, superuser_token_headers, normal_user_token_headers
+):
+    h = superuser_token_headers
+    created = client.post(
+        "/api/v1/contents",
+        headers=h,
+        json={"request_id": str(uuid4()), "title": "Title"},
+    ).json()
+    path = f"/api/v1/contents/{created['id']}"
+    payload = {
+        "title": "Updated",
+        "body": {"type": "doc", "content": []},
+        "expected_version": 1,
+    }
+    assert (
+        client.patch(path, headers=normal_user_token_headers, json=payload).status_code
+        == 404
+    )
+    updated = client.patch(path, headers=h, json=payload)
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["version"] == 2
+    assert client.get(path, headers=h).json()["title"] == "Updated"
+    assert client.patch(path, headers=h, json=payload).status_code == 409
