@@ -1,14 +1,15 @@
+import i18n from "i18next"
 import { toast } from "sonner"
 
 const useCustomToast = () => {
   const showSuccessToast = (description: string) => {
-    toast.success("Success!", {
+    toast.success(i18n.t("apiErrors.successTitle"), {
       description,
     })
   }
 
   const showErrorToast = (description: string) => {
-    toast.error("Something went wrong!", {
+    toast.error(i18n.t("apiErrors.errorTitle"), {
       description,
     })
   }

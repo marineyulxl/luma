@@ -25,6 +25,8 @@
 | POST | /api/v1/users/ | 管理员创建账号 | UserCreate | 200 UserPublic | 已实现 |
 | PATCH | /api/v1/users/{user_id} | 管理员修改账号 | UserUpdate | 200 UserPublic | 已实现 |
 
+登录和账号业务错误通过 `X-Error-Code` 提供稳定错误码。Studio 共享提示按当前语言翻译，校验错误读取 422 的错误类型。
+
 ## 开发任务
 
 - [x] 增加闲置期限字段、会话迁移与失效判断。

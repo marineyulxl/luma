@@ -3,7 +3,15 @@
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
 from app.core.schemas import ApiModel, Page
 
@@ -28,15 +36,18 @@ DirectoryIcon = Annotated[
 ]
 
 
+def validate_directory_name(name: str) -> str:
+    if not name.strip():
+        raise PydanticCustomError("name_blank", "名称不能为空")
+    return name
+
+
+DirectoryName = Annotated[str, AfterValidator(validate_directory_name)]
+
+
 class NamedCreate(ApiModel):
     request_id: UUID
-    name: str = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def validate_name(self) -> Self:
-        if not self.name.strip():
-            raise ValueError("名称不能为空")
-        return self
+    name: DirectoryName
 
 
 class SpaceCreate(NamedCreate):
@@ -45,15 +56,13 @@ class SpaceCreate(NamedCreate):
 
 
 class NamedPatch(ApiModel):
-    name: str = ""
+    name: DirectoryName = ""
     expected_updated_at: AwareDatetime
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
         if not self.model_fields_set - {"expected_updated_at"}:
-            raise ValueError("至少提供一个修改字段")
-        if "name" in self.model_fields_set and (not self.name.strip()):
-            raise ValueError("名称不能为空")
+            raise PydanticCustomError("empty_update", "至少提供一个修改字段")
         return self
 
 
@@ -81,14 +90,19 @@ class OrderRequest(ApiModel):
     ordered_ids: list[UUID]
     expected_order: list[UUID]
 
+    @field_validator("ordered_ids", "expected_order")
+    @classmethod
+    def validate_unique(cls, ids: list[UUID]) -> list[UUID]:
+        if len(set(ids)) != len(ids):
+            raise PydanticCustomError("duplicate_order", "排序列表不能重复")
+        return ids
+
     @model_validator(mode="after")
-    def validate_unique(self) -> Self:
-        if len(set(self.ordered_ids)) != len(self.ordered_ids) or len(
-            set(self.expected_order)
-        ) != len(self.expected_order):
-            raise ValueError("排序列表不能重复")
+    def validate_order_set(self) -> Self:
         if set(self.ordered_ids) != set(self.expected_order):
-            raise ValueError("排序只能调整同一集合，不能增加或移除空间")
+            raise PydanticCustomError(
+                "invalid_order_set", "排序只能调整同一集合，不能增加或移除空间"
+            )
         return self
 
 
@@ -108,13 +122,17 @@ class CategoryPatch(NamedPatch):
         moving = bool({"parent_id", "sort_order"} & self.model_fields_set)
         has_order = "expected_target_order" in self.model_fields_set
         if moving != has_order:
-            raise ValueError("移动或排序时必须同时提供目标同级顺序")
+            raise PydanticCustomError(
+                "missing_sibling_order", "移动或排序时必须同时提供目标同级顺序"
+            )
         if len(set(self.expected_target_order)) != len(self.expected_target_order):
-            raise ValueError("目标同级顺序不能重复")
+            raise PydanticCustomError("duplicate_sibling_order", "目标同级顺序不能重复")
         if "sort_order" in self.model_fields_set and self.sort_order > len(
             self.expected_target_order
         ):
-            raise ValueError("排序位置超出目标同级范围")
+            raise PydanticCustomError(
+                "invalid_order_position", "排序位置超出目标同级范围"
+            )
         return self
 
 

@@ -48,15 +48,23 @@ def login_access_token(
         raise HTTPException(
             status_code=429,
             detail="登录请求过于频繁，请稍后重试",
-            headers={"Retry-After": str(retry_after)},
+            headers={"X-Error-Code": "rate_limited", "Retry-After": str(retry_after)},
         )
     user = service.authenticate(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
-        raise HTTPException(status_code=400, detail="账号或密码错误")
+        raise HTTPException(
+            status_code=400,
+            detail="账号或密码错误",
+            headers={"X-Error-Code": "invalid_credentials"},
+        )
     elif not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(
+            status_code=400,
+            detail="Inactive user",
+            headers={"X-Error-Code": "inactive_user"},
+        )
     login_limiter.clear(source)
     row, refresh = session_service.issue(session, user.id)
     set_refresh_cookie(response, refresh)
@@ -108,12 +116,24 @@ def reset_password(session: SessionDep, body: NewPassword) -> Message:
     """
     email = verify_password_reset_token(token=body.token)
     if not email:
-        raise HTTPException(status_code=400, detail="Invalid token")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid token",
+            headers={"X-Error-Code": "invalid_token"},
+        )
     user = service.get_user_by_email(session=session, email=email)
     if not user:
-        raise HTTPException(status_code=400, detail="Invalid token")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid token",
+            headers={"X-Error-Code": "invalid_token"},
+        )
     elif not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(
+            status_code=400,
+            detail="Inactive user",
+            headers={"X-Error-Code": "inactive_user"},
+        )
     user_in_update = UserUpdate(password=body.new_password)
     service.update_user(session=session, db_user=user, user_in=user_in_update)
     return Message(message="Password updated successfully")

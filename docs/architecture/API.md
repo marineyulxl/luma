@@ -12,6 +12,8 @@
 
 契约生成器和模块 Schema 保留在 scripts/contracts/openapi.py、business.py 与 app/modules。93 项目标操作均标为 planned，不把旧项目的四个认证端点标成模板已实现。当前账号接口以已调整的运行时路由为准，后续业务接口在同一应用、同一认证下实现。
 
+旧账号接口可通过 `X-Error-Code` 提供机器可读错误码，并保留既有 `detail` 响应。业务接口读取响应体 `code`，校验失败读取 `detail[].type` 和 `detail[].loc`。Studio 使用当前语言映射提示，未识别的错误按 HTTP 状态或通用文案处理。
+
 ## 认证接口
 
 | 方法与路径 | 输入 | 结果 |

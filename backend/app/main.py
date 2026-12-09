@@ -54,6 +54,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.FRONTEND_HOST],
     allow_credentials=True,
+    expose_headers=["X-Error-Code"],
     allow_methods=["*"],
     allow_headers=["*"],
 )

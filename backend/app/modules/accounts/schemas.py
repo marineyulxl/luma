@@ -11,6 +11,7 @@ from pydantic import (
     SecretStr,
 )
 from pydantic import Field as ValidationField
+from pydantic_core import PydanticCustomError
 from sqlmodel import Field, SQLModel
 
 from app.core.schemas import ApiModel
@@ -18,11 +19,14 @@ from app.core.schemas import ApiModel
 
 def validate_password_text(value: str) -> str:
     if not value.strip():
-        raise ValueError("密码不能全部为空白字符")
+        raise PydanticCustomError("password_blank", "密码不能全部为空白字符")
     if len(value) < 15 and not (
         any(char.isalpha() for char in value) and any(char.isdigit() for char in value)
     ):
-        raise ValueError("8–14 位密码需要同时包含字母和数字，15 位以上允许任意组合")
+        raise PydanticCustomError(
+            "password_complexity",
+            "8–14 位密码需要同时包含字母和数字，15 位以上允许任意组合",
+        )
     return value
 
 

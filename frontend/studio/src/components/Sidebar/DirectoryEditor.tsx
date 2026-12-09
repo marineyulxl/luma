@@ -1,8 +1,6 @@
 import { useMutation } from "@tanstack/react-query"
-import { isAxiosError } from "axios"
 import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,6 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { getApiErrorCode, getApiErrorMessage } from "@/utils"
 import { DirectoryIconPopover } from "./DirectoryIconPopover"
 import {
   type DirectoryEditorTarget,
@@ -58,9 +57,7 @@ export function DirectoryEditor({
       onClose()
     },
   })
-  const errorCode = isAxiosError<{ code?: string }>(save.error)
-    ? save.error.response?.data?.code
-    : undefined
+  const errorCode = getApiErrorCode(save.error)
   const errorMessage =
     errorCode === "name_conflict"
       ? t("spaces.duplicateName")
@@ -69,7 +66,7 @@ export function DirectoryEditor({
         : errorCode === "unsupported_media_type" ||
             errorCode === "payload_too_large"
           ? t("spaces.invalidImage")
-          : t("spaces.saveFailed")
+          : getApiErrorMessage(save.error, t("spaces.saveFailed"))
 
   const chooseIcon = (value: DirectoryIconValue) => {
     setIcon(value)

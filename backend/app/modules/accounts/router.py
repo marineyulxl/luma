@@ -59,6 +59,7 @@ def create_user(*, session: SessionDep, user_in: UserCreate) -> User:
         raise HTTPException(
             status_code=400,
             detail="The user with this email already exists in the system.",
+            headers={"X-Error-Code": "email_exists"},
         )
     user = service.create_user(session=session, user_create=user_in)
     if settings.emails_enabled and user_in.email:
@@ -84,7 +85,9 @@ def update_user_me(
         existing_user = service.get_user_by_email(session=session, email=user_in.email)
         if existing_user and existing_user.id != current_user.id:
             raise HTTPException(
-                status_code=409, detail="User with this email already exists"
+                status_code=409,
+                detail="User with this email already exists",
+                headers={"X-Error-Code": "email_exists"},
             )
     user_data = user_in.model_dump(exclude_unset=True)
     current_user.sqlmodel_update(user_data)
@@ -103,10 +106,16 @@ def update_password_me(
     """
     verified, _ = verify_password(body.current_password, current_user.hashed_password)
     if not verified:
-        raise HTTPException(status_code=400, detail="Incorrect password")
+        raise HTTPException(
+            status_code=400,
+            detail="Incorrect password",
+            headers={"X-Error-Code": "incorrect_password"},
+        )
     if body.current_password == body.new_password:
         raise HTTPException(
-            status_code=400, detail="New password cannot be the same as the current one"
+            status_code=400,
+            detail="New password cannot be the same as the current one",
+            headers={"X-Error-Code": "same_password"},
         )
     hashed_password = get_password_hash(body.new_password)
     from app.modules.accounts.session_service import revoke_all
@@ -133,7 +142,9 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Message:
     """
     if current_user.is_superuser:
         raise HTTPException(
-            status_code=403, detail="Super users are not allowed to delete themselves"
+            status_code=403,
+            detail="Super users are not allowed to delete themselves",
+            headers={"X-Error-Code": "self_delete_forbidden"},
         )
     session.delete(current_user)
     session.commit()
@@ -179,7 +190,9 @@ def update_user(
         existing_user = service.get_user_by_email(session=session, email=user_in.email)
         if existing_user and existing_user.id != user_id:
             raise HTTPException(
-                status_code=409, detail="User with this email already exists"
+                status_code=409,
+                detail="User with this email already exists",
+                headers={"X-Error-Code": "email_exists"},
             )
     db_user = service.update_user(session=session, db_user=db_user, user_in=user_in)
     return db_user
@@ -197,7 +210,9 @@ def delete_user(
         raise HTTPException(status_code=404, detail="User not found")
     if user == current_user:
         raise HTTPException(
-            status_code=403, detail="Super users are not allowed to delete themselves"
+            status_code=403,
+            detail="Super users are not allowed to delete themselves",
+            headers={"X-Error-Code": "self_delete_forbidden"},
         )
     statement = delete(Item).where(col(Item.owner_id) == user_id)
     session.exec(statement)
