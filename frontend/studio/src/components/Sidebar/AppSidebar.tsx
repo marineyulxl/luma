@@ -38,9 +38,9 @@ export function AppSidebar() {
     <img
       src="/assets/images/luma-logo.png"
       alt=""
-      width={32}
-      height={32}
-      className="size-8 shrink-0 rounded-lg"
+      width={30}
+      height={30}
+      className="size-[30px] shrink-0 rounded-lg"
     />
   )
 
