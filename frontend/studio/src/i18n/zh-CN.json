@@ -11,6 +11,8 @@
     "settings": "设置",
     "accounts": "账号管理",
     "toggle": "展开或收起目录",
+    "expandSidebar": "展开侧栏",
+    "collapseSidebar": "收起侧栏",
     "newNote": "新建笔记"
   },
   "spaces": {

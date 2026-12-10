@@ -27,12 +27,14 @@ import {
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { OrganizationService } from "@/client"
 import { client } from "@/client/client.gen"
+import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import { EditorHeaderSlot } from "@/components/EditorHeaderSlot"
-import { directoryKeys } from "@/components/Sidebar/directoryApi"
+import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
 import { getApiErrorCode } from "@/utils"
+
+type SavedNote = { id: string; version: number; updated_at: string }
 
 const noteSearch = z.object({
   note: z.uuid().optional().catch(undefined),
@@ -67,6 +69,7 @@ function NoteEditor() {
   const busy = useRef(false)
   const hydrated = useRef(false)
   const [revision, setRevision] = useState(0)
+  const [updatedAt, setUpdatedAt] = useState<string>()
   const [saveState, setSaveState] = useState("idle")
   const [saveErrorCode, setSaveErrorCode] = useState<string>()
   const [saveFeedback, setSaveFeedback] = useState(0)
@@ -102,9 +105,7 @@ function NoteEditor() {
       (
         await client.get<
           {
-            200: {
-              id: string
-              version: number
+            200: SavedNote & {
               title: string
               body: JSONContent
               space_id: string | null
@@ -126,6 +127,7 @@ function NoteEditor() {
         title: saved.data.title,
         body: editor.getJSON(),
       })
+      setUpdatedAt(saved.data.updated_at)
       setSaveState("saved")
       setTitle(saved.data.title)
       if (titleElement.current)
@@ -156,20 +158,12 @@ function NoteEditor() {
       if (!current && !firstPayload.current) firstPayload.current = payload
       const submitted = current ? payload : firstPayload.current!
       const { data } = current
-        ? await client.patch<
-            { 200: { id: string; version: number } },
-            unknown,
-            true
-          >({
+        ? await client.patch<{ 200: SavedNote }, unknown, true>({
             url: `/api/v1/contents/${current.id}`,
             body: { ...payload, expected_version: current.version },
             headers: { "Content-Type": "application/json" },
           })
-        : await client.post<
-            { 201: { id: string; version: number } },
-            unknown,
-            true
-          >({
+        : await client.post<{ 201: SavedNote }, unknown, true>({
             url: "/api/v1/contents",
             body: {
               ...submitted,
@@ -180,6 +174,7 @@ function NoteEditor() {
             headers: { "Content-Type": "application/json" },
           })
       persisted.current = data
+      setUpdatedAt(data.updated_at)
       lastSaved.current = current ? serialized : JSON.stringify(submitted)
       setSaveState("saved")
       void cache.invalidateQueries({ queryKey: ["notes"] })
@@ -258,61 +253,31 @@ function NoteEditor() {
       canRedo: editor?.can().redo() ?? false,
     }),
   })
-  const destinationSpace = note ? saved.data?.space_id : space
-  const destinationCategory = note ? saved.data?.category_id : category
-  const destination = useQuery({
-    queryKey: [
-      ...directoryKeys.noteDestination(user?.id),
-      destinationSpace,
-      destinationCategory,
-    ],
-    enabled: Boolean(user && destinationSpace),
-    retry: false,
-    queryFn: async ({ signal }) => {
-      if (!destinationSpace) throw new Error("Missing space")
-      if (!destinationCategory) {
-        const { data } = await OrganizationService.spacesDetail({
-          path: { space_id: destinationSpace },
-          signal,
-        })
-        return data.name
-      }
-      const [spaceResponse, categoryResponse] = await Promise.all([
-        OrganizationService.spacesDetail({
-          path: { space_id: destinationSpace },
-          signal,
-        }),
-        OrganizationService.categoriesDetail({
-          path: { category_id: destinationCategory },
-          signal,
-        }),
-      ])
-      if (categoryResponse.data.space_id !== destinationSpace)
-        throw new Error("Category belongs to another space")
-      return `${spaceResponse.data.name} / ${categoryResponse.data.name}`
-    },
-  })
+  const headerTitle =
+    title.trim() || t(note || updatedAt ? "note.untitled" : "nav.newNote")
+
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6">
       <title>{`${title.trim() || t("note.untitled")} | ${t("brand.name")}`}</title>
-      {destinationSpace && (
-        <p role="status" className="px-2 text-sm text-muted-foreground">
-          {destination.data
-            ? t("note.destination", { name: destination.data })
-            : t(
-                destination.isError
-                  ? "note.destinationUnavailable"
-                  : "spaces.loading",
-              )}
-        </p>
-      )}
-      <EditorHeaderSlot>
-        <div className="flex min-h-6 items-center justify-end gap-2 px-2 text-xs text-muted-foreground">
+      <EditorHeaderSlot side="leading">
+        <DirectoryBreadcrumbs
+          note={{
+            spaceId: note ? saved.data?.space_id : space,
+            categoryId: note ? saved.data?.category_id : category,
+            title: headerTitle,
+          }}
+          fallback={
+            <div className="truncate text-sm font-medium">{headerTitle}</div>
+          }
+        />
+      </EditorHeaderSlot>
+      <EditorHeaderSlot side="trailing">
+        <div className="flex min-h-6 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1 text-xs text-muted-foreground">
           {saveState !== "idle" && (
             <span
               key={saveFeedback}
               role="status"
-              className="inline-flex items-center gap-1.5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
+              className="inline-flex min-w-0 items-center gap-1.5 [&>svg]:shrink-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
             >
               {saveState === "saving" ? (
                 <Loader2
@@ -343,6 +308,12 @@ function NoteEditor() {
             >
               {t("note.retry")}
             </button>
+          )}
+          {updatedAt && (
+            <LastEditedTime
+              updatedAt={updatedAt}
+              className="hidden whitespace-nowrap sm:inline"
+            />
           )}
         </div>
       </EditorHeaderSlot>

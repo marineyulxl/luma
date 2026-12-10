@@ -11,6 +11,8 @@
     "settings": "Settings",
     "accounts": "Accounts",
     "toggle": "Toggle navigation",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
     "newNote": "New note"
   },
   "spaces": {

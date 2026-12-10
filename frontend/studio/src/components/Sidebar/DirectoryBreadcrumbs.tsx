@@ -4,25 +4,36 @@ import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { type CategoryDetail, OrganizationService } from "@/client"
+import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import useAuth from "@/hooks/useAuth"
 import { DirectoryIcon } from "./DirectoryIcon"
 import { directoryKeys, listCategories } from "./directoryApi"
 
-export function DirectoryBreadcrumbs({ fallback }: { fallback: ReactNode }) {
-  const { t, i18n } = useTranslation()
+export function DirectoryBreadcrumbs({
+  fallback,
+  note,
+}: {
+  fallback: ReactNode
+  note?: { spaceId?: string | null; categoryId?: string | null; title: string }
+}) {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const { pathname, search } = useRouterState({
     select: (state) => state.location,
   })
-  const spaceId =
-    pathname === "/records" && typeof search.space === "string"
+  const spaceId = note
+    ? (note.spaceId ?? "")
+    : pathname === "/records" && typeof search.space === "string"
       ? search.space
       : ""
-  const categoryId =
-    typeof search.category === "string" ? search.category : undefined
+  const categoryId = note
+    ? (note.categoryId ?? undefined)
+    : typeof search.category === "string"
+      ? search.category
+      : undefined
   const ownerId = user?.id ?? ""
   const space = useQuery({
-    queryKey: ["directory", ownerId, "space-detail", spaceId],
+    queryKey: directoryKeys.spaceDetail(ownerId, spaceId),
     enabled: Boolean(ownerId && spaceId),
     queryFn: async ({ signal }) =>
       (
@@ -52,10 +63,6 @@ export function DirectoryBreadcrumbs({ fallback }: { fallback: ReactNode }) {
   if (categoryId && !trail.length) return fallback
   const current = trail[0] ?? space.data
   const crumbs = [space.data, ...trail.reverse()]
-  const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(current.updated_at))
   return (
     <>
       <nav
@@ -76,7 +83,9 @@ export function DirectoryBreadcrumbs({ fallback }: { fallback: ReactNode }) {
                 space: spaceId,
                 category: index ? crumb.id : undefined,
               }}
-              aria-current={crumb.id === current.id ? "page" : undefined}
+              aria-current={
+                !note && crumb.id === current.id ? "page" : undefined
+              }
               className="flex max-w-40 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-accent"
             >
               <DirectoryIcon icon={crumb.icon} ownerId={ownerId} />
@@ -84,14 +93,27 @@ export function DirectoryBreadcrumbs({ fallback }: { fallback: ReactNode }) {
             </Link>
           </div>
         ))}
+        {note && (
+          <>
+            <ChevronRight
+              aria-hidden
+              className="mx-1 size-3 shrink-0 text-muted-foreground"
+            />
+            <span
+              aria-current="page"
+              className="max-w-[12rem] shrink-0 truncate px-1.5 py-1"
+            >
+              {note.title}
+            </span>
+          </>
+        )}
       </nav>
-      <time
-        dateTime={current.updated_at}
-        title={date}
-        className="ms-auto hidden shrink-0 text-xs text-muted-foreground lg:inline"
-      >
-        {t("spaces.lastEdited", { date })}
-      </time>
+      {!note && (
+        <LastEditedTime
+          updatedAt={current.updated_at}
+          className="ms-auto hidden shrink-0 text-xs text-muted-foreground lg:inline"
+        />
+      )}
     </>
   )
 }

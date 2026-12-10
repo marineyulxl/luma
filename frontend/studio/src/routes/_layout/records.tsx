@@ -104,7 +104,7 @@ function DirectoryDetails({
       client.invalidateQueries({ queryKey: ["directory", ownerId] }),
   })
   const spaceQuery = useQuery({
-    queryKey: ["directory", ownerId, "space-detail", space],
+    queryKey: directoryKeys.spaceDetail(ownerId, space),
     queryFn: async ({ signal }) =>
       (
         await OrganizationService.spacesDetail({

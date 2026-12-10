@@ -150,7 +150,7 @@ function DirectoryRow({
             className="group/directory-row flex items-center"
             style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}
           >
-            {onToggle && (
+            {onToggle ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -164,6 +164,8 @@ function DirectoryRow({
                   className={cn("size-3", expanded && "rotate-90")}
                 />
               </Button>
+            ) : (
+              <span aria-hidden="true" className="size-8 shrink-0" />
             )}
             <SidebarMenuButton
               asChild
@@ -424,9 +426,11 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
                 queryKey: directoryKeys.spaces(ownerId),
               })
             }
-            await queryClient.invalidateQueries({
-              queryKey: directoryKeys.noteDestination(ownerId),
-            })
+            if (target.kind === "space" && target.current) {
+              await queryClient.invalidateQueries({
+                queryKey: directoryKeys.spaceDetail(ownerId, target.current.id),
+              })
+            }
           }}
         />
       )}

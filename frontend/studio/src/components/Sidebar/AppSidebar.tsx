@@ -2,6 +2,7 @@ import {
   Copy,
   Import,
   Network,
+  PanelLeft,
   Search,
   Settings,
   SquarePen,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Appearance } from "@/components/Common/Appearance"
+import { Button } from "@/components/ui/button"
 import {
   Sidebar,
   SidebarContent,
@@ -18,6 +20,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
 import { DirectoryTree } from "./DirectoryTree"
@@ -28,19 +31,56 @@ import { User } from "./User"
 export function AppSidebar() {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const { isMobile, open, toggleSidebar } = useSidebar()
+  const collapsed = !isMobile && !open
+  const toggleLabel = t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar")
+  const logo = (
+    <img
+      src="/assets/images/luma-logo.png"
+      alt=""
+      width={32}
+      height={32}
+      className="size-8 shrink-0 rounded-lg"
+    />
+  )
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="flex-row items-center gap-3 px-4 py-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <img
-          src="/assets/images/luma-logo.png"
-          alt=""
-          width={32}
-          height={32}
-          className="shrink-0 rounded-lg"
-        />
-        <strong className="truncate text-base text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
-          {t("brand.name")}
-        </strong>
+        {!collapsed && (
+          <>
+            {logo}
+            <strong className="min-w-0 flex-1 truncate text-base text-sidebar-accent-foreground">
+              {t("brand.name")}
+            </strong>
+          </>
+        )}
+        {!isMobile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="group/sidebar-toggle relative size-8 shrink-0"
+            aria-label={toggleLabel}
+            aria-expanded={open}
+            title={toggleLabel}
+            onClick={toggleSidebar}
+          >
+            {collapsed && (
+              <span className="group-hover/sidebar-toggle:invisible group-focus-visible/sidebar-toggle:invisible">
+                {logo}
+              </span>
+            )}
+            <PanelLeft
+              aria-hidden
+              className={
+                collapsed
+                  ? "invisible absolute group-hover/sidebar-toggle:visible group-focus-visible/sidebar-toggle:visible"
+                  : undefined
+              }
+            />
+          </Button>
+        )}
       </SidebarHeader>
       <div className="px-3 pb-2 group-data-[collapsible=icon]:px-2">
         <SidebarMenuButton

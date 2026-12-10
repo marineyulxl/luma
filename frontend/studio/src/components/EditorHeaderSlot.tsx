@@ -1,9 +1,18 @@
-import { createContext, useContext } from "react"
+import { createContext, type ReactNode, useContext } from "react"
 import { createPortal } from "react-dom"
 
-export const EditorHeaderContext = createContext<HTMLDivElement | null>(null)
+export const EditorHeaderContext = createContext<{
+  leading: HTMLDivElement | null
+  trailing: HTMLDivElement | null
+} | null>(null)
 
-export function EditorHeaderSlot({ children }: { children: React.ReactNode }) {
-  const target = useContext(EditorHeaderContext)
+export function EditorHeaderSlot({
+  side,
+  children,
+}: {
+  side: "leading" | "trailing"
+  children: ReactNode
+}) {
+  const target = useContext(EditorHeaderContext)?.[side]
   return target ? createPortal(children, target) : null
 }
