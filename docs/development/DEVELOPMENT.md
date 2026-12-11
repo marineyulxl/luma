@@ -80,3 +80,5 @@ uv run pytest tests/test_contract.py tests/test_model_registry.py -q
 ## 编辑器与项目技能
 
 项目 skills 保留在 .agents/skills，FastAPI 项目规则与当前模板组织保持一致。编辑器解释器使用 uv workspace 的根目录 .venv，Ruff 在保存时格式化。不要使用旧项目的虚拟环境和凭据。
+
+做 Studio 界面时，使用 shadcn Skill 核对组件配置，先复用 `frontend/studio/src/components/ui`，按需从官方 Registry 补充组件。shadcn CLI 在 `frontend/studio` 下运行，或传入 `--cwd frontend/studio`。Apple Design Skill 用于参考布局、材质和动效，Impeccable 用于界面评审。项目视觉以 [Studio 设计规范](../design/DESIGN.md) 为准。
