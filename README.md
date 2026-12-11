@@ -2,19 +2,19 @@
 
 灵脑是个人记录与知识工作台，用于保存笔记、AI 对话、工作记录、生活经历和人生思考，通过搜索与关联找回经验、回顾长期思考。
 
-项目以 [FastAPI 官方全栈模板](https://github.com/fastapi/full-stack-fastapi-template) 为基础，正在迁入灵脑业务。第一阶段完成记录、整理、搜索与人工关联，不接入 AI。
+项目以 [FastAPI 官方全栈模板](https://github.com/fastapi/full-stack-fastapi-template) 为基础，正在迁入灵脑业务。第一阶段的目标是交付记录、整理、搜索与人工关联，AI 留到后续阶段。
 
 ## 当前状态
 
 | 内容 | 当前情况 |
 | --- | --- |
-| 正式应用 | 保留模板的注册、邮箱登录、用户设置、密码找回、用户管理及示例 Item 管理代码；尚未完成本机端到端验证 |
-| 灵脑界面 | [Studio 静态原型](prototypes/studio/index.html) 可查看页面与交互，尚未接入正式应用与后端 |
-| 产品与设计 | 需求、视觉规范、采集调研及原型已迁入 |
-| 灵脑后端 | 20 张业务表已统一为 SQLModel，关联模板用户表并接入同一迁移链；22 张表已在本机 luma 建立，业务接口尚未实现 |
-| 后续能力 | Site、AI、个人记忆和自动梳理尚未实现 |
+| 账号 | 账号密码登录、会话刷新和退出、账户设置及管理员管理已接入。公开注册关闭，兼容旧邮箱账号 |
+| Studio | 可新建、自动保存和重新打开笔记。默认入口恢复上次打开的笔记或目录，首次进入显示「全部记录」。空间与分类树、目录详情已接入 |
+| 编辑器 | 支持 Tiptap 富文本、表格、结构化粘贴、正文图片、待办、折叠、提示框、目录和笔记链接，详见[笔记规格](docs/specs/content.md) |
+| 后端 | 账号、笔记、空间与分类、私有图片附件接口已接入统一认证。其余目标接口按模块实现，详见[当前 API](docs/architecture/API.md) |
+| 后续能力 | 全局搜索、笔记历史版本、独立附件、导入导出、完整内容整理、Site 和 AI 功能仍待实现 |
 
-原型中的演示行为不等于正式功能，产品规则以 PRD 为准。目前还不能作为完整的灵脑笔记应用使用。
+[Studio 静态原型](prototypes/studio/index.html) 保留历史设计。正式产品规则以 [PRD](docs/product/PRD.md) 为准，当前实现与验收范围见模块规格。
 
 ## 技术栈
 
@@ -71,11 +71,13 @@ uv run fastapi dev app/main.py
 bun run dev
 ```
 
-Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>。首次管理员使用 `.env` 中的 `FIRST_SUPERUSER` 和 `FIRST_SUPERUSER_PASSWORD` 登录，也保留自行注册入口。密码找回等邮件功能需要 SMTP 服务，本地邮件调试见开发说明。
+Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>。首次管理员使用 `.env` 中的 `FIRST_SUPERUSER` 和 `FIRST_SUPERUSER_PASSWORD` 登录，其他账号由管理员创建。邮件恢复接口的本地调试见开发说明。
 
 生产构建在根目录运行 `bun run --filter frontend build`。后端测试在当前本地开发库的新建临时 schema 中运行，结束后只清理该 schema，不清理业务表。完整步骤见[开发指南](docs/development/DEVELOPMENT.md)。
 
 ## 文档入口
+
+首次接手或新开开发会话时，先读 [AGENTS.md](AGENTS.md)，再按任务进入对应模块规格。近期已经交付的变化见 [变更记录](docs/CHANGELOG.md)。
 
 | 内容 | 文档 |
 | --- | --- |
@@ -86,6 +88,7 @@ Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>�
 | 当前接口 / 待实现的业务契约 | [API](docs/architecture/API.md) / [业务目标](docs/architecture/API-TARGET.md) |
 | 环境、运行与构建 | [开发指南](docs/development/DEVELOPMENT.md) |
 | 测试范围与验证结果 | [测试与验收](docs/development/TESTING.md) |
+| 当前模块行为和验收 | [笔记](docs/specs/content.md) / [目录](docs/specs/organization.md) / [账号](docs/specs/accounts.md) |
 | 容器部署 | [Docker Compose 部署](deployment-docker-compose.md) |
 | 模板历史版本变化 | [发布说明](release-notes.md) |
 | 关键问题与文档变更 | [Q&A](docs/QA.md) / [变更记录](docs/CHANGELOG.md) |

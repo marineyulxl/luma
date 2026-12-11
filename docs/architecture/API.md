@@ -4,7 +4,7 @@
 
 当前接口沿用模板，前缀由 backend/app/core/config.py 中的 API_V1_STR 定义，默认 /api/v1。路由由 backend/app/api/main.py 汇总，请求响应模型在 app/modules 各业务的 schemas.py，共享响应位于 app/api/schemas.py。开发时以 http://localhost:8000/docs 及 /api/v1/openapi.json 为准。
 
-现有接口包含账号密码登录（兼容旧邮箱）、刷新会话、退出登录、用户管理、密码恢复、示例 Item 管理，以及下列空间和分类接口。Studio 的生成客户端位于 frontend/studio/src/client，按运行时 OpenAPI 重新生成。
+现有接口包含账号密码登录（兼容旧邮箱）、刷新会话、退出登录、用户管理、密码恢复、示例 Item 管理，以及笔记、空间与分类、私有图片附件。Studio 的生成客户端位于 frontend/studio/src/client，按运行时 OpenAPI 重新生成。笔记接口的运行清单维护在[笔记规格](../specs/content.md#实现方案)。
 
 ## 灵脑目标接口
 

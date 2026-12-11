@@ -44,17 +44,17 @@ Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、Reac
 
 记录、正文、目录标签、来源版本、导入与附件的 20 张业务表已转换为 SQLModel，保留原字段类型、约束、索引和中文备注；owner_id 统一关联模板 user.id。与 User、Item 共计 22 张业务和模板表；认证另有 auth_session 会话表，共享 SQLModel.metadata，由只负责导入的 app/models.py 注册。只有 app/alembic 一条迁移链；新增迁移已在本机 luma 执行，22 张表已建立；旧库为空，没有搬迁业务记录。
 
-业务模块的模型和目标 Schema 已保留，目标契约生成器位于 scripts/contracts，记录保存、导入执行器、搜索及思考脉络接口仍待实现。目标规格不能当作运行时接口；账号部分以模板当前实现为准，完整业务规则分别见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
+笔记保存与读取、空间与分类、私有图片附件已接入正式应用。导入执行器、全局搜索及思考脉络接口仍待实现。运行接口见 [API 契约](API.md)，后续业务范围见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
 
 ## 请求与事务
 
-业务 API 使用 /api/v1 前缀。现有模板接口以运行时 OpenAPI 为准，以下保存流程是待实现的业务要求。
+业务 API 使用 /api/v1 前缀，运行接口以服务端 OpenAPI 为准。
 
 应用使用模板 main.py；core/config.py 解析配置，core/db.py 提供数据库引擎，api/deps.py 提供请求 Session 和当前用户依赖。账号初始化归 accounts/service.py，由 app/initial_data.py 调用。
 
 请求依赖只创建和关闭 Session，不隐式提交。业务用例显式管理事务：成功提交，异常回滚。当前使用同步 psycopg 3，同步数据库路由放在线程池执行，不直接阻塞 async 事件循环。
 
-记录保存的目标流程如下，业务路由和服务尚未实现：
+已保存笔记的更新流程如下：
 
 ```mermaid
 sequenceDiagram
@@ -65,9 +65,9 @@ sequenceDiagram
     UI->>API: 内容修改 + expected_version
     API->>API: 校验请求和所有者
     API->>Service: 已授权的保存请求
-    Service->>DB: 开始事务，按 owner_id/id/version 更新
+    Service->>DB: 按 owner_id 与 id 锁定笔记并检查版本
     alt 版本匹配
-        Service->>DB: 保存正文、纯文本、归属标签及索引任务
+        Service->>DB: 保存标题、正文、纯文本与图片引用
         Service->>DB: 增加版本，提交事务
         Service-->>UI: 新记录版本
     else 版本已变化
@@ -77,12 +77,12 @@ sequenceDiagram
 ```
 
 - owner_id 来源于有效会话，不接受客户端指定。数据库复合外键是关联防错，不能替代查询和接口权限检查。
-- 正文、plain_text、version、updated_at 和对应索引任务同事务保存，数据库不会自动维护这些业务字段。
+- 正文、plain_text、version、updated_at 和图片引用在同一事务保存。全局搜索索引任务待接入。
 - JSONB 更新赋予新值；当前未配置嵌套 JSON 原地修改追踪。
 - 版本号只用于并发控制，不提供编辑历史恢复。
-- 外部文件写入不能与 PostgreSQL 共用事务，使用上传状态、失败重试和孤儿清理协调。
+- 图片文件通过私有附件接口单独上传，笔记保存时验证图片可用后写入引用。孤儿附件自动清理待实现。
 
-请求与响应见 [业务 API 规格](API-TARGET.md)，字段、外键和索引见 [数据库设计](DATABASE-TARGET.md)。
+当前保存契约见 [笔记规格](../specs/content.md#实现方案)，字段、外键和索引见 [数据库设计](DATABASE-DESIGN.md)。
 
 ## 内容采集
 

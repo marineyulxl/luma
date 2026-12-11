@@ -73,7 +73,7 @@ uv run pytest tests/test_contract.py tests/test_model_registry.py -q
 
 账号使用 app/modules/accounts/models.py 中的 User。所有业务 SQLModel 按领域放在 app/modules，app/models.py 只统一导入注册，共享 SQLModel.metadata。数据库连接只用 app/core/db.py，配置只用 app/core/config.py。迁移只放 app/alembic，使用 backend/alembic.ini。
 
-新增业务迁移 b4c8d2e6f901 接在模板 fe56fa70289e 后面，创建 20 张业务表；所有 owner_id 指向模板 user.id。已于 2026-12-01 应用到本机 luma 数据库，当前版本为 b4c8d2e6f901。旧 users、sessions、refresh_tokens 和旧迁移链不引入当前项目。旧项目及其数据保留在原位置。
+业务迁移 b4c8d2e6f901 接在模板 fe56fa70289e 后面，创建 20 张业务表；所有 owner_id 指向模板 user.id。仓库随后加入会话、账号、目录和会话闲置期限迁移，迁移链当前头部为 e4b8c1d2a709。已运行的数据库版本以目标库的 `uv run alembic current` 为准。旧项目数据及迁移链保留在原位置。
 
 模型修改后生成并人工检查迁移，检查字段、约束、索引、备注和降级逻辑。迁移和数据库测试须先核对目标及隔离；不在日常使用的数据库直接做回退验证。已发布迁移不改写。
 
