@@ -1,0 +1,18 @@
+.note-slash-surface {
+  background-color: var(--popover);
+  box-shadow: 0 10px 30px -10px
+    color-mix(in srgb, var(--foreground) 28%, transparent);
+}
+
+@media (prefers-reduced-transparency: no-preference) {
+  @supports (backdrop-filter: blur(1px)) {
+    .note-slash-surface {
+      background-color: color-mix(in srgb, var(--popover) 91%, transparent);
+      backdrop-filter: blur(16px) saturate(115%);
+    }
+  }
+}
+
+.dark .note-slash-surface {
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 65%);
+}

@@ -25,6 +25,7 @@ import {
   Table2,
 } from "lucide-react"
 import { Fragment } from "react"
+import "./NoteSlashMenu.css"
 
 export const noteTableOptions = { rows: 3, cols: 2, withHeaderRow: true }
 
@@ -163,13 +164,14 @@ const commands = [
 type Item = (typeof commands)[number]
 type MenuProps = SuggestionProps<Item, Item> & {
   selected: number
+  select: (index: number) => void
   dismiss: () => void
 }
 
-function SlashMenu({ items, command, selected, dismiss }: MenuProps) {
+function SlashMenu({ items, command, selected, select, dismiss }: MenuProps) {
   return (
     <fieldset
-      className="relative z-50 min-w-0 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg"
+      className="note-slash-surface relative z-50 min-w-0 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border/80 text-popover-foreground"
       aria-label={i18n.t("note.slash.label")}
     >
       {items.length === 0 && (
@@ -177,7 +179,7 @@ function SlashMenu({ items, command, selected, dismiss }: MenuProps) {
           {i18n.t("note.slash.empty")}
         </p>
       )}
-      <ul className="max-h-64 overflow-y-auto overscroll-contain p-1.5">
+      <ul className="max-h-[min(16rem,50dvh)] overflow-y-auto overscroll-contain p-1.5">
         {items.map((item, index) => (
           <Fragment key={item.key}>
             {item.group !== items[index - 1]?.group && (
@@ -188,13 +190,16 @@ function SlashMenu({ items, command, selected, dismiss }: MenuProps) {
             <li>
               <button
                 type="button"
-                className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-start text-sm hover:bg-accent focus-visible:bg-accent data-[active=true]:bg-accent"
+                className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-start text-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-foreground/10 data-[active=true]:font-medium"
                 data-active={index === selected}
                 ref={(button) => {
                   if (index === selected)
                     button?.scrollIntoView({ block: "nearest" })
                 }}
                 onMouseDown={(event) => event.preventDefault()}
+                onMouseMove={() => {
+                  if (index !== selected) select(index)
+                }}
                 onClick={() => command(item)}
               >
                 <item.icon
@@ -217,7 +222,7 @@ function SlashMenu({ items, command, selected, dismiss }: MenuProps) {
           </Fragment>
         ))}
       </ul>
-      <div className="border-t px-1.5 py-1">
+      <div className="border-t border-border/80 px-1.5 py-1">
         <button
           type="button"
           className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-start text-xs text-muted-foreground hover:bg-accent hover:text-popover-foreground"
@@ -284,6 +289,10 @@ export const NoteSlashMenu = Extension.create<{
                 props: {
                   ...props,
                   selected,
+                  select: (index: number) => {
+                    selected = index
+                    renderer?.updateProps({ selected })
+                  },
                   dismiss: () => exitSuggestion(props.editor.view, slashKey),
                 },
               })

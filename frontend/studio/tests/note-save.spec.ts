@@ -353,6 +353,48 @@ test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) 
   )
 })
 
+for (const theme of ["light", "dark"] as const) {
+  test(`斜杠菜单材质及键盘状态 · ${theme}`, async ({ page }, testInfo) => {
+    const width = theme === "dark" ? 320 : 1280
+    await page.setViewportSize({ width, height: 760 })
+    await loginForNoteTest(page)
+    await page.addInitScript((value) => {
+      localStorage.setItem("luma-ui-theme", value)
+    }, theme)
+    await page.goto(`/?draft=${crypto.randomUUID()}`)
+    await page.locator(".tiptap").click()
+    await page.keyboard.insertText("/")
+    const menu = page.getByRole("group", { name: "插入块", exact: true })
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveCSS("backdrop-filter", "blur(16px) saturate(1.15)")
+    const box = (await menu.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.y + box.height).toBeLessThanOrEqual(760)
+    const initial = menu.locator('[data-active="true"]')
+    await expect(initial).toHaveText("正文段落")
+    const fill = await initial.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    )
+    await page.keyboard.press("ArrowDown")
+    await expect(initial).toHaveText(/一级标题/)
+    await expect(initial).toHaveCSS("background-color", fill)
+    const close = menu.getByRole("button", { name: "关闭菜单" })
+    await expect(close).toBeInViewport()
+    await menu.screenshot({ path: testInfo.outputPath("slash-menu.png") })
+    if (theme === "light") {
+      const session = await page.context().newCDPSession(page)
+      await session.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+      })
+      await expect(menu).toHaveCSS("backdrop-filter", "none")
+      await session.detach()
+    }
+    await page.keyboard.press("Enter")
+    await expect(page.locator(".tiptap h1")).toHaveCount(1)
+  })
+}
+
 test("代码块可选择语言并在保存后恢复", async ({ page }) => {
   await loginForNoteTest(page)
   await openNewNote(page)
