@@ -10,8 +10,8 @@ export async function logInUser(
   await page.getByTestId("username-input").fill(username)
   await page.getByTestId("password-input").fill(password)
   await page.getByRole("button", { name: "登录", exact: true }).click()
-  await page.waitForURL("/")
-  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
+  await expect(page).not.toHaveURL(/\/login(?:[?#]|$)/)
+  await expect(page.getByRole("main")).toBeVisible()
 }
 
 export async function logOutUser(page: Page) {

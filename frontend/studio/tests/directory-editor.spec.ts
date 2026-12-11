@@ -133,8 +133,9 @@ for (const mobile of [false, true]) {
         .click({ button: "right" })
     }
     await page.getByRole("menuitem", { name: "在此新建笔记" }).click()
+    const breadcrumb = page.getByRole("navigation", { name: "目录路径" })
     await expect(
-      page.getByText(`归属 · ${space}`, { exact: true }),
+      breadcrumb.getByRole("link", { name: space, exact: true }),
     ).toBeVisible()
     await openSidebar()
     if (mobile)
@@ -142,11 +143,11 @@ for (const mobile of [false, true]) {
     await updatedMenu.click()
     await page.getByRole("menuitem", { name: "在此新建笔记" }).click()
     await expect(
-      page.getByText(`归属 · ${space} / ${updated}`, { exact: true }),
+      breadcrumb.getByRole("link", { name: updated, exact: true }),
     ).toBeVisible()
     await openSidebar()
     await page.getByRole("link", { name: "新建笔记", exact: true }).click()
-    await expect(page.getByText(/^归属 · /)).toHaveCount(0)
+    await expect(breadcrumb.getByRole("link")).toHaveCount(0)
     await openSidebar()
     await page.getByRole("link", { name: space, exact: true }).click()
     await expect(
@@ -158,7 +159,7 @@ for (const mobile of [false, true]) {
     ).toBeVisible()
     await main.getByRole("link", { name: "新建笔记", exact: true }).click()
     await expect(
-      main.getByText(`归属 · ${space} / ${updated}`, { exact: true }),
+      breadcrumb.getByRole("link", { name: updated, exact: true }),
     ).toBeVisible()
   })
 }

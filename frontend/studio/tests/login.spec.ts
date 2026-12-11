@@ -15,11 +15,11 @@ test("登录页提供账号、密码与登录按钮", async ({ page }) => {
   ).toBeVisible()
 })
 
-test("账号密码登录后打开新建笔记，刷新仍保持会话", async ({ page }) => {
+test("首次登录进入全部记录，刷新仍保持会话", async ({ page }) => {
   await logInUser(page, firstSuperuser, firstSuperuserPassword)
-  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible()
 })
 
 test("未填写账号时提示校验错误", async ({ page }) => {
@@ -51,7 +51,7 @@ test("退出请求失败时保留当前页面并允许重试", async ({ page }) 
   await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "退出登录" }).click()
   await expect(page.getByText("退出登录失败，请重试")).toBeVisible()
-  await expect(page.getByRole("textbox", { name: "标题" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible()
   await page.unroute(logoutUrl)
   await logOutUser(page)
   await expect(page).toHaveURL("/login")
@@ -64,7 +64,7 @@ test("展开和折叠侧栏均可切换语言，刷新保留选择", async ({ pa
   await expect(page.getByRole("heading", { name: "All records" })).toBeVisible()
   await page.reload()
   await expect(page.getByRole("heading", { name: "All records" })).toBeVisible()
-  await page.getByRole("button", { name: "Toggle navigation" }).click()
+  await page.getByRole("button", { name: "Collapse sidebar" }).click()
   await page.getByRole("button", { name: "Interface language" }).click()
   await page.getByRole("menuitemradio", { name: "中文" }).click()
   await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible()

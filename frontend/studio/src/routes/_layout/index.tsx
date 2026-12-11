@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Navigate } from "@tanstack/react-router"
 import Details, {
   DetailsContent,
   DetailsSummary,
@@ -11,6 +11,7 @@ import { Markdown } from "@tiptap/markdown"
 import type { Editor, JSONContent } from "@tiptap/react"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
+import { isAxiosError } from "axios"
 import {
   Bold,
   Check,
@@ -45,6 +46,7 @@ import { NoteTableMenu } from "@/components/NoteTableMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
 import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
+import { readLastStudioPage, rememberStudioPage } from "@/lib/lastStudioPage"
 import { getApiErrorCode } from "@/utils"
 
 type SavedNote = { id: string; version: number; updated_at: string }
@@ -53,6 +55,8 @@ const noteSearch = z.object({
   note: z.uuid().optional().catch(undefined),
   space: z.uuid().optional().catch(undefined),
   category: z.uuid().optional().catch(undefined),
+  draft: z.uuid().optional().catch(undefined),
+  resume: z.boolean().optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_layout/")({
@@ -65,17 +69,30 @@ function NewNote() {
   const { user } = useAuth()
   const search = Route.useSearch()
   if (!user) return <p role="status">{t("note.loading")}</p>
+  if (!search.note && !search.space && !search.draft) {
+    const last = readLastStudioPage(user.id)
+    if (last && "note" in last) {
+      return <Navigate replace to="/" search={{ ...last, resume: true }} />
+    }
+    return (
+      <Navigate
+        replace
+        to="/records"
+        search={last && { ...last, resume: true }}
+      />
+    )
+  }
 
   return (
     <NoteEditor
-      key={`${user.id}:${search.note ?? "new"}:${search.space}:${search.category}`}
+      key={`${user.id}:${search.note ?? search.draft ?? "new"}:${search.space}:${search.category}`}
     />
   )
 }
 function NoteEditor() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { space, category, note } = Route.useSearch()
+  const { space, category, note, resume } = Route.useSearch()
   const cache = useQueryClient()
   const titleElement = useRef<HTMLDivElement>(null)
   const request = useRef(crypto.randomUUID())
@@ -227,6 +244,7 @@ function NoteEditor() {
       editor.setEditable(true)
       hydrated.current = true
       persisted.current = { id: saved.data.id, version: saved.data.version }
+      if (user) rememberStudioPage(user.id, { note: saved.data.id })
       lastSaved.current = JSON.stringify({
         title: saved.data.title,
         body: editor.getJSON(),
@@ -237,7 +255,7 @@ function NoteEditor() {
       if (titleElement.current)
         titleElement.current.textContent = saved.data.title
     }
-  }, [saved.data, editor])
+  }, [saved.data, editor, user])
   const canEdit = !note || hydrated.current
   saveNow.current = async (manual = false) => {
     if (!editor || !canEdit || busy.current) return
@@ -283,6 +301,9 @@ function NoteEditor() {
             headers: { "Content-Type": "application/json" },
           })
       persisted.current = data
+      if (user && !editor.isDestroyed) {
+        rememberStudioPage(user.id, { note: data.id })
+      }
       setUpdatedAt(data.updated_at)
       lastSaved.current = current ? serialized : JSON.stringify(submitted)
       setSaveState("saved")
@@ -368,6 +389,16 @@ function NoteEditor() {
   })
   const headerTitle =
     title.trim() || t(note || updatedAt ? "note.untitled" : "nav.newNote")
+
+  if (saved.isError) {
+    const status = isAxiosError(saved.error)
+      ? saved.error.response?.status
+      : null
+    if (resume && (status === 404 || status === 403)) {
+      return <Navigate replace to="/records" />
+    }
+    return <p role="alert">{t("note.loadFailed")}</p>
+  }
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6">

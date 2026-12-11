@@ -16,6 +16,11 @@ async function loginForNoteTest(page: Page) {
   return { Authorization: `Bearer ${(await token.json()).access_token}` }
 }
 
+async function openNewNote(page: Page) {
+  await page.goto("/records")
+  await page.getByRole("link", { name: "新建笔记", exact: true }).click()
+}
+
 test("分类笔记自动保存，刷新后从目录重新打开", async ({ page }) => {
   const headers = await loginForNoteTest(page)
   const space = await page.request.post(`${api}/api/v1/spaces`, {
@@ -34,6 +39,13 @@ test("分类笔记自动保存，刷新后从目录重新打开", async ({ page 
   expect(category.ok()).toBeTruthy()
   const cid = (await category.json()).id
   await page.goto(`/records?space=${sid}&category=${cid}`)
+  await expect(
+    page.getByRole("heading", { name: "保存验收分类" }),
+  ).toBeVisible()
+  await page.goto("/")
+  await expect(
+    page.getByRole("heading", { name: "保存验收分类" }),
+  ).toBeVisible()
   await page.getByRole("main").getByRole("link", { name: "新建笔记" }).click()
   const title = page.locator('[data-placeholder][role="textbox"]')
   const body = page.locator(".tiptap")
@@ -67,6 +79,10 @@ test("分类笔记自动保存，刷新后从目录重新打开", async ({ page 
   ).toContainText("保存验收分类")
   const savedAt = await header.locator("time").getAttribute("datetime")
   expect(savedAt).toBeTruthy()
+  await page.goto("/")
+  await expect(page).toHaveURL(/note=/)
+  await expect(title).toHaveText("分类格式验收")
+  await expect(body.locator("h2")).toHaveText("章节标题")
   await page.goto(`/records?space=${sid}&category=${cid}`)
   await page.reload()
   await page.getByRole("link", { name: "分类格式验收", exact: true }).click()
@@ -93,11 +109,40 @@ test("分类笔记自动保存，刷新后从目录重新打开", async ({ page 
   await expect(title).toHaveText("继续编辑")
 })
 
+test("上次的笔记不可访问时回到全部记录，新建仍打开空白编辑器", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const response = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), title: "曾打开的笔记" },
+  })
+  expect(response.ok()).toBeTruthy()
+  const { id } = await response.json()
+  await page.goto(`/?note=${id}`)
+  const title = page.getByRole("textbox", { name: "标题" })
+  await expect(title).toHaveText("曾打开的笔记")
+  await page.route(`**/api/v1/contents/${id}`, (route) =>
+    route.fulfill({ status: 404, json: { code: "not_found" } }),
+  )
+  await page.goto("/")
+  await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible({
+    timeout: 15_000,
+  })
+  const newNote = page.getByRole("link", { name: "新建笔记", exact: true })
+  await newNote.click()
+  await expect(title).toBeEmpty()
+  const previousDraftUrl = page.url()
+  await newNote.click()
+  await expect(page).not.toHaveURL(previousDraftUrl)
+  await expect(title).toBeEmpty()
+})
+
 test("无归属笔记从全部记录重开，失败重试保留草稿和修改时间", async ({
   page,
 }) => {
   await loginForNoteTest(page)
-  await page.goto("/")
+  await openNewNote(page)
   const header = page.locator('[data-slot="sidebar-inset"] > header')
   const time = header.locator("time")
   const title = page.locator('[data-placeholder][role="textbox"]')
@@ -160,7 +205,7 @@ test("无归属笔记从全部记录重开，失败重试保留草稿和修改�
 
 test("插入及粘贴的表格在自动保存后保持可编辑", async ({ page }) => {
   await loginForNoteTest(page)
-  await page.goto("/")
+  await openNewNote(page)
   const body = page.locator(".tiptap")
   const title = page.locator('[data-placeholder][role="textbox"]')
   await title.fill("表格粘贴验收")
@@ -233,7 +278,7 @@ test("插入及粘贴的表格在自动保存后保持可编辑", async ({ page 
 
 test("行首斜杠插入块支持搜索、键盘操作和取消", async ({ page }) => {
   await loginForNoteTest(page)
-  await page.goto("/")
+  await openNewNote(page)
   const body = page.locator(".tiptap")
   const menu = page.getByRole("group", { name: "插入块", exact: true })
   await body.click()
@@ -272,7 +317,7 @@ test("行首斜杠插入块支持搜索、键盘操作和取消", async ({ page 
 
 test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) => {
   await loginForNoteTest(page)
-  await page.goto("/")
+  await openNewNote(page)
   const body = page.locator(".tiptap")
   await body.click()
   const saved = page.waitForResponse(
@@ -310,7 +355,7 @@ test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) 
 
 test("代码块可选择语言并在保存后恢复", async ({ page }) => {
   await loginForNoteTest(page)
-  await page.goto("/")
+  await openNewNote(page)
   const body = page.locator(".tiptap")
   await body.click()
   await page.keyboard.insertText("/代码")
@@ -342,7 +387,7 @@ test("待办、折叠、提示框、目录和笔记链接保存后可重开", as
   })
   expect(target.ok()).toBeTruthy()
   const { id: targetId } = await target.json()
-  await page.goto("/")
+  await openNewNote(page)
   const saved = await page.request.post(`${api}/api/v1/contents`, {
     headers,
     data: {

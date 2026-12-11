@@ -1,5 +1,6 @@
 import { Link as RouterLink, useRouterState } from "@tanstack/react-router"
 import type { LucideIcon } from "lucide-react"
+import { useState } from "react"
 
 import {
   SidebarGroup,
@@ -22,6 +23,7 @@ interface MainProps {
 }
 
 export function Main({ items }: MainProps) {
+  const [draft, setDraft] = useState(() => crypto.randomUUID())
   const { isMobile, setOpenMobile } = useSidebar()
   const currentPath = useRouterState({
     select: (state) => state.location.pathname,
@@ -50,8 +52,11 @@ export function Main({ items }: MainProps) {
                 >
                   <RouterLink
                     to={item.path}
-                    search={{}}
-                    onClick={handleMenuClick}
+                    search={item.path === "/" ? { draft } : {}}
+                    onClick={() => {
+                      if (item.path === "/") setDraft(crypto.randomUUID())
+                      handleMenuClick()
+                    }}
                   >
                     <item.icon />
                     <span>{item.title}</span>

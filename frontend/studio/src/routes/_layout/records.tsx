@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router"
+import { isAxiosError } from "axios"
 import { FileText } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -19,11 +20,13 @@ import {
 import { Button } from "@/components/ui/button"
 import { useSidebar } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { rememberStudioPage } from "@/lib/lastStudioPage"
 
 const searchSchema = z.object({
   space: z.uuid().optional().catch(undefined),
   category: z.uuid().optional().catch(undefined),
   edit: z.boolean().optional().catch(undefined),
+  resume: z.boolean().optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_layout/records")({
@@ -35,6 +38,9 @@ function Records() {
   const { t } = useTranslation()
   const { space, category } = Route.useSearch()
   const { user } = useAuth()
+  useEffect(() => {
+    if (user && !space) rememberStudioPage(user.id)
+  }, [user, space])
   if (space && user) {
     return (
       <DirectoryDetails
@@ -74,7 +80,7 @@ function DirectoryDetails({
 }) {
   const { t } = useTranslation()
   const client = useQueryClient()
-  const { edit } = Route.useSearch()
+  const { edit, resume } = Route.useSearch()
   const { isMobile } = useSidebar()
   const titleText = useRef<HTMLSpanElement>(null)
   const [editingTitle, setEditingTitle] = useState(false)
@@ -124,6 +130,9 @@ function DirectoryDetails({
     spaceQuery.data && categories.data && (!category || selected),
   )
   useEffect(() => {
+    if (ready) rememberStudioPage(ownerId, { space, category })
+  }, [ready, ownerId, space, category])
+  useEffect(() => {
     if (edit && ready && !isMobile) setEditingTitle(true)
   }, [edit, ready, isMobile])
   useEffect(() => {
@@ -144,6 +153,16 @@ function DirectoryDetails({
     categories.isError ||
     (category && categories.isSuccess && !selected)
   ) {
+    const error = spaceQuery.error ?? categories.error
+    const status = isAxiosError(error) ? error.response?.status : null
+    if (
+      resume &&
+      (status === 404 ||
+        status === 403 ||
+        (category && categories.isSuccess && !selected))
+    ) {
+      return <Navigate replace to="/records" />
+    }
     return (
       <p role="alert" className="p-6 text-sm text-muted-foreground">
         {t("spaces.loadFailed")}
