@@ -8,17 +8,18 @@ type NotePage = {
   items: { id: string; title: string }[]
   next_cursor: string | null
 }
-export function NoteList({
+export function useNoteSummaries({
   space,
   category,
+  title,
 }: {
   space?: string
   category?: string
-}) {
+  title?: string
+} = {}) {
   const { user } = useAuth()
-  const { t } = useTranslation()
-  const query = useInfiniteQuery({
-    queryKey: ["notes", user?.id, space, category],
+  return useInfiniteQuery({
+    queryKey: ["notes", user?.id, space, category, title],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) =>
       (
@@ -27,6 +28,7 @@ export function NoteList({
           query: {
             space_id: space,
             category_id: category,
+            title,
             offset: pageParam,
             limit: 30,
           },
@@ -36,6 +38,17 @@ export function NoteList({
     getNextPageParam: (last) =>
       last.next_cursor === null ? undefined : Number(last.next_cursor),
   })
+}
+
+export function NoteList({
+  space,
+  category,
+}: {
+  space?: string
+  category?: string
+}) {
+  const { t } = useTranslation()
+  const query = useNoteSummaries({ space, category })
   if (!query.data)
     return (
       <p role={query.isError ? "alert" : "status"}>

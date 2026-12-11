@@ -157,3 +157,292 @@ test("无归属笔记从全部记录重开，失败重试保留草稿和修改�
   await expect(body).toHaveText("失败时仍保留的草稿")
   await expect(time).toHaveAttribute("datetime", saved.updated_at)
 })
+
+test("插入及粘贴的表格在自动保存后保持可编辑", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.goto("/")
+  const body = page.locator(".tiptap")
+  const title = page.locator('[data-placeholder][role="textbox"]')
+  await title.fill("表格粘贴验收")
+  await body.click()
+  await page.getByRole("button", { name: "表格", exact: true }).click()
+  await page.getByRole("menuitem", { name: "插入表格" }).click()
+  await expect(body.locator("table tr")).toHaveCount(3)
+  await body.locator("th").first().click()
+  await page.getByRole("button", { name: "表格", exact: true }).click()
+  await page.getByRole("menuitem", { name: "在右侧加列" }).click()
+  await expect(body.locator("table tr").first().locator("th")).toHaveCount(3)
+
+  async function deleteTable() {
+    await body.locator("th").first().click()
+    await page.getByRole("button", { name: "表格", exact: true }).click()
+    await page.getByRole("menuitem", { name: "删除表格", exact: true }).click()
+    await expect(body.locator("table")).toHaveCount(0)
+    await body.locator("p").first().click()
+  }
+
+  await deleteTable()
+
+  async function paste(text: string, html?: string) {
+    await body.evaluate(
+      (element, { text, html }) => {
+        const data = new DataTransfer()
+        data.setData("text/plain", text)
+        if (html) data.setData("text/html", html)
+        element.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      },
+      { text, html },
+    )
+  }
+  await paste(
+    "类别\t说明\n因果\t起因",
+    "<table><tr><th>类别</th><th>说明</th></tr><tr><td>因果</td><td>起因</td></tr></table>",
+  )
+  await expect(body.locator("th")).toHaveText(["类别", "说明"])
+  await expect(body.locator("td")).toHaveText(["因果", "起因"])
+
+  await deleteTable()
+  await paste(
+    "## 结构化笔记\n\n| 概念 | 问题 |\n| --- | --- |\n| 因果 | **为什么** |",
+  )
+  await expect(body.locator("h2")).toHaveText("结构化笔记")
+  await expect(body.locator("th")).toHaveText(["概念", "问题"])
+  await expect(body.locator("td strong")).toHaveText("为什么")
+  await page.keyboard.press("Control+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^(已保存|已是最新)$/ }),
+  ).toBeVisible()
+
+  await page.goto("/records")
+  await page.getByRole("link", { name: "表格粘贴验收", exact: true }).click()
+  await expect(body.locator("td strong")).toHaveText("为什么")
+  await body.locator("td").first().click()
+  await page.keyboard.press("End")
+  await page.keyboard.insertText("关系")
+  await expect(body.locator("td").first()).toHaveText("因果关系")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+})
+
+test("行首斜杠插入块支持搜索、键盘操作和取消", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.goto("/")
+  const body = page.locator(".tiptap")
+  const menu = page.getByRole("group", { name: "插入块", exact: true })
+  await body.click()
+  await page.keyboard.insertText("/")
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveCSS("width", "320px")
+  await expect(menu.getByText("基础块", { exact: true })).toBeVisible()
+  await expect(menu.getByText("媒体", { exact: true })).toBeVisible()
+  await expect(menu.getByText("高级块", { exact: true })).toBeVisible()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(menu).toHaveCount(0)
+  await expect(body.locator("h1")).toHaveCount(1)
+  await page.keyboard.insertText("测试标题")
+  await page.keyboard.press("Enter")
+  await page.keyboard.insertText("/表格")
+  await expect(menu.getByRole("button", { name: "插入表格" })).toBeVisible()
+  await expect(menu.getByText("媒体", { exact: true })).toHaveCount(0)
+  await page.keyboard.press("Enter")
+  await expect(body.locator("table")).toHaveCount(1)
+
+  await body.fill("")
+  await page.keyboard.insertText("/h2")
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await expect(body).toHaveText("/h2")
+  await body.fill("")
+  await page.keyboard.insertText("/")
+  await menu.getByRole("button", { name: "关闭菜单" }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(body).toHaveText("/")
+  await body.fill("a/b")
+  await expect(menu).toHaveCount(0)
+})
+
+test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.goto("/")
+  const body = page.locator(".tiptap")
+  await body.click()
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url() === `${api}/api/v1/contents` &&
+      response.request().method() === "POST" &&
+      response.status() === 201,
+  )
+  await body.evaluate(async (element) => {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 2
+    const image = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    )
+    if (!image) throw new Error("Could not create test image")
+    const data = new DataTransfer()
+    data.items.add(new File([image], "paste.png", { type: "image/png" }))
+    element.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    )
+  })
+  const { id, attachment_ids, title } = await (await saved).json()
+  expect(title).toBe("")
+  expect(attachment_ids).toHaveLength(1)
+  await page.goto(`/?note=${id}`)
+  await expect(body.getByRole("img", { name: "paste.png" })).toHaveJSProperty(
+    "naturalWidth",
+    2,
+  )
+})
+
+test("代码块可选择语言并在保存后恢复", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.goto("/")
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.keyboard.insertText("/代码")
+  const menu = page.getByRole("group", { name: "插入块", exact: true })
+  await expect(menu.getByRole("button", { name: "代码块" })).toBeVisible()
+  await page.keyboard.press("Enter")
+  const language = body.getByRole("combobox", { name: "代码语言" })
+  await expect(language).toHaveValue("")
+  await language.selectOption("python")
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url() === `${api}/api/v1/contents` &&
+      response.request().method() === "POST" &&
+      response.status() === 201,
+  )
+  await body.locator("pre").click()
+  await page.keyboard.insertText("print(42)")
+  const { id } = await (await saved).json()
+  await page.goto(`/?note=${id}`)
+  await expect(language).toHaveValue("python")
+  await expect(body.locator("pre code")).toHaveText("print(42)")
+})
+
+test("待办、折叠、提示框、目录和笔记链接保存后可重开", async ({ page }) => {
+  const headers = await loginForNoteTest(page)
+  const target = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), title: "笔记链接测试目标" },
+  })
+  expect(target.ok()).toBeTruthy()
+  const { id: targetId } = await target.json()
+  await page.goto("/")
+  const saved = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "正文块往返",
+      body: {
+        type: "doc",
+        content: [
+          {
+            type: "heading",
+            attrs: { level: 2 },
+            content: [{ type: "text", text: "章节" }],
+          },
+          {
+            type: "taskList",
+            content: [
+              {
+                type: "taskItem",
+                attrs: { checked: false },
+                content: [
+                  {
+                    type: "paragraph",
+                    content: [{ type: "text", text: "待完成" }],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: "details",
+            attrs: { open: false },
+            content: [
+              {
+                type: "detailsSummary",
+                content: [{ type: "text", text: "摘要" }],
+              },
+              {
+                type: "detailsContent",
+                content: [
+                  {
+                    type: "paragraph",
+                    content: [{ type: "text", text: "折叠内容" }],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: "callout",
+            content: [
+              {
+                type: "paragraph",
+                content: [{ type: "text", text: "提示内容" }],
+              },
+            ],
+          },
+          { type: "noteToc" },
+          { type: "paragraph" },
+        ],
+      },
+    },
+  })
+  expect(saved.ok()).toBeTruthy()
+  const { id } = await saved.json()
+  await page.goto(`/?note=${id}`)
+  const body = page.locator(".tiptap")
+  await expect(body.locator("aside")).toHaveText("提示内容")
+  await expect(
+    body.getByRole("button", { name: "章节", exact: true }),
+  ).toBeVisible()
+  await expect(body.getByText("折叠内容")).toBeHidden()
+  await body.getByRole("button", { name: "展开折叠块" }).click()
+  await expect(body.getByText("折叠内容")).toBeVisible()
+  const checkbox = body.getByRole("checkbox")
+  const box = await checkbox.boundingBox()
+  const taskText = await body.getByText("待完成", { exact: true }).boundingBox()
+  expect(box).not.toBeNull()
+  expect(taskText).not.toBeNull()
+  expect(box!.x + box!.width).toBeLessThan(taskText!.x)
+  expect(box!.y + box!.height / 2).toBeGreaterThan(taskText!.y)
+  expect(box!.y + box!.height / 2).toBeLessThan(taskText!.y + taskText!.height)
+  await checkbox.check()
+  await body.locator(":scope > p").last().click()
+  await page.keyboard.insertText("/链接")
+  await page.keyboard.press("Enter")
+  const picker = page.getByRole("dialog")
+  await picker.getByPlaceholder("搜索笔记标题").fill("笔记链接测试目标")
+  await picker.getByRole("button", { name: "笔记链接测试目标" }).click()
+  const link = body.getByRole("link", { name: "笔记链接测试目标" })
+  await expect(link).toHaveAttribute("href", `/?note=${targetId}`)
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`${api}/api/v1/contents/${id}`, {
+        headers,
+      })
+      return JSON.stringify((await response.json()).body)
+    })
+    .toContain(`/?note=${targetId}`)
+  await page.reload()
+  await expect(body.getByRole("checkbox")).toBeChecked()
+  await expect(body.getByText("折叠内容")).toBeVisible()
+  await expect(link).toHaveAttribute("href", `/?note=${targetId}`)
+})

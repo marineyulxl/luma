@@ -1,6 +1,23 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+.tiptap ul[data-type="taskList"] {
+  list-style: none;
+}
+
+.tiptap ul[data-type="taskList"] > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5rem;
+  margin-inline-start: 0;
+}
+
+.tiptap ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: center;
+  block-size: 1lh;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

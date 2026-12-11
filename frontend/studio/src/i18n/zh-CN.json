@@ -87,6 +87,43 @@
     "title": "标题",
     "body": "写下此刻的想法……",
     "headingPlaceholder": "标题 {{level}}",
+    "blocks": {
+      "task": "待办列表",
+      "fold": "折叠块",
+      "callout": "提示框",
+      "outline": "目录",
+      "emptyOutline": "添加标题后会自动生成目录。",
+      "image": "图片",
+      "link": "链接到笔记",
+      "expand": "展开折叠块",
+      "collapse": "收起折叠块",
+      "imageUnavailable": "图片不可用",
+      "uploading": "正在上传图片……",
+      "uploadFailed": "图片上传失败",
+      "invalidImage": "请选择符合大小限制的 PNG、JPEG 或 WebP 图片",
+      "chooseNote": "请选择要链接到的笔记。",
+      "searchTitle": "搜索笔记标题"
+    },
+    "slash": {
+      "groups": {
+        "basic": "基础块",
+        "media": "媒体",
+        "advanced": "高级块"
+      },
+      "label": "插入块",
+      "empty": "没有匹配的块",
+      "paragraph": "正文段落",
+      "close": "关闭菜单"
+    },
+    "table": {
+      "label": "表格",
+      "insert": "插入表格",
+      "addRow": "在下方加行",
+      "addColumn": "在右侧加列",
+      "deleteRow": "删除行",
+      "deleteColumn": "删除列",
+      "delete": "删除表格"
+    },
     "format": {
       "bold": "加粗",
       "italic": "斜体",
@@ -100,6 +137,8 @@
       "code": "行内代码",
       "quote": "引用",
       "codeBlock": "代码块",
+      "codeLanguage": "代码语言",
+      "plainCode": "纯文本",
       "divider": "分隔线",
       "undo": "撤销",
       "redo": "重做"

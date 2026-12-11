@@ -1,7 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import Details, {
+  DetailsContent,
+  DetailsSummary,
+} from "@tiptap/extension-details"
+import { TaskItem, TaskList } from "@tiptap/extension-list"
 import Placeholder from "@tiptap/extension-placeholder"
-import type { JSONContent } from "@tiptap/react"
+import { TableKit } from "@tiptap/extension-table"
+import { Markdown } from "@tiptap/markdown"
+import type { Editor, JSONContent } from "@tiptap/react"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import {
@@ -30,8 +37,14 @@ import { z } from "zod"
 import { client } from "@/client/client.gen"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import { EditorHeaderSlot } from "@/components/EditorHeaderSlot"
+import { NoteCodeBlock } from "@/components/NoteCodeBlock"
+import { NoteCallout, NoteImage, NoteToc } from "@/components/NoteContentBlocks"
+import { NoteLinkDialog } from "@/components/NoteLinkDialog"
+import { NoteSlashMenu } from "@/components/NoteSlashMenu"
+import { NoteTableMenu } from "@/components/NoteTableMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
+import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
 import { getApiErrorCode } from "@/utils"
 
 type SavedNote = { id: string; version: number; updated_at: string }
@@ -48,11 +61,14 @@ export const Route = createFileRoute("/_layout/")({
 })
 
 function NewNote() {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const search = Route.useSearch()
+  if (!user) return <p role="status">{t("note.loading")}</p>
+
   return (
     <NoteEditor
-      key={`${user?.id}:${search.note ?? "new"}:${search.space}:${search.category}`}
+      key={`${user.id}:${search.note ?? "new"}:${search.space}:${search.category}`}
     />
   )
 }
@@ -75,11 +91,54 @@ function NoteEditor() {
   const [saveFeedback, setSaveFeedback] = useState(0)
   const saveNow = useRef<(manual?: boolean) => void>(() => {})
   const [title, setTitle] = useState("")
-  const editor = useEditor({
+  const [linkOpen, setLinkOpen] = useState(false)
+  const { chooser, insert: insertImages } = useNoteImageInsertion()
+  const editor: Editor | null = useEditor({
     editable: !note,
     onUpdate: () => setRevision((value) => value + 1),
     extensions: [
-      StarterKit,
+      StarterKit.configure({ codeBlock: false }),
+      NoteCodeBlock,
+      NoteSlashMenu.configure({
+        onAction: (action) => {
+          if (action === "image") chooser.current?.click()
+          else setLinkOpen(true)
+        },
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Details.configure({
+        persist: true,
+        HTMLAttributes: {
+          class:
+            "my-3 flex gap-2 rounded-md border px-3 py-2 [&>div]:min-w-0 [&>div]:flex-1 [&_summary]:block",
+        },
+        renderToggleButton: ({ element, isOpen }) => {
+          element.className =
+            "relative z-10 w-6 shrink-0 self-start rounded text-muted-foreground hover:bg-muted"
+          element.textContent = isOpen ? "▾" : "▸"
+          element.setAttribute(
+            "aria-label",
+            t(isOpen ? "note.blocks.collapse" : "note.blocks.expand"),
+          )
+          element.setAttribute("aria-expanded", String(isOpen))
+        },
+      }),
+      DetailsSummary,
+      DetailsContent,
+      NoteCallout,
+      NoteToc,
+      NoteImage,
+      Markdown.configure({ markedOptions: { gfm: true } }),
+      TableKit.configure({
+        table: {
+          renderWrapper: true,
+          HTMLAttributes: {
+            class:
+              "my-3 border-collapse [&_td]:min-w-24 [&_th]:min-w-24 [&_td]:border [&_th]:border [&_td]:px-2 [&_th]:px-2 [&_td]:align-top [&_th]:text-start [&_th]:bg-muted [&_td]:border-border [&_th]:border-border",
+          },
+        },
+      }),
       Placeholder.configure({
         showOnlyCurrent: false,
         placeholder: ({ node }) =>
@@ -89,12 +148,57 @@ function NoteEditor() {
       }),
     ],
     editorProps: {
+      handlePaste(view, event): boolean {
+        const clipboard = event.clipboardData
+        if (
+          !clipboard ||
+          !editor?.isEditable ||
+          view.state.selection.$from.parent.type.spec.code
+        )
+          return false
+        const images = Array.from(clipboard.files).filter((file) =>
+          file.type.startsWith("image/"),
+        )
+        if (images.length) {
+          void insertImages(editor, images, view.state.selection.from)
+          return true
+        }
+
+        const markdown = editor.markdown
+        if (!markdown) return false
+        const html = clipboard.getData("text/html")
+        if (
+          /<(?:table|h[1-6]|li|blockquote|pre|b|strong|i|em|u|s|a|code|img)(?:\s|>)/i.test(
+            html,
+          )
+        )
+          return false
+        const text = clipboard.getData("text/plain")
+        if (!text.trim()) return false
+        try {
+          const content = markdown.parse(text).content
+          // Plain paragraphs can use the normal paste path, which preserves whitespace.
+          if (
+            !content?.some(
+              (node) =>
+                node.type !== "paragraph" ||
+                node.content?.some(
+                  (child) => child.type !== "text" || child.marks?.length,
+                ),
+            )
+          )
+            return false
+          return editor.commands.insertContent(content)
+        } catch {
+          return false
+        }
+      },
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": t("note.body"),
         class:
-          "min-h-72 px-2 py-1 leading-7 outline-none [&_ul]:list-disc [&_ol]:list-decimal [&_li]:ms-6 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_hr]:my-3 [&_hr]:border-border [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:pointer-events-none [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:float-start [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:h-0 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:text-muted-foreground [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:content-[attr(data-placeholder)]",
+          "min-h-72 [&_.tableWrapper]:overflow-x-auto px-2 py-1 leading-7 outline-none [&_ul]:list-disc [&_ol]:list-decimal [&_li]:ms-6 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_hr]:my-3 [&_hr]:border-border [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:pointer-events-none [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:float-start [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:h-0 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:text-muted-foreground [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:content-[attr(data-placeholder)]",
       },
     },
   })
@@ -149,7 +253,12 @@ function NoteEditor() {
       }
       return
     }
-    if (!persisted.current && !editor.getText().trim() && !payload.title.trim())
+    if (
+      !persisted.current &&
+      !editor.getText().trim() &&
+      !payload.title.trim() &&
+      !editor.$node("image")
+    )
       return
     busy.current = true
     setSaveState("saving")
@@ -208,7 +317,9 @@ function NoteEditor() {
       })
       if (
         value !== lastSaved.current &&
-        (editor.getText().trim() || titleElement.current?.textContent)
+        (editor.getText().trim() ||
+          titleElement.current?.textContent ||
+          editor.$node("image"))
       )
         event.preventDefault()
     }
@@ -225,6 +336,7 @@ function NoteEditor() {
     duplicate_attachments: "note.errors.duplicate_attachments",
     empty_note: "note.errors.empty_note",
     version_conflict: "note.errors.version_conflict",
+    note_image_unavailable: "note.blocks.imageUnavailable",
     invalid_location: "note.errors.invalid_location",
     not_found: "note.errors.not_found",
   } as const
@@ -249,6 +361,7 @@ function NoteEditor() {
       code: editor?.isActive("code") ?? false,
       quote: editor?.isActive("blockquote") ?? false,
       codeBlock: editor?.isActive("codeBlock") ?? false,
+      inTable: editor?.isActive("table") ?? false,
       canUndo: editor?.can().undo() ?? false,
       canRedo: editor?.can().redo() ?? false,
     }),
@@ -258,6 +371,44 @@ function NoteEditor() {
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6">
+      <input
+        ref={chooser}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? [])
+          event.currentTarget.value = ""
+          if (editor)
+            void insertImages(editor, files, editor.state.selection.from)
+        }}
+      />
+      {linkOpen && editor && (
+        <NoteLinkDialog
+          onClose={() => {
+            setLinkOpen(false)
+            editor.commands.focus()
+          }}
+          onSelect={(id, label) => {
+            setLinkOpen(false)
+            editor
+              .chain()
+              .focus()
+              .insertContent({
+                type: "text",
+                text: label,
+                marks: [
+                  {
+                    type: "link",
+                    attrs: { href: `/?note=${encodeURIComponent(id)}` },
+                  },
+                ],
+              })
+              .run()
+          }}
+        />
+      )}
       <title>{`${title.trim() || t("note.untitled")} | ${t("brand.name")}`}</title>
       <EditorHeaderSlot side="leading">
         <DirectoryBreadcrumbs
@@ -460,6 +611,12 @@ function NoteEditor() {
               <Icon className="size-4" />
             </button>
           ))}
+          {editor && canEdit && (
+            <NoteTableMenu
+              editor={editor}
+              inTable={formatting?.inTable ?? false}
+            />
+          )}
         </div>
         <EditorContent
           editor={editor}
