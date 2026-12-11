@@ -19,6 +19,13 @@ class EditorNode(ApiModel):
         "bulletList",
         "orderedList",
         "listItem",
+        "taskList",
+        "taskItem",
+        "details",
+        "detailsSummary",
+        "detailsContent",
+        "callout",
+        "noteToc",
         "blockquote",
         "codeBlock",
         "hardBreak",
@@ -67,6 +74,16 @@ class Document(ApiModel):
     def has_text(self) -> bool:
         return any(node.has_text() for node in self.content)
 
+    def image_ids(self) -> set[UUID]:
+        pending = list(self.content)
+        images: set[UUID] = set()
+        while pending:
+            node = pending.pop()
+            if node.type == "image":
+                images.add(UUID(str(node.attrs["attachment_id"])))
+            pending.extend(node.content)
+        return images
+
 
 def validate_unique_tags(ids: list[UUID]) -> list[UUID]:
     if len(set(ids)) != len(ids):
@@ -104,6 +121,7 @@ class ContentCreate(ApiModel):
         if (
             not self.title.strip()
             and not self.body.has_text()
+            and not self.body.image_ids()
             and (not self.attachment_ids)
         ):
             raise PydanticCustomError("empty_note", "记录需要文字或附件")

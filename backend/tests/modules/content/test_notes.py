@@ -1,4 +1,61 @@
+from io import BytesIO
 from uuid import uuid4
+
+from PIL import Image
+
+from app.core.config import settings
+
+
+def test_note_image_reference_is_private_and_removed_with_block(
+    client, superuser_token_headers, normal_user_token_headers, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(settings, "ATTACHMENT_STORAGE_DIR", tmp_path)
+    image = BytesIO()
+    Image.new("RGB", (2, 2)).save(image, "PNG")
+    uploaded = client.post(
+        "/api/v1/attachments",
+        headers=superuser_token_headers,
+        files={"file": ("note.png", image.getvalue(), "image/png")},
+        data={"request_id": str(uuid4())},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    attachment_id = uploaded.json()["id"]
+    payload = {
+        "request_id": str(uuid4()),
+        "body": {
+            "content": [{"type": "image", "attrs": {"attachment_id": attachment_id}}]
+        },
+    }
+    foreign = client.post(
+        "/api/v1/contents", headers=normal_user_token_headers, json=payload
+    )
+    assert foreign.status_code == 404, foreign.text
+    saved = client.post(
+        "/api/v1/contents", headers=superuser_token_headers, json=payload
+    )
+    assert saved.status_code == 201, saved.text
+    note = saved.json()
+    assert note["attachment_ids"] == [attachment_id]
+    attachment_url = f"/api/v1/attachments/{attachment_id}"
+    assert (
+        client.delete(attachment_url, headers=superuser_token_headers).status_code
+        == 409
+    )
+    updated = client.patch(
+        f"/api/v1/contents/{note['id']}",
+        headers=superuser_token_headers,
+        json={
+            "title": "Updated",
+            "body": {"type": "doc", "content": [{"type": "paragraph"}]},
+            "expected_version": note["version"],
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["attachment_ids"] == []
+    assert (
+        client.delete(attachment_url, headers=superuser_token_headers).status_code
+        == 204
+    )
 
 
 def test_save_reopen(client, superuser_token_headers, normal_user_token_headers):

@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.modules.content import service
@@ -36,6 +36,7 @@ def list_notes(
     category_id: UUID | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(30, ge=1, le=100),
+    title: str | None = Query(None, max_length=255),
 ) -> ContentPage:
     service.location(db, user.id, space_id, category_id)
     stmt = select(Content).where(
@@ -45,6 +46,8 @@ def list_notes(
         stmt = stmt.where(Content.category_id == category_id)
     elif space_id:
         stmt = stmt.where(Content.space_id == space_id, Content.category_id.is_(None))
+    if title and title.strip():
+        stmt = stmt.where(col(Content.title).icontains(title.strip(), autoescape=True))
     rows = db.exec(
         stmt.order_by(Content.updated_at.desc(), Content.id.desc())
         .offset(offset)

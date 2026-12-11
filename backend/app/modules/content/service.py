@@ -2,11 +2,14 @@ import hashlib
 import json
 from uuid import UUID
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.api.schemas import ApiError
+from app.core.time import get_datetime_utc
+from app.modules.attachments.models import Attachment, ContentAttachment
+from app.modules.attachments.service import IMAGE_MEDIA_TYPES
 from app.modules.content.models import Content, ContentBody
-from app.modules.content.schemas import ContentCreate, ContentDetail
+from app.modules.content.schemas import ContentCreate, ContentDetail, Document
 from app.modules.organization.service import category_for, lock_owner, space_for
 
 
@@ -17,6 +20,57 @@ def location(db, owner, space, category, lock=False):
         row = category_for(db, owner, category, lock=lock)
         if row.space_id != space:
             raise ApiError(422, "invalid_location", "分类不属于指定空间")
+
+
+# Attachments inserted into the editable document have their own role; future
+# source-attachment roles must survive edits to the note body.
+BODY_IMAGE_ROLE = "body_image"
+
+
+def sync_body_images(
+    db: Session, owner: UUID, content_id: UUID, body: Document
+) -> None:
+    wanted = body.image_ids()
+    if wanted:
+        ready = db.exec(
+            select(Attachment.id)
+            .where(
+                Attachment.owner_id == owner,
+                col(Attachment.id).in_(wanted),
+                Attachment.status == "ready",
+                col(Attachment.mime_type).in_(IMAGE_MEDIA_TYPES),
+            )
+            .order_by(col(Attachment.id))
+            .with_for_update()
+        ).all()
+        if set(ready) != wanted:
+            raise ApiError(404, "note_image_unavailable", "正文图片不存在或已不可用")
+
+    current = db.exec(
+        select(ContentAttachment).where(
+            ContentAttachment.owner_id == owner,
+            ContentAttachment.content_id == content_id,
+            ContentAttachment.role == BODY_IMAGE_ROLE,
+        )
+    ).all()
+    for reference in current:
+        if reference.attachment_id not in wanted:
+            db.delete(reference)
+    for attachment_id in wanted - {reference.attachment_id for reference in current}:
+        db.add(
+            ContentAttachment(
+                owner_id=owner,
+                content_id=content_id,
+                attachment_id=attachment_id,
+                role=BODY_IMAGE_ROLE,
+            )
+        )
+
+
+def plain_text(node):
+    return node.get("text", "") + "\n".join(
+        plain_text(child) for child in node.get("content", [])
+    )
 
 
 def detail(db: Session, owner: UUID, content_id: UUID) -> ContentDetail:
@@ -41,13 +95,15 @@ def detail(db: Session, owner: UUID, content_id: UUID) -> ContentDetail:
         display_name=row.title or "未命名笔记",
         body=body.body_json,
         tag_ids=[],
-        attachment_ids=[],
+        attachment_ids=sorted(Document.model_validate(body.body_json).image_ids()),
     )
 
 
 def create(db: Session, owner: UUID, body: ContentCreate):
     if body.tag_ids or body.attachment_ids:
-        raise ApiError(422, "unsupported", "本次仅支持文字笔记")
+        raise ApiError(
+            422, "unsupported", "请将图片插入正文，暂不支持独立标签或附件关联"
+        )
     digest = hashlib.sha256(
         json.dumps(body.model_dump(mode="json"), sort_keys=True).encode()
     ).hexdigest()
@@ -75,18 +131,14 @@ def create(db: Session, owner: UUID, body: ContentCreate):
         db.add(row)
         db.flush()
 
-        def text(node):
-            return node.get("text", "") + "\n".join(
-                text(n) for n in node.get("content", [])
-            )
-
+        sync_body_images(db, owner, row.id, body.body)
         document = {**body.body.model_dump(exclude_unset=True), "type": "doc"}
         db.add(
             ContentBody(
                 owner_id=owner,
                 content_id=row.id,
                 body_json=document,
-                plain_text=text(document),
+                plain_text=plain_text(document),
             )
         )
         db.commit()
@@ -117,19 +169,13 @@ def update(db: Session, owner: UUID, content_id: UUID, body):
                 ContentBody.content_id == content_id, ContentBody.owner_id == owner
             )
         ).one()
-        from app.core.time import get_datetime_utc
-
+        sync_body_images(db, owner, row.id, body.body)
         row.title = body.title
         row.version += 1
         row.updated_at = get_datetime_utc()
         stored.body_json = {**body.body.model_dump(exclude_unset=True), "type": "doc"}
 
-        def text(node):
-            return node.get("text", "") + "\n".join(
-                text(n) for n in node.get("content", [])
-            )
-
-        stored.plain_text = text(stored.body_json)
+        stored.plain_text = plain_text(stored.body_json)
         stored.updated_at = row.updated_at
         db.add(row)
         db.add(stored)
