@@ -296,6 +296,7 @@ test("行首斜杠插入块支持搜索、键盘操作和取消", async ({ page 
   await page.keyboard.press("Enter")
   await page.keyboard.insertText("/表格")
   await expect(menu.getByRole("button", { name: "插入表格" })).toBeVisible()
+  await expect(menu.locator('[data-slot="slash-scrollbar"]')).toHaveCount(0)
   await expect(menu.getByText("媒体", { exact: true })).toHaveCount(0)
   await page.keyboard.press("Enter")
   await expect(body.locator("table")).toHaveCount(1)
@@ -362,14 +363,39 @@ for (const theme of ["light", "dark"] as const) {
       localStorage.setItem("luma-ui-theme", value)
     }, theme)
     await page.goto(`/?draft=${crypto.randomUUID()}`)
-    await page.locator(".tiptap").click()
+    const body = page.locator(".tiptap")
+    await page.getByRole("textbox", { name: "标题" }).fill("周末散步")
+    await body.click()
+    await body.evaluate((element) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData(
+        "text/html",
+        "<p>插入位置</p><h2>沿河的路</h2><p>风吹过树叶，河面有一层细细的波纹。</p><blockquote>下次带上相机，顺着石阶往上走。</blockquote><h3>下次想去</h3><p>咖啡馆、旧书店和渡口。</p>",
+      )
+      element.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true }),
+      )
+    })
+    await expect(body.getByRole("heading", { name: "沿河的路" })).toBeVisible()
+    const insertion = body.getByText("插入位置", { exact: true })
+    await insertion.click()
+    await insertion.evaluate((element) => {
+      document.getSelection()?.selectAllChildren(element)
+    })
+    await page.keyboard.press("Backspace")
+    await expect(body.locator(":scope > p").first()).toBeEmpty()
     await page.keyboard.insertText("/")
     const menu = page.getByRole("group", { name: "插入块", exact: true })
     await expect(menu).toBeVisible()
-    await expect(menu).toHaveCSS("backdrop-filter", "blur(16px) saturate(1.15)")
+    await expect(menu).toHaveCSS("backdrop-filter", "blur(12px) saturate(1.4)")
+    await menu.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((motion) => motion.finished),
+      )
+    })
     const box = (await menu.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.x).toBeGreaterThanOrEqual(15)
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 15)
     expect(box.y + box.height).toBeLessThanOrEqual(760)
     const initial = menu.locator('[data-active="true"]')
     await expect(initial).toHaveText("正文段落")
@@ -381,13 +407,30 @@ for (const theme of ["light", "dark"] as const) {
     await expect(initial).toHaveCSS("background-color", fill)
     const close = menu.getByRole("button", { name: "关闭菜单" })
     await expect(close).toBeInViewport()
-    await menu.screenshot({ path: testInfo.outputPath("slash-menu.png") })
+    const scrollbar = menu.locator('[data-slot="slash-scrollbar"]')
+    await expect(scrollbar).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath("slash-menu.png") })
     if (theme === "light") {
+      const viewport = menu.locator("[data-radix-scroll-area-viewport]")
+      const bar = (await scrollbar.boundingBox())!
+      await page.mouse.move(bar.x - 1, bar.y + 2)
+      await page.mouse.wheel(0, 800)
+      await expect
+        .poll(() => viewport.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(0)
+      await expect(close).toBeInViewport()
+      await page.keyboard.press("ArrowUp")
+      await expect(initial).toHaveText("正文段落")
+      await expect(initial).toBeInViewport()
+      await page.keyboard.press("ArrowDown")
+      await expect(initial).toHaveText(/一级标题/)
       const session = await page.context().newCDPSession(page)
       await session.send("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
       })
       await expect(menu).toHaveCSS("backdrop-filter", "none")
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await expect(menu).toHaveCSS("animation-name", "none")
       await session.detach()
     }
     await page.keyboard.press("Enter")

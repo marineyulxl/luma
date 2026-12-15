@@ -1,3 +1,5 @@
+import { shift } from "@floating-ui/dom"
+import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { PluginKey } from "@tiptap/pm/state"
 import { type ChainedCommands, Extension, ReactRenderer } from "@tiptap/react"
 import Suggestion, {
@@ -171,7 +173,7 @@ type MenuProps = SuggestionProps<Item, Item> & {
 function SlashMenu({ items, command, selected, select, dismiss }: MenuProps) {
   return (
     <fieldset
-      className="note-slash-surface relative z-50 min-w-0 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border/80 text-popover-foreground"
+      className="note-slash-surface relative z-50 min-w-0 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border/70 text-popover-foreground"
       aria-label={i18n.t("note.slash.label")}
     >
       {items.length === 0 && (
@@ -179,50 +181,71 @@ function SlashMenu({ items, command, selected, select, dismiss }: MenuProps) {
           {i18n.t("note.slash.empty")}
         </p>
       )}
-      <ul className="max-h-[min(16rem,50dvh)] overflow-y-auto overscroll-contain p-1.5">
-        {items.map((item, index) => (
-          <Fragment key={item.key}>
-            {item.group !== items[index - 1]?.group && (
-              <li className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-                {i18n.t(`note.slash.groups.${item.group}`)}
-              </li>
-            )}
-            <li>
-              <button
-                type="button"
-                className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-start text-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-foreground/10 data-[active=true]:font-medium"
-                data-active={index === selected}
-                ref={(button) => {
-                  if (index === selected)
-                    button?.scrollIntoView({ block: "nearest" })
-                }}
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseMove={() => {
-                  if (index !== selected) select(index)
-                }}
-                onClick={() => command(item)}
-              >
-                <item.icon
-                  aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-                <span className="min-w-0 flex-1 truncate">
-                  {i18n.t(item.key)}
-                </span>
-                {item.hint && (
-                  <kbd
-                    aria-hidden
-                    className="shrink-0 font-mono text-xs text-muted-foreground"
-                  >
-                    {item.hint}
-                  </kbd>
-                )}
-              </button>
-            </li>
-          </Fragment>
-        ))}
-      </ul>
-      <div className="border-t border-border/80 px-1.5 py-1">
+      <ScrollArea.Root type="auto">
+        <ScrollArea.Viewport
+          className="max-h-[min(16rem,50dvh)] overscroll-contain"
+          disableImplicitContentElement
+        >
+          <ScrollArea.Content asChild style={{ display: "block" }}>
+            <ul className="p-1.5 pe-4">
+              {items.map((item, index) => (
+                <Fragment key={item.key}>
+                  {item.group !== items[index - 1]?.group && (
+                    <li className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                      {i18n.t(`note.slash.groups.${item.group}`)}
+                    </li>
+                  )}
+                  <li>
+                    <button
+                      type="button"
+                      className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-start text-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-foreground/10 data-[active=true]:font-medium"
+                      data-active={index === selected}
+                      ref={(button) => {
+                        if (index === selected)
+                          button?.scrollIntoView({ block: "nearest" })
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseMove={() => {
+                        if (index !== selected) select(index)
+                      }}
+                      onClick={() => command(item)}
+                    >
+                      <item.icon
+                        aria-hidden
+                        className="size-4 shrink-0 text-muted-foreground"
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {i18n.t(item.key)}
+                      </span>
+                      {item.hint && (
+                        <kbd
+                          aria-hidden
+                          className="shrink-0 font-mono text-xs text-muted-foreground"
+                        >
+                          {item.hint}
+                        </kbd>
+                      )}
+                    </button>
+                  </li>
+                </Fragment>
+              ))}
+            </ul>
+          </ScrollArea.Content>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar
+          orientation="vertical"
+          data-slot="slash-scrollbar"
+          aria-hidden="true"
+          className="group/slash-scrollbar flex w-4 touch-none select-none justify-center py-1.5"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <ScrollArea.Thumb
+            className="rounded-full bg-muted-foreground/70 group-hover/slash-scrollbar:bg-muted-foreground group-active/slash-scrollbar:bg-popover-foreground forced-colors:bg-[CanvasText]"
+            style={{ width: "0.375rem" }}
+          />
+        </ScrollArea.Scrollbar>
+      </ScrollArea.Root>
+      <div className="border-t border-border/55 px-1.5 py-1">
         <button
           type="button"
           className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-start text-xs text-muted-foreground hover:bg-accent hover:text-popover-foreground"
@@ -250,6 +273,7 @@ export const NoteSlashMenu = Extension.create<{
         editor: this.editor,
         pluginKey: slashKey,
         char: "/",
+        floatingUi: { middleware: [shift({ padding: 16 })] },
         startOfLine: true,
         allow: ({ editor, state, range }) => {
           const start = state.doc.resolve(range.from)
