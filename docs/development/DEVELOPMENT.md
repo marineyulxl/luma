@@ -55,7 +55,7 @@ uv run python -m scripts.run_studio_tests
 
 ## 实现边界
 
-PRD、设计与原型作为业务依据。完整业务数据库和 API 目标规格不代表模板当前已实现。生成 SDK 使用模板运行时 OpenAPI，不直接用旧规格覆盖客户端。后续实现业务路由时同步规格和测试。
+产品规则以 [PRD](../product/PRD.md) 为准，原型只供交互参考。运行接口从 [路由汇总](../../backend/app/api/main.py) 追到实现和测试，目标规格单独校验。根目录 `bash scripts/generate-client.sh` 使用运行时 OpenAPI，末尾还会执行带自动修复的前端 lint。生成前先检查工作区，生成后复核差异。
 
 ## 修改接口契约
 
@@ -77,8 +77,17 @@ uv run pytest tests/test_contract.py tests/test_model_registry.py -q
 
 模型修改后生成并人工检查迁移，检查字段、约束、索引、备注和降级逻辑。迁移和数据库测试须先核对目标及隔离；不在日常使用的数据库直接做回退验证。已发布迁移不改写。
 
-## 编辑器与项目技能
+## 项目技能
 
-项目 skills 保留在 .agents/skills，FastAPI 项目规则与当前模板组织保持一致。编辑器解释器使用 uv workspace 的根目录 .venv，Ruff 在保存时格式化。不要使用旧项目的虚拟环境和凭据。
+从仓库根目录启动时，按 [项目约定](../../AGENTS.md) 进入 [后端](../../backend/AGENTS.md) 或 [Studio](../../frontend/studio/AGENTS.md) 约定。下表按任务选用，名称取自 `SKILL.md` 的 `name`。第三方技能仅提供相关技术参考。
 
-做 Studio 界面时，使用 shadcn Skill 核对组件配置，先复用 `frontend/studio/src/components/ui`，按需从官方 Registry 补充组件。shadcn CLI 在 `frontend/studio` 下运行，或传入 `--cwd frontend/studio`。Apple Design Skill 用于参考布局、材质和动效，Impeccable 用于界面评审。项目视觉以 [Studio 设计规范](../design/DESIGN.md) 为准。
+| 任务 | 适用入口与边界 |
+| --- | --- |
+| 业务变更 | [luma-spec-kit](../../.agents/skills/luma-spec-kit/SKILL.md) 按任务读需求、计划、实施或评审。沿用现行规格格式，只读评审不写文件。 |
+| FastAPI 路由、事务、契约 | `fastapi-templates` 按 [后端约定](../../backend/AGENTS.md) 适配，认证以 [账号规格](../specs/accounts.md) 为准。设计 REST 契约才参考 `api-design-principles`。 |
+| 数据建模、查询诊断 | `database-schema-designer` 处理模型和约束，`supabase-postgres-best-practices` 按问题查 PostgreSQL 索引、锁或执行计划。项目使用 SQLModel 与 Alembic。 |
+| 组件与性能 | `shadcn` 查组件配置或 Registry。组件组合用 `vercel-composition-patterns`，渲染和请求性能用 `vercel-react-best-practices`。直接查相关规则，长篇汇编按需读取。 |
+| 视觉与交互 | `apple-design` 参考材质、手势和动效，`impeccable` 用于界面设计与评审。以 [Studio 设计规范](../design/DESIGN.md) 为准。 |
+| 环境维护 | `docker-patterns` 用于容器或 Compose，`library-skills` 用于依赖附带的技能。使用根目录 uv 工作区的 `.venv`，不引入旧环境或凭据。 |
+
+技能发现依赖包含 `SKILL.md` 的目录或有效目录链接。仅含路径文本的普通文件不会加载为技能。排查 FastAPI 或 SQLModel 技能时，先核对本机依赖与实际路径，再用 `uvx library-skills --check` 检查已管理链接。该命令不能代替核对普通文件。

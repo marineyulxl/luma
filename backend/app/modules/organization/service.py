@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, func, select
 
 from app.api.schemas import ApiError
+from app.core.db import is_reference_violation
 from app.core.time import get_datetime_utc
 from app.modules.accounts.models import User
 from app.modules.attachments.models import Attachment
@@ -240,7 +241,7 @@ def commit(db: Session, *, deleting: bool = False) -> None:
         state = getattr(error.orig, "sqlstate", None)
         if state == "23505":
             raise fail(409, "name_conflict", "同一范围内已存在该名称") from None
-        if state == "23503":
+        if is_reference_violation(error):
             code = "directory_not_empty" if deleting else "reference_conflict"
             raise fail(
                 409, code, "目录仍有引用" if deleting else "引用对象不可用"

@@ -12,6 +12,7 @@ from sqlmodel import Session, col, select
 
 from app.api.schemas import ApiError
 from app.core.config import settings
+from app.core.db import is_reference_violation
 from app.core.time import get_datetime_utc
 from app.modules.accounts.models import User
 from app.modules.attachments.models import Attachment, ContentAttachment
@@ -164,7 +165,7 @@ def delete_image(db: Session, owner_id: UUID, attachment_id: UUID) -> None:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        if getattr(exc.orig, "sqlstate", None) == "23503":
+        if is_reference_violation(exc):
             raise ApiError(409, "reference_conflict", "附件仍被引用") from exc
         raise
 

@@ -42,7 +42,7 @@ Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、Reac
 
 登录保持 POST /api/v1/login/access-token（表单），新增 POST /api/v1/login/refresh 和 POST /api/v1/login/logout。三者要求 Origin 与 FRONTEND_HOST 一致；Cookie 路径限定 /api/v1/login。刷新返回 Access Token，Refresh Token 不进入响应正文。前端启动时恢复会话，同一页面内并发刷新合并，业务请求遇到 401 刷新后最多重试一次；403 权限不足不触发退出。多标签页同时刷新可能有一个请求失败并需要重新登录。
 
-记录、正文、目录标签、来源版本、导入与附件的 20 张业务表已转换为 SQLModel，保留原字段类型、约束、索引和中文备注；owner_id 统一关联模板 user.id。与 User、Item 共计 22 张业务和模板表；认证另有 auth_session 会话表，共享 SQLModel.metadata，由只负责导入的 app/models.py 注册。只有 app/alembic 一条迁移链；新增迁移已在本机 luma 执行，22 张表已建立；旧库为空，没有搬迁业务记录。
+[模型注册入口](../../backend/app/models.py) 统一导入 20 张业务表和 user、item、auth_session，共用 SQLModel.metadata。业务 owner_id 关联 user.id。迁移沿用 app/alembic 单链。表清单与已验证的迁移见 [数据库设计](DATABASE-DESIGN.md)，实际库版本需在对应环境核对。
 
 笔记保存与读取、空间与分类、私有图片附件已接入正式应用。导入执行器、全局搜索及思考脉络接口仍待实现。运行接口见 [API 契约](API.md)，后续业务范围见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
 
@@ -84,7 +84,9 @@ sequenceDiagram
 
 当前保存契约见 [笔记规格](../specs/content.md#实现方案)，字段、外键和索引见 [数据库设计](DATABASE-DESIGN.md)。
 
-## 内容采集
+## 内容采集与公开发布（目标架构）
+
+以下描述待交付的处理流程与边界。当前笔记在 content 服务中直接写入正文和图片引用，尚未接入下述导入、索引和发布流程。
 
 主动记录和外部导入遵循统一来源契约，保留所有者、输入类型、幂等标识、原始时间、载荷引用和权限。Studio 输入可以同步保存；普通编辑不重新跑外部解析。
 
@@ -133,7 +135,7 @@ V1.0 Release 提供人工思考主题与成员关系。主题引用现有记录�
 
 ## 目录图标
 
-Emoji 选择器使用 Emoji Mart，数据随应用本地加载；内置图标复用 Lucide React。图片上传复用私人文件存储及访问控制。相关功能尚待实现。
+目录已支持 Emoji Mart 本地数据、Lucide React 内置图标和私有图片。图片读写复用附件服务，仍被引用的图片不能直接删除。交付边界见 [目录规格](../specs/organization.md)。
 
 ## API 错误与界面国际化
 

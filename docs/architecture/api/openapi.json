@@ -10503,6 +10503,13 @@
               "bulletList",
               "orderedList",
               "listItem",
+              "taskList",
+              "taskItem",
+              "details",
+              "detailsSummary",
+              "detailsContent",
+              "callout",
+              "noteToc",
               "blockquote",
               "codeBlock",
               "hardBreak",
@@ -11554,7 +11561,6 @@
             "type": "string"
           },
           "name": {
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           }
@@ -11638,7 +11644,6 @@
             "type": "string"
           },
           "name": {
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           },
@@ -11903,7 +11908,6 @@
             "type": "string"
           },
           "name": {
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           },
