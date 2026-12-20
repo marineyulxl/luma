@@ -1,5 +1,12 @@
 import { Link as RouterLink } from "@tanstack/react-router"
-import { ChevronsUpDown, LogOut, Settings } from "lucide-react"
+import {
+  ChevronsUpDown,
+  Import,
+  LogOut,
+  Settings,
+  Trash2,
+  Users,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import type { UserPublic } from "@/client"
@@ -29,22 +36,37 @@ interface UserInfoProps {
 function UserInfo({ fullName, email }: UserInfoProps) {
   return (
     <div className="flex items-center gap-2.5 w-full min-w-0">
-      <Avatar className="size-8">
-        <AvatarFallback className="bg-zinc-600 text-white">
-          {getInitials(fullName || "User")}
+      <Avatar className="size-7">
+        <AvatarFallback className="bg-slate-600 text-white">
+          {getInitials(fullName || email || "User")}
         </AvatarFallback>
       </Avatar>
       <div className="flex flex-col items-start min-w-0">
-        <p className="text-sm font-medium truncate w-full">{fullName}</p>
-        <p className="text-xs text-muted-foreground truncate w-full">{email}</p>
+        <p className="text-sm font-medium truncate w-full">
+          {fullName || email}
+        </p>
+        {fullName && (
+          <p className="text-xs text-muted-foreground truncate w-full">
+            {email}
+          </p>
+        )}
       </div>
     </div>
   )
 }
 
-type SidebarUser = Pick<UserPublic, "full_name" | "username" | "email">
+type SidebarUser = Pick<
+  UserPublic,
+  "full_name" | "username" | "email" | "is_superuser"
+>
 
-export function User({ user }: { user: SidebarUser | null | undefined }) {
+export function User({
+  user,
+  openSettings,
+}: {
+  openSettings: () => void
+  user: SidebarUser | null | undefined
+}) {
   const { t } = useTranslation()
   const { logout } = useAuth()
   const { isMobile, setOpenMobile } = useSidebar()
@@ -67,7 +89,13 @@ export function User({ user }: { user: SidebarUser | null | undefined }) {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="h-10 px-1 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              aria-label={
+                user.full_name ||
+                user.username ||
+                user.email ||
+                t("account.settings")
+              }
               data-testid="user-menu"
             >
               <UserInfo
@@ -78,24 +106,51 @@ export function User({ user }: { user: SidebarUser | null | undefined }) {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-            side={isMobile ? "bottom" : "right"}
-            align="end"
-            sideOffset={4}
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 p-1.5 [&_[role=menuitem]]:min-h-9"
+            side="top"
+            align="start"
+            sideOffset={8}
           >
-            <DropdownMenuLabel className="p-0 font-normal">
+            <DropdownMenuLabel className="p-2 font-normal">
               <UserInfo
                 fullName={user.full_name ?? undefined}
                 email={user.username ?? user.email ?? ""}
               />
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <RouterLink to="/settings" onClick={handleMenuClick}>
-              <DropdownMenuItem>
-                <Settings />
-                {t("account.settings")}
+            <DropdownMenuItem
+              onSelect={() => {
+                handleMenuClick()
+                openSettings()
+              }}
+            >
+              <Settings />
+              {t("nav.settings")}
+              <kbd
+                aria-hidden
+                className="ms-auto text-xs text-muted-foreground"
+              >
+                {/Mac/.test(navigator.platform) ? "⌘," : "Ctrl+,"}
+              </kbd>
+            </DropdownMenuItem>
+            {user.is_superuser && (
+              <DropdownMenuItem asChild>
+                <RouterLink to="/admin" onClick={handleMenuClick}>
+                  <Users />
+                  {t("nav.accounts")}
+                </RouterLink>
               </DropdownMenuItem>
-            </RouterLink>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled>
+              <Import />
+              {t("nav.import")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled>
+              <Trash2 />
+              {t("nav.trash")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut />
               {t("account.signOut")}

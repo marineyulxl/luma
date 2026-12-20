@@ -218,3 +218,33 @@ def test_update_version_and_owner(
     assert updated.json()["version"] == 2
     assert client.get(path, headers=h).json()["title"] == "Updated"
     assert client.patch(path, headers=h, json=payload).status_code == 409
+
+
+def test_list_preview_is_opt_in_and_private(
+    client, superuser_token_headers, normal_user_token_headers
+):
+    title = str(uuid4())
+    text = "预览" * 100
+    result = client.post(
+        "/api/v1/contents",
+        headers=superuser_token_headers,
+        json={
+            "request_id": str(uuid4()),
+            "title": title,
+            "body": {
+                "type": "doc",
+                "content": [
+                    {"type": "paragraph", "content": [{"type": "text", "text": text}]}
+                ],
+            },
+        },
+    )
+    assert result.status_code == 201
+    path = f"/api/v1/contents?title={title}"
+    item = client.get(path, headers=superuser_token_headers).json()["items"][0]
+    assert "preview" not in item
+    path += "&include_preview=true"
+    item = client.get(path, headers=superuser_token_headers).json()["items"][0]
+    assert item["preview"] == text[:120]
+    assert "body" not in item
+    assert client.get(path, headers=normal_user_token_headers).json()["items"] == []

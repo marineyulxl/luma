@@ -21,7 +21,7 @@ export function LanguageSwitch() {
     <>
       <fieldset
         aria-label={t("language.label")}
-        className="language-switch flex whitespace-nowrap rounded-full border p-0.5 group-data-[collapsible=icon]:hidden"
+        className="language-switch flex whitespace-nowrap rounded-[9px] border p-0.5 group-data-[collapsible=icon]:hidden"
       >
         {languages.map(({ code, short }) => (
           <button
@@ -30,7 +30,7 @@ export function LanguageSwitch() {
             lang={code}
             aria-pressed={i18n.language === code}
             onClick={() => void i18n.changeLanguage(code)}
-            className="min-h-8 rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+            className="min-h-6 rounded-[7px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
           >
             {short}
           </button>

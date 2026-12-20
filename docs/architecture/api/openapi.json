@@ -187,6 +187,15 @@
             "description": "按标题和正文纯文本搜索，排除已删除记录"
           },
           {
+            "name": "include_preview",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "附带最多 120 字的纯文本预览"
+          },
+          {
             "name": "content_type",
             "in": "query",
             "schema": {
@@ -10845,7 +10854,7 @@
         "title": "ContentDetail",
         "type": "object"
       },
-      "ContentSummary": {
+      "ContentListItem": {
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -10916,6 +10925,19 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preview"
           }
         },
         "required": [
@@ -10929,7 +10951,7 @@
           "created_at",
           "updated_at"
         ],
-        "title": "ContentSummary",
+        "title": "ContentListItem",
         "type": "object"
       },
       "ContentPage": {
@@ -10937,7 +10959,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ContentSummary"
+              "$ref": "#/components/schemas/ContentListItem"
             },
             "title": "Items",
             "type": "array"
@@ -11138,6 +11160,93 @@
           "next_cursor"
         ],
         "title": "ThreadPage",
+        "type": "object"
+      },
+      "ContentSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "knowledge",
+                  "experience",
+                  "memory_note",
+                  "thought"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "space_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Space Id"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "content_type",
+          "space_id",
+          "category_id",
+          "display_name",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ContentSummary",
         "type": "object"
       },
       "ThreadTimelineItem": {

@@ -2,14 +2,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlmodel import col, select
+from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.modules.content import service
-from app.modules.content.models import Content
+from app.modules.content.models import Content, ContentBody
 from app.modules.content.schemas import (
     ContentCreate,
     ContentDetail,
+    ContentListItem,
     ContentPage,
     ContentSummary,
     Document,
@@ -28,7 +29,7 @@ def read(db: SessionDep, user: CurrentUser, content_id: UUID) -> ContentDetail:
     return service.detail(db, user.id, content_id)
 
 
-@router.get("/contents")
+@router.get("/contents", response_model_exclude_unset=True)
 def list_notes(
     db: SessionDep,
     user: CurrentUser,
@@ -36,6 +37,7 @@ def list_notes(
     category_id: UUID | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(30, ge=1, le=100),
+    include_preview: bool = False,
     title: str | None = Query(None, max_length=255),
 ) -> ContentPage:
     service.location(db, user.id, space_id, category_id)
@@ -53,16 +55,30 @@ def list_notes(
         .offset(offset)
         .limit(limit + 1)
     ).all()
+    items = [
+        ContentListItem(
+            **row.model_dump(
+                include=set(ContentSummary.model_fields) & set(Content.model_fields)
+            ),
+            display_name=row.title or "未命名笔记",
+        )
+        for row in rows[:limit]
+    ]
+    if include_preview and items:
+        previews = dict(
+            db.exec(
+                select(
+                    ContentBody.content_id, func.left(ContentBody.plain_text, 120)
+                ).where(
+                    ContentBody.owner_id == user.id,
+                    col(ContentBody.content_id).in_([item.id for item in items]),
+                )
+            ).all()
+        )
+        for item in items:
+            item.preview = " ".join(previews.get(item.id, "").split())
     return ContentPage(
-        items=[
-            ContentSummary(
-                **row.model_dump(
-                    include=set(ContentSummary.model_fields) & set(Content.model_fields)
-                ),
-                display_name=row.title or "未命名笔记",
-            )
-            for row in rows[:limit]
-        ],
+        items=items,
         next_cursor=str(offset + limit) if len(rows) > limit else None,
     )
 

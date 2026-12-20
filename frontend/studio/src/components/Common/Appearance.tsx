@@ -1,108 +1,112 @@
-import { Monitor, Moon, Sun } from "lucide-react"
+import { Check, Monitor, Moon, Sun } from "lucide-react"
+import { useLayoutEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-
-import { type Theme, useTheme } from "@/components/theme-provider"
+import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar"
 
-type LucideIcon = React.FC<React.SVGProps<SVGSVGElement>>
-
-const ICON_MAP: Record<Theme, LucideIcon> = {
-  system: Monitor,
-  light: Sun,
-  dark: Moon,
+export const accents = ["default", "blue", "purple", "green", "orange"] as const
+export const densities = ["compact", "standard", "roomy"] as const
+function usePreference<T extends string>(
+  owner: string | undefined,
+  name: string,
+  choices: readonly T[],
+  fallback: T,
+) {
+  const key = `luma:${name}:${owner}`
+  const [value, set] = useState<T>(() => {
+    try {
+      const stored = localStorage.getItem(key)
+      return choices.find((c) => c === stored) ?? fallback
+    } catch {
+      return fallback
+    }
+  })
+  useLayoutEffect(() => {
+    if (!owner) return
+    const root = document.documentElement
+    const attr = `data-studio-${name}`
+    root.setAttribute(attr, value)
+    try {
+      localStorage.setItem(key, value)
+    } catch {
+      /* Session only. */
+    }
+    return () => root.removeAttribute(attr)
+  }, [key, name, owner, value])
+  return [value, set] as const
 }
-
-export const SidebarAppearance = () => {
-  const { t } = useTranslation()
-  const { isMobile } = useSidebar()
-  const { setTheme, theme } = useTheme()
-  const Icon = ICON_MAP[theme]
-
-  return (
-    <SidebarMenuItem>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <SidebarMenuButton tooltip="Appearance" data-testid="theme-button">
-            <Icon className="size-4 text-muted-foreground" />
-            <span>Appearance</span>
-            <span className="sr-only">{t("theme.label")}</span>
-          </SidebarMenuButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          side={isMobile ? "top" : "right"}
-          align="end"
-          className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
-        >
-          <DropdownMenuItem
-            data-testid="light-mode"
-            onClick={() => setTheme("light")}
-          >
-            <Sun className="mr-2 h-4 w-4" />
-            {t("theme.light")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            data-testid="dark-mode"
-            onClick={() => setTheme("dark")}
-          >
-            <Moon className="mr-2 h-4 w-4" />
-            {t("theme.dark")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setTheme("system")}>
-            <Monitor className="mr-2 h-4 w-4" />
-            {t("theme.system")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </SidebarMenuItem>
+export function useStudioStyle(owner?: string) {
+  const [style, setStyle] = usePreference(
+    owner,
+    "style",
+    ["mac", "minimal"] as const,
+    "mac",
   )
+  const [accent, setAccent] = usePreference(owner, "accent", accents, "default")
+  const [density, setDensity] = usePreference(
+    owner,
+    "density",
+    densities,
+    "standard",
+  )
+  return { style, setStyle, accent, setAccent, density, setDensity }
 }
 
-export const Appearance = () => {
+export const modes = { light: Sun, dark: Moon, system: Monitor }
+export function Appearance() {
   const { t } = useTranslation()
-  const { setTheme } = useTheme()
-
+  const { theme, setTheme } = useTheme()
+  const Icon = modes[theme]
   return (
-    <div className="flex items-center justify-center">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button data-testid="theme-button" variant="ghost" size="icon">
-            <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-            <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-            <span className="sr-only">{t("theme.label")}</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            data-testid="light-mode"
-            onClick={() => setTheme("light")}
-          >
-            <Sun className="mr-2 h-4 w-4" />
-            {t("theme.light")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            data-testid="dark-mode"
-            onClick={() => setTheme("dark")}
-          >
-            <Moon className="mr-2 h-4 w-4" />
-            {t("theme.dark")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setTheme("system")}>
-            <Monitor className="mr-2 h-4 w-4" />
-            {t("theme.system")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          data-testid="theme-button"
+          variant="ghost"
+          size="icon"
+          title={t("workspace.mode")}
+          aria-label={t("workspace.mode")}
+        >
+          <Icon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="top"
+        align="end"
+        sideOffset={8}
+        collisionPadding={8}
+        className="w-40"
+      >
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(v) => setTheme(v as typeof theme)}
+        >
+          {(Object.keys(modes) as (keyof typeof modes)[]).map((mode) => {
+            const Glyph = modes[mode]
+            return (
+              <DropdownMenuRadioItem
+                key={mode}
+                value={mode}
+                data-testid={`${mode}-mode`}
+                className="h-9 rounded-lg px-2.5 [&>span]:hidden"
+              >
+                <Glyph />
+                {t(`theme.${mode}`)}
+                {theme === mode && (
+                  <Check className="ms-auto text-[var(--studio-blue)]" />
+                )}
+              </DropdownMenuRadioItem>
+            )
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

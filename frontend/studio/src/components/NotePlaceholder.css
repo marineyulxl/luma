@@ -1,0 +1,155 @@
+/* A small paper notebook drawn with layered surfaces, in the product's cool blues. */
+.note-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 44px 24px max(48px, 11vh);
+}
+.note-placeholder h2 {
+  font-size: clamp(21px, 2vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.note-placeholder p {
+  font-size: 14px;
+  color: var(--studio-subtle);
+  margin: 9px 0 0;
+  line-height: 1.75;
+  text-wrap: balance;
+}
+.write-first[data-slot="button"] {
+  height: 38px;
+  padding: 0 19px;
+  margin-top: 25px;
+  border-radius: 11px;
+  background: linear-gradient(#354154, #202939);
+  color: white;
+  box-shadow:
+    0 2px 4px #12223e21,
+    inset 0 1px #ffffff26;
+}
+.write-first[data-slot="button"]:hover {
+  filter: brightness(1.13);
+}
+.write-first[data-slot="button"]:active {
+  transform: scale(0.98);
+}
+.dark .write-first[data-slot="button"] {
+  color: #1d2735;
+  background: linear-gradient(#f6f9ff, #d6dfef);
+}
+.paper-mark {
+  width: 128px;
+  height: 124px;
+  position: relative;
+  margin: 0 0 24px;
+  isolation: isolate;
+}
+.paper-mark:before {
+  content: "";
+  position: absolute;
+  inset: 18px -28px -12px;
+  background: radial-gradient(ellipse at center, #6089c82b, transparent 69%);
+  filter: blur(10px);
+}
+.paper-cover {
+  position: absolute;
+  inset: 8px 24px 9px 19px;
+  transform: rotate(-11deg);
+  border-radius: 8px 14px 14px 8px;
+  background: linear-gradient(140deg, #9bbbeb, #7197d1 72%, #688cc3);
+  box-shadow:
+    inset 1px 1px 1px #ffffff96,
+    inset 0 -2px 2px #425d9155,
+    0 12px 20px -7px #334e8240,
+    0 4px 5px #41598c25;
+}
+.paper-cover:before,
+.paper-cover:after {
+  position: absolute;
+  content: "";
+  inset: 1px 1px 4px 9px;
+  border-radius: 2px 12px 12px 2px;
+  background: linear-gradient(110deg, #edf3fd, #fff 40%, #f3f7ff);
+  box-shadow:
+    inset 0 0 0 1px #4a628e21,
+    0 1px #b3c1d7,
+    0 3px #e1e9f7;
+}
+.paper-cover:after {
+  inset: 3px auto 4px 5px;
+  width: 1px;
+  background: #ffffff63;
+  box-shadow: none;
+}
+.paper-lines {
+  position: absolute;
+  inset: 23px 14px auto 24px;
+  height: 6px;
+  border-radius: 4px;
+  background: #8cace0;
+  z-index: 1;
+}
+.paper-lines:after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: #cbd8ed;
+  box-shadow:
+    0 10px #cbd8ed,
+    0 20px #cbd8ed,
+    0 30px #cbd8ed;
+}
+.paper-pencil {
+  position: absolute;
+  bottom: 0;
+  right: 26px;
+  height: 91px;
+  width: 14px;
+  border-radius: 5px 5px 2px 2px;
+  transform: rotate(34deg);
+  background: linear-gradient(
+    90deg,
+    #395b98,
+    #729ada 36%,
+    #4169ac 70%,
+    #36578f
+  );
+  box-shadow: 0 3px 5px #253c6259;
+}
+.paper-pencil:before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 17px;
+  background: linear-gradient(
+    90deg,
+    #94a6c4,
+    #f4f7fb 35%,
+    #c7d4e7 74%,
+    #8d9fb7
+  );
+  border-radius: 5px 5px 0 0;
+}
+.paper-pencil:after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 16px;
+  clip-path: polygon(0 0, 100% 0, 55% 100%, 45% 100%);
+  background: linear-gradient(#f4e1c1 42%, #d7be99 66%, #334363 66%);
+}
+.workspace[data-split="true"] .paper-mark {
+  transform: scale(0.78);
+  opacity: 0.84;
+  margin-bottom: 10px;
+}
+.workspace[data-split="true"] .note-placeholder h2 {
+  font-size: 20px;
+}

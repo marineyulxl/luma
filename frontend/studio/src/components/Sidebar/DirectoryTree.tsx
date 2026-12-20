@@ -1,6 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { ChevronRight, Ellipsis, Pencil, Plus, SquarePen } from "lucide-react"
 import {
   type ComponentType,
@@ -117,6 +117,7 @@ function DirectoryRow({
   const menu = useRef<HTMLButtonElement>(null)
   const { isMobile, setOpenMobile } = useSidebar()
   const navigate = useNavigate()
+  const { space, category } = useSearch({ strict: false })
   const actions = {
     directory,
     onNavigate: () => {
@@ -169,6 +170,7 @@ function DirectoryRow({
             )}
             <SidebarMenuButton
               asChild
+              isActive={(category ?? space) === directory.id}
               className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
             >
               <Link
@@ -341,7 +343,6 @@ function DirectoryStatus({
 export function DirectoryTree({ ownerId }: { ownerId: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const createButton = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [editor, setEditor] = useState<{
     target: DirectoryEditorTarget
@@ -365,23 +366,22 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
   }
 
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+    <SidebarGroup className="px-3 group-data-[collapsible=icon]:hidden">
       <div className="flex items-center justify-between">
         <SidebarGroupLabel>{t("nav.spaces")}</SidebarGroupLabel>
-        <Button
-          ref={createButton}
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="size-10 md:size-7"
-          aria-label={t("spaces.newSpace")}
-          title={t("spaces.newSpace")}
-          onClick={() =>
-            tree.openEditor({ kind: "space" }, createButton.current)
-          }
-        >
-          <Plus />
-        </Button>
+        {spaces.data?.length !== 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-10 md:size-7"
+            aria-label={t("spaces.newSpace")}
+            title={t("spaces.newSpace")}
+            onClick={(e) => tree.openEditor({ kind: "space" }, e.currentTarget)}
+          >
+            <Plus />
+          </Button>
+        )}
       </div>
       {spaces.isPending && (
         <DirectoryStatus>{t("spaces.loading")}</DirectoryStatus>
@@ -392,7 +392,14 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
         </DirectoryStatus>
       )}
       {spaces.data?.length === 0 && (
-        <DirectoryStatus>{t("spaces.empty")}</DirectoryStatus>
+        <button
+          type="button"
+          onClick={(e) => tree.openEditor({ kind: "space" }, e.currentTarget)}
+          className="space-create"
+        >
+          <Plus />
+          {t("spaces.newSpace")}
+        </button>
       )}
       <SidebarMenu>
         {spaces.data?.map((space) => (

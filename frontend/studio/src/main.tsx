@@ -13,6 +13,7 @@ import { Toaster } from "./components/ui/sonner"
 import { initializeLanguage } from "./i18n"
 import { initializeAuth, setAccessToken } from "./lib/auth"
 import "./index.css"
+import "./studio.css"
 import { routeTree } from "./routeTree.gen"
 
 const handleApiError = (error: Error) => {

@@ -25,8 +25,8 @@ interface MainProps {
 export function Main({ items }: MainProps) {
   const [draft, setDraft] = useState(() => crypto.randomUUID())
   const { isMobile, setOpenMobile } = useSidebar()
-  const currentPath = useRouterState({
-    select: (state) => state.location.pathname,
+  const { pathname, search } = useRouterState({
+    select: (state) => state.location,
   })
 
   const handleMenuClick = () => {
@@ -36,22 +36,29 @@ export function Main({ items }: MainProps) {
   }
 
   return (
-    <SidebarGroup>
+    <SidebarGroup className="px-3">
       <SidebarGroupContent>
         <SidebarMenu className="gap-1">
           {items.map((item) => {
-            const isActive = currentPath === item.path
+            const isActive =
+              item.path === "/records"
+                ? !search.space &&
+                  (pathname === "/records" ||
+                    (pathname === "/" && !!search.note))
+                : pathname === item.path &&
+                  (item.path !== "/" || (!search.note && !search.space))
 
             return (
               <SidebarMenuItem key={item.path}>
                 <SidebarMenuButton
-                  className="h-11 gap-3 rounded-md md:h-9"
+                  className="h-11 gap-2.5 rounded-[9px] md:h-9"
                   tooltip={item.title}
                   isActive={isActive}
                   asChild
                 >
                   <RouterLink
                     to={item.path}
+                    aria-label={item.title}
                     search={item.path === "/" ? { draft } : {}}
                     onClick={() => {
                       if (item.path === "/") setDraft(crypto.randomUUID())

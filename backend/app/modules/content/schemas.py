@@ -173,8 +173,12 @@ class ContentDetail(ContentSummary):
     attachment_ids: list[UUID]
 
 
+class ContentListItem(ContentSummary):
+    preview: str | None = Field(default=None, max_length=120)
+
+
 class ContentPage(ApiModel):
-    items: list[ContentSummary]
+    items: list[ContentListItem]
     next_cursor: str | None
 
 

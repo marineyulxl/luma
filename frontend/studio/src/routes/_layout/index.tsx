@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Navigate } from "@tanstack/react-router"
+import { createFileRoute, Navigate, useBlocker } from "@tanstack/react-router"
 import Details, {
   DetailsContent,
   DetailsSummary,
@@ -12,26 +12,7 @@ import type { Editor, JSONContent } from "@tiptap/react"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import { isAxiosError } from "axios"
-import {
-  Bold,
-  Check,
-  CloudAlert,
-  Code,
-  Heading1,
-  Heading2,
-  Heading3,
-  Italic,
-  List,
-  ListOrdered,
-  Loader2,
-  Minus,
-  Quote,
-  Redo2,
-  SquareCode,
-  Strikethrough,
-  Underline,
-  Undo2,
-} from "lucide-react"
+import { Check, CloudAlert, Loader2 } from "lucide-react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -42,14 +23,22 @@ import { NoteCodeBlock } from "@/components/NoteCodeBlock"
 import { NoteCallout, NoteImage, NoteToc } from "@/components/NoteContentBlocks"
 import { NoteLinkDialog } from "@/components/NoteLinkDialog"
 import { NoteSlashMenu } from "@/components/NoteSlashMenu"
-import { NoteTableMenu } from "@/components/NoteTableMenu"
+import { NoteToolbar } from "@/components/NoteToolbar"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
 import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
 import { readLastStudioPage, rememberStudioPage } from "@/lib/lastStudioPage"
 import { getApiErrorCode } from "@/utils"
 
-type SavedNote = { id: string; version: number; updated_at: string }
+type SavedNote = {
+  id: string
+  version: number
+  updated_at: string
+  title: string
+  body: JSONContent
+  space_id: string | null
+  category_id: string | null
+}
 
 const noteSearch = z.object({
   note: z.uuid().optional().catch(undefined),
@@ -95,18 +84,22 @@ function NoteEditor() {
   const { space, category, note, resume } = Route.useSearch()
   const cache = useQueryClient()
   const titleElement = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!note && window.matchMedia("(pointer: fine)").matches)
+      titleElement.current?.focus()
+  }, [note])
   const request = useRef(crypto.randomUUID())
   const firstPayload = useRef<{ title: string; body: JSONContent } | null>(null)
   const persisted = useRef<{ id: string; version: number } | null>(null)
   const lastSaved = useRef("")
-  const busy = useRef(false)
+  const pending = useRef<Promise<void> | null>(null)
   const hydrated = useRef(false)
   const [revision, setRevision] = useState(0)
   const [updatedAt, setUpdatedAt] = useState<string>()
   const [saveState, setSaveState] = useState("idle")
   const [saveErrorCode, setSaveErrorCode] = useState<string>()
   const [saveFeedback, setSaveFeedback] = useState(0)
-  const saveNow = useRef<(manual?: boolean) => void>(() => {})
+  const saveNow = useRef<(manual?: boolean) => Promise<void>>(async () => {})
   const [title, setTitle] = useState("")
   const [linkOpen, setLinkOpen] = useState(false)
   const { chooser, insert: insertImages } = useNoteImageInsertion()
@@ -224,18 +217,9 @@ function NoteEditor() {
     enabled: !!note,
     queryFn: async () =>
       (
-        await client.get<
-          {
-            200: SavedNote & {
-              title: string
-              body: JSONContent
-              space_id: string | null
-              category_id: string | null
-            }
-          },
-          unknown,
-          true
-        >({ url: `/api/v1/contents/${note}` })
+        await client.get<{ 200: SavedNote }, unknown, true>({
+          url: `/api/v1/contents/${note}`,
+        })
       ).data,
   })
   useEffect(() => {
@@ -257,19 +241,11 @@ function NoteEditor() {
     }
   }, [saved.data, editor, user])
   const canEdit = !note || hydrated.current
-  saveNow.current = async (manual = false) => {
-    if (!editor || !canEdit || busy.current) return
+  const readChanges = () => {
+    if (!editor || !canEdit || editor.isDestroyed) return null
     const payload = {
       title: titleElement.current?.textContent ?? title,
       body: editor.getJSON(),
-    }
-    const serialized = JSON.stringify(payload)
-    if (serialized === lastSaved.current) {
-      if (manual) {
-        setSaveState("current")
-        setSaveFeedback((value) => value + 1)
-      }
-      return
     }
     if (
       !persisted.current &&
@@ -277,8 +253,21 @@ function NoteEditor() {
       !payload.title.trim() &&
       !editor.$node("image")
     )
+      return null
+    const serialized = JSON.stringify(payload)
+    return serialized !== lastSaved.current ? { payload, serialized } : null
+  }
+  const save = async (manual = false) => {
+    if (!editor) return
+    const changes = readChanges()
+    if (!changes) {
+      if (manual && persisted.current) {
+        setSaveState("current")
+        setSaveFeedback((value) => value + 1)
+      }
       return
-    busy.current = true
+    }
+    const { payload, serialized } = changes
     setSaveState("saving")
     try {
       const current = persisted.current
@@ -301,6 +290,7 @@ function NoteEditor() {
             headers: { "Content-Type": "application/json" },
           })
       persisted.current = data
+      cache.setQueryData(["note", user?.id, data.id], data)
       if (user && !editor.isDestroyed) {
         rememberStudioPage(user.id, { note: data.id })
       }
@@ -313,10 +303,25 @@ function NoteEditor() {
     } catch (error) {
       setSaveErrorCode(getApiErrorCode(error))
       setSaveState("error")
-    } finally {
-      busy.current = false
     }
   }
+  saveNow.current = (manual = false) => {
+    pending.current ??= save(manual).finally(() => {
+      pending.current = null
+    })
+    return pending.current
+  }
+
+  useBlocker({
+    enableBeforeUnload: () => !!pending.current || !!readChanges(),
+    shouldBlockFn: async ({ next }) => {
+      if (next.pathname === "/login") return false
+      if (pending.current) await pending.current
+      if (!readChanges()) return false
+      await saveNow.current()
+      return !!readChanges() && !window.confirm(t("workspace.discard"))
+    },
+  })
   useEffect(() => {
     void revision
     void title
@@ -330,27 +335,11 @@ function NoteEditor() {
         saveNow.current(true)
       }
     }
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!editor) return
-      const value = JSON.stringify({
-        title: titleElement.current?.textContent ?? "",
-        body: editor.getJSON(),
-      })
-      if (
-        value !== lastSaved.current &&
-        (editor.getText().trim() ||
-          titleElement.current?.textContent ||
-          editor.$node("image"))
-      )
-        event.preventDefault()
-    }
     window.addEventListener("keydown", keydown)
-    window.addEventListener("beforeunload", beforeUnload)
     return () => {
       window.removeEventListener("keydown", keydown)
-      window.removeEventListener("beforeunload", beforeUnload)
     }
-  }, [editor])
+  }, [])
   const saveErrorKeys = {
     category_requires_space: "note.errors.category_requires_space",
     duplicate_tags: "note.errors.duplicate_tags",
@@ -366,26 +355,9 @@ function NoteEditor() {
       ? saveErrorKeys[saveErrorCode as keyof typeof saveErrorKeys]
       : "note.saveFailed",
   )
-  const formatting = useEditorState({
+  const empty = useEditorState({
     editor,
-    selector: ({ editor }) => ({
-      empty: editor?.isEmpty ?? true,
-      bold: editor?.isActive("bold") ?? false,
-      italic: editor?.isActive("italic") ?? false,
-      bullets: editor?.isActive("bulletList") ?? false,
-      numbers: editor?.isActive("orderedList") ?? false,
-      heading1: editor?.isActive("heading", { level: 1 }) ?? false,
-      heading2: editor?.isActive("heading", { level: 2 }) ?? false,
-      heading3: editor?.isActive("heading", { level: 3 }) ?? false,
-      underline: editor?.isActive("underline") ?? false,
-      strike: editor?.isActive("strike") ?? false,
-      code: editor?.isActive("code") ?? false,
-      quote: editor?.isActive("blockquote") ?? false,
-      codeBlock: editor?.isActive("codeBlock") ?? false,
-      inTable: editor?.isActive("table") ?? false,
-      canUndo: editor?.can().undo() ?? false,
-      canRedo: editor?.can().redo() ?? false,
-    }),
+    selector: ({ editor }) => editor?.isEmpty ?? true,
   })
   const headerTitle =
     title.trim() || t(note || updatedAt ? "note.untitled" : "nav.newNote")
@@ -401,7 +373,7 @@ function NoteEditor() {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6">
+    <section className="note-editor mx-auto flex w-full max-w-3xl flex-col">
       <input
         ref={chooser}
         type="file"
@@ -486,7 +458,7 @@ function NoteEditor() {
             <button
               type="button"
               className="underline underline-offset-2"
-              onClick={() => saveNow.current()}
+              onClick={() => void saveNow.current()}
             >
               {t("note.retry")}
             </button>
@@ -517,141 +489,16 @@ function NoteEditor() {
         className="min-h-10 w-full break-words px-2 py-1 text-3xl font-semibold outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:float-start data-[empty=true]:before:h-0 data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
       />
       <div>
-        <div className="mb-3 flex flex-wrap gap-1 border-b px-1 pb-2">
-          {[
-            {
-              label: "heading1" as const,
-              icon: Heading1,
-              active: formatting?.heading1,
-              disabled: false,
-              apply: () =>
-                editor?.chain().focus().toggleHeading({ level: 1 }).run(),
-            },
-            {
-              label: "heading2" as const,
-              icon: Heading2,
-              active: formatting?.heading2,
-              disabled: false,
-              apply: () =>
-                editor?.chain().focus().toggleHeading({ level: 2 }).run(),
-            },
-            {
-              label: "heading3" as const,
-              icon: Heading3,
-              active: formatting?.heading3,
-              disabled: false,
-              apply: () =>
-                editor?.chain().focus().toggleHeading({ level: 3 }).run(),
-            },
-            {
-              label: "underline" as const,
-              icon: Underline,
-              active: formatting?.underline,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleUnderline().run(),
-            },
-            {
-              label: "strike" as const,
-              icon: Strikethrough,
-              active: formatting?.strike,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleStrike().run(),
-            },
-            {
-              label: "code" as const,
-              icon: Code,
-              active: formatting?.code,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleCode().run(),
-            },
-            {
-              label: "quote" as const,
-              icon: Quote,
-              active: formatting?.quote,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleBlockquote().run(),
-            },
-            {
-              label: "codeBlock" as const,
-              icon: SquareCode,
-              active: formatting?.codeBlock,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleCodeBlock().run(),
-            },
-            {
-              label: "divider" as const,
-              icon: Minus,
-              active: undefined,
-              disabled: false,
-              apply: () => editor?.chain().focus().setHorizontalRule().run(),
-            },
-            {
-              label: "undo" as const,
-              icon: Undo2,
-              active: undefined,
-              disabled: !formatting?.canUndo,
-              apply: () => editor?.chain().focus().undo().run(),
-            },
-            {
-              label: "redo" as const,
-              icon: Redo2,
-              active: undefined,
-              disabled: !formatting?.canRedo,
-              apply: () => editor?.chain().focus().redo().run(),
-            },
-            {
-              label: "bold" as const,
-              icon: Bold,
-              active: formatting?.bold,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleBold().run(),
-            },
-            {
-              label: "italic" as const,
-              icon: Italic,
-              active: formatting?.italic,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleItalic().run(),
-            },
-            {
-              label: "bullets" as const,
-              icon: List,
-              active: formatting?.bullets,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleBulletList().run(),
-            },
-            {
-              label: "numbers" as const,
-              icon: ListOrdered,
-              active: formatting?.numbers,
-              disabled: false,
-              apply: () => editor?.chain().focus().toggleOrderedList().run(),
-            },
-          ].map(({ label, icon: Icon, active, apply, disabled }) => (
-            <button
-              key={label}
-              type="button"
-              aria-label={t(`note.format.${label}`)}
-              aria-pressed={active}
-              disabled={!canEdit || !editor || disabled}
-              title={t(`note.format.${label}`)}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={apply}
-              className="grid size-8 place-items-center rounded hover:bg-accent aria-pressed:bg-accent disabled:opacity-40"
-            >
-              <Icon className="size-4" />
-            </button>
-          ))}
-          {editor && canEdit && (
-            <NoteTableMenu
-              editor={editor}
-              inTable={formatting?.inTable ?? false}
-            />
-          )}
-        </div>
+        {editor && canEdit && (
+          <NoteToolbar
+            editor={editor}
+            image={() => chooser.current?.click()}
+            link={() => setLinkOpen(true)}
+          />
+        )}
         <EditorContent
           editor={editor}
-          data-empty={formatting?.empty}
+          data-empty={empty}
           style={
             {
               "--note-placeholder": JSON.stringify(t("note.body")),

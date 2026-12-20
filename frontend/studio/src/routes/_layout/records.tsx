@@ -1,12 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router"
 import { isAxiosError } from "axios"
-import { FileText } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { OrganizationService } from "@/client"
-import { NoteList } from "@/components/NoteList"
 import { DirectoryIcon } from "@/components/Sidebar/DirectoryIcon"
 import { DirectoryIconPopover } from "@/components/Sidebar/DirectoryIconPopover"
 import {
@@ -51,22 +49,7 @@ function Records() {
       />
     )
   }
-  return (
-    <div className="grid w-full md:grid-cols-[clamp(15rem,24vw,25rem)_minmax(0,1fr)]">
-      <title>{`${t("nav.records")} | ${t("brand.name")}`}</title>
-      <section aria-label={t("records.list")} className="p-5 md:border-r">
-        <h1 className="mb-5 text-xl font-semibold">{t("nav.records")}</h1>
-        <NoteList />
-      </section>
-      <section
-        aria-label={t("records.body")}
-        className="hidden flex-col items-center justify-center gap-3 text-muted-foreground md:flex"
-      >
-        <FileText aria-hidden className="size-6" strokeWidth={1.5} />
-        <p className="text-sm">{t("records.placeholder")}</p>
-      </section>
-    </div>
-  )
+  return <title>{`${t("nav.records")} | ${t("brand.name")}`}</title>
 }
 
 function DirectoryDetails({
@@ -186,7 +169,7 @@ function DirectoryDetails({
   )
 
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-8 p-5 md:p-8">
+    <section className="directory-detail mx-auto w-full max-w-3xl space-y-7 p-5 md:p-8">
       <title>{`${current.name} | ${t("brand.name")}`}</title>
       <header className="space-y-3">
         {selected && (
@@ -296,10 +279,6 @@ function DirectoryDetails({
             {t("spaces.noCategories")}
           </p>
         )}
-      </section>
-      <section>
-        <h2 className="mb-2 text-sm font-medium">{t("records.list")}</h2>
-        <NoteList space={space} category={category} />
       </section>
       <div ref={iconLayer} className="contents" />
     </section>

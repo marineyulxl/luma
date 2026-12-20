@@ -117,6 +117,14 @@ def record_contract() -> dict[str, Any]:
             "description": "按标题和正文纯文本搜索，排除已删除记录",
         }
     )
+    parameters.append(
+        {
+            "name": "include_preview",
+            "in": "query",
+            "schema": {"type": "boolean", "default": False},
+            "description": "附带最多 120 字的纯文本预览",
+        }
+    )
     contract: dict[str, Any] = {
         "openapi": "3.1.0",
         "info": {
