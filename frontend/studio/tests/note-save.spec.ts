@@ -576,3 +576,86 @@ test("待办、折叠、提示框、目录和笔记链接保存后可重开", as
   await expect(body.getByText("折叠内容")).toBeVisible()
   await expect(link).toHaveAttribute("href", `/?note=${targetId}`)
 })
+
+test("斜杠菜单插入表格后可以拖宽列并删除", async ({ page }) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.keyboard.insertText("/表格")
+  await page.getByRole("button", { name: "插入表格" }).click()
+  const cell = body.locator("th").first()
+  await cell.click()
+  const right = body.getByRole("button", { name: "在右侧加列" })
+  const bottom = body.getByRole("button", { name: "在下方加行" })
+  await expect(right).toHaveCSS("opacity", "0")
+  await expect(bottom).toHaveCSS("opacity", "0")
+  await right.hover()
+  await expect(right).toHaveCSS("opacity", "1")
+  await expect(bottom).toHaveCSS("opacity", "0")
+  await bottom.hover()
+  await expect(bottom).toHaveCSS("opacity", "1")
+  await expect(right).toHaveCSS("opacity", "0")
+  const before = (await cell.boundingBox())!
+  await page.mouse.move(
+    before.x + before.width - 1,
+    before.y + before.height / 2,
+  )
+  await expect(body.locator(".column-resize-handle").first()).toBeVisible()
+  await page.mouse.down()
+  await page.mouse.move(
+    before.x + before.width + 79,
+    before.y + before.height / 2,
+    { steps: 5 },
+  )
+  await page.mouse.up()
+  expect((await cell.boundingBox())!.width).toBeGreaterThan(before.width + 40)
+  await cell.click()
+  await page.getByRole("button", { name: "表格", exact: true }).click()
+  await page.getByRole("menuitem", { name: "删除表格", exact: true }).click()
+  await expect(body.locator("table")).toHaveCount(0)
+})
+
+test.describe("表格快捷操作", () => {
+  test.use({ hasTouch: true })
+  test("每张表右侧加列、底部加行，重开后支持触屏操作", async ({ page }) => {
+    await loginForNoteTest(page)
+    await openNewNote(page)
+    const body = page.locator(".tiptap")
+    await body.click()
+    await page.keyboard.insertText("/表格")
+    await page.getByRole("button", { name: "插入表格" }).click()
+    const rows = body.locator("tr")
+    await rows.last().locator("td").first().click()
+    await page.keyboard.insertText("末行")
+    const bottom = body.getByRole("button", { name: "在下方加行" })
+    const right = body.getByRole("button", { name: "在右侧加列" })
+    await rows.first().hover()
+    await expect(bottom).toHaveCount(1)
+    await expect(right).toHaveCount(1)
+    const table = (await body.locator("table").boundingBox())!
+    expect((await right.boundingBox())!.x).toBeGreaterThanOrEqual(
+      table.x + table.width,
+    )
+    expect((await bottom.boundingBox())!.y).toBeGreaterThanOrEqual(
+      table.y + table.height,
+    )
+    await right.click()
+    await expect(rows.first().locator("th")).toHaveCount(3)
+    await bottom.click()
+    await expect(rows).toHaveCount(4)
+    await page.keyboard.insertText("新行")
+    await expect(rows.nth(2)).toContainText("末行")
+    await expect(rows.last()).toContainText("新行")
+    await page.keyboard.press("ControlOrMeta+s")
+    await expect(
+      page.getByRole("status").filter({ hasText: /已保存/ }),
+    ).toBeVisible()
+    await page.goto("/")
+    await expect(rows).toHaveCount(4)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(rows.last().locator("td")).toHaveCount(3)
+    await bottom.tap()
+    await expect(rows).toHaveCount(5)
+  })
+})

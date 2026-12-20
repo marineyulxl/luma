@@ -145,7 +145,11 @@ export function NoteToolbar({
   ]
   const level = state.heading ?? 0
   return (
-    <fieldset className="format-strip" aria-label={t("workspace.toolbar")}>
+    <fieldset
+      className="format-strip"
+      data-in-table={state.inTable}
+      aria-label={t("workspace.toolbar")}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger
           className="style-picker"

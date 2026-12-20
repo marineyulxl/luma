@@ -23,6 +23,7 @@ import { NoteCodeBlock } from "@/components/NoteCodeBlock"
 import { NoteCallout, NoteImage, NoteToc } from "@/components/NoteContentBlocks"
 import { NoteLinkDialog } from "@/components/NoteLinkDialog"
 import { NoteSlashMenu } from "@/components/NoteSlashMenu"
+import { NoteTableView } from "@/components/NoteTableView"
 import { NoteToolbar } from "@/components/NoteToolbar"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
@@ -143,9 +144,12 @@ function NoteEditor() {
       TableKit.configure({
         table: {
           renderWrapper: true,
+          View: NoteTableView,
+          resizable: true,
+          cellMinWidth: 96,
           HTMLAttributes: {
             class:
-              "my-3 border-collapse [&_td]:min-w-24 [&_th]:min-w-24 [&_td]:border [&_th]:border [&_td]:px-2 [&_th]:px-2 [&_td]:align-top [&_th]:text-start [&_th]:bg-muted [&_td]:border-border [&_th]:border-border",
+              "border-collapse [&_td]:min-w-24 [&_th]:min-w-24 [&_td]:border [&_th]:border [&_td]:px-2 [&_th]:px-2 [&_td]:align-top [&_th]:text-start [&_th]:bg-muted [&_td]:border-border [&_th]:border-border",
           },
         },
       }),

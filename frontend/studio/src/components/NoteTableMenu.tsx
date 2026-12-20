@@ -28,11 +28,16 @@ export function NoteTableMenu({
           size="icon"
           className="size-8"
           aria-label={t("note.table.label")}
+          aria-pressed={inTable}
+          title={t("note.table.label")}
         >
           <Table2 aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent
+        align="start"
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
         <DropdownMenuItem
           disabled={inTable}
           onSelect={() =>

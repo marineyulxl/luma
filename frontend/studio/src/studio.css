@@ -387,7 +387,7 @@ body {
   .studio[data-focus="true"] > [data-slot="sidebar"],
   .studio[data-focus="true"] .workspace .notes-pane,
   .studio[data-focus="true"] .back-list,
-  .studio[data-focus="true"] .format-strip {
+  .studio[data-focus="true"] .format-strip:not([data-in-table="true"]) {
     display: none;
   }
   .pane-divider {

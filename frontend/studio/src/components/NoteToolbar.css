@@ -126,3 +126,78 @@
     line-height: 1.1;
   }
 }
+
+.note-editor .tiptap :is(td, th) {
+  position: relative;
+}
+
+.note-editor .tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -2px;
+  width: 4px;
+  background: var(--studio-blue);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.note-editor .tiptap.resize-cursor {
+  cursor: col-resize;
+}
+
+.note-editor .tiptap .selectedCell {
+  background: var(--studio-selection);
+}
+
+.table-frame {
+  display: grid;
+  width: max-content;
+  grid-template-columns: max-content 24px;
+  grid-template-rows: auto 24px;
+  gap: 5px;
+  margin-block: 12px;
+}
+.table-append {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--studio-subtle);
+  background: var(--studio-hover);
+  cursor: pointer;
+  transition:
+    opacity 120ms,
+    background 120ms;
+}
+.table-append-column {
+  grid-area: 1 / 2;
+  margin-left: -5px;
+  border-left: 5px solid transparent;
+  background-clip: padding-box;
+}
+.table-append-row {
+  grid-area: 2 / 1;
+  margin-top: -5px;
+  border-top: 5px solid transparent;
+  background-clip: padding-box;
+}
+.table-append::before,
+.table-append::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 12px;
+  height: 1.5px;
+  background: currentColor;
+}
+.table-append::after {
+  transform: rotate(90deg);
+}
+.table-append:is(:hover, :focus-visible) {
+  background-color: var(--studio-selection);
+  color: var(--studio-blue);
+}
+@media (hover: hover) {
+  .table-append:not(:hover, :focus-visible) {
+    opacity: 0;
+  }
+}
