@@ -35,6 +35,18 @@ class Content(SQLModel, table=True):
             ["categories.owner_id", "categories.space_id", "categories.id"],
             ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["owner_id", "parent_note_id"],
+            ["contents.owner_id", "contents.id"],
+            name="fk_contents_parent_note",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "parent_note_id IS NULL OR parent_note_id <> id",
+            name="ck_contents_parent_note",
+        ),
+        CheckConstraint("location_version > 0", name="ck_contents_location_version"),
+        Index("ix_contents_parent_note", "owner_id", "parent_note_id"),
         CheckConstraint("version > 0", name="version_positive"),
         CheckConstraint("lifecycle_status IN ('active','archived')", name="lifecycle"),
         CheckConstraint(
@@ -81,6 +93,14 @@ class Content(SQLModel, table=True):
     )
     category_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, nullable=True, comment="分类ID")
+    )
+    parent_note_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True, comment="父笔记ID")
+    )
+    location_version: int = Field(
+        sa_column=Column(
+            BigInteger, nullable=False, server_default="1", comment="位置版本号"
+        )
     )
     learning_state: str | None = Field(
         default=None, sa_column=Column(Text, nullable=True, comment="学习状态")

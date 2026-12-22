@@ -165,6 +165,28 @@ export type CategoryDetail = {
 };
 
 /**
+ * CategoryNode
+ */
+export type CategoryNode = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Space Id
+     */
+    space_id: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+};
+
+/**
  * CategoryPage
  */
 export type CategoryPage = {
@@ -212,6 +234,260 @@ export type CategoryPatch = {
     } & BuiltinIcon) | ({
         kind: 'image';
     } & ImageIcon) | null;
+};
+
+/**
+ * ContentCreate
+ */
+export type ContentCreate = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Title
+     */
+    title?: string;
+    body?: Document_Input;
+    /**
+     * Content Type
+     */
+    content_type?: 'knowledge' | 'experience' | 'memory_note' | 'thought' | null;
+    /**
+     * Space Id
+     */
+    space_id?: string | null;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+    /**
+     * Parent Note Id
+     */
+    parent_note_id?: string | null;
+    /**
+     * Tag Ids
+     */
+    tag_ids?: Array<string>;
+    /**
+     * Attachment Ids
+     */
+    attachment_ids?: Array<string>;
+};
+
+/**
+ * ContentDetail
+ */
+export type ContentDetail = {
+    /**
+     * Space Id
+     */
+    space_id: string | null;
+    /**
+     * Category Id
+     */
+    category_id: string | null;
+    /**
+     * Parent Note Id
+     */
+    parent_note_id: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Location Version
+     */
+    location_version: number;
+    /**
+     * Content Type
+     */
+    content_type: 'knowledge' | 'experience' | 'memory_note' | 'thought' | null;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    body: Document_Output;
+    /**
+     * Tag Ids
+     */
+    tag_ids: Array<string>;
+    /**
+     * Attachment Ids
+     */
+    attachment_ids: Array<string>;
+};
+
+/**
+ * ContentListItem
+ */
+export type ContentListItem = {
+    /**
+     * Space Id
+     */
+    space_id: string | null;
+    /**
+     * Category Id
+     */
+    category_id: string | null;
+    /**
+     * Parent Note Id
+     */
+    parent_note_id: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Location Version
+     */
+    location_version: number;
+    /**
+     * Content Type
+     */
+    content_type: 'knowledge' | 'experience' | 'memory_note' | 'thought' | null;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Preview
+     */
+    preview?: string | null;
+};
+
+/**
+ * ContentPage
+ */
+export type ContentPage = {
+    /**
+     * Items
+     */
+    items: Array<ContentListItem>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * Document
+ */
+export type Document_Input = {
+    /**
+     * Type
+     */
+    type?: 'doc';
+    /**
+     * Content
+     */
+    content?: Array<EditorNode_Input>;
+};
+
+/**
+ * Document
+ */
+export type Document_Output = {
+    /**
+     * Type
+     */
+    type?: 'doc';
+    /**
+     * Content
+     */
+    content?: Array<EditorNode_Output>;
+};
+
+/**
+ * EditorNode
+ */
+export type EditorNode_Input = {
+    /**
+     * Type
+     */
+    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
+    /**
+     * Text
+     */
+    text?: string | null;
+    /**
+     * Attrs
+     */
+    attrs?: {
+        [key: string]: JsonValue;
+    };
+    /**
+     * Marks
+     */
+    marks?: Array<{
+        [key: string]: JsonValue;
+    }>;
+    /**
+     * Content
+     */
+    content?: Array<EditorNode_Input>;
+};
+
+/**
+ * EditorNode
+ */
+export type EditorNode_Output = {
+    /**
+     * Type
+     */
+    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
+    /**
+     * Text
+     */
+    text?: string | null;
+    /**
+     * Attrs
+     */
+    attrs?: {
+        [key: string]: JsonValue;
+    };
+    /**
+     * Marks
+     */
+    marks?: Array<{
+        [key: string]: JsonValue;
+    }>;
+    /**
+     * Content
+     */
+    content?: Array<EditorNode_Output>;
 };
 
 /**
@@ -360,6 +636,8 @@ export type ItemsPublic = {
     count: number;
 };
 
+export type JsonValue = unknown;
+
 /**
  * Message
  */
@@ -382,6 +660,87 @@ export type NewPassword = {
      * New Password
      */
     new_password: string;
+};
+
+/**
+ * NoteMove
+ */
+export type NoteMove = {
+    /**
+     * Space Id
+     */
+    space_id: string | null;
+    /**
+     * Category Id
+     */
+    category_id: string | null;
+    /**
+     * Parent Note Id
+     */
+    parent_note_id: string | null;
+    /**
+     * Expected Location Version
+     */
+    expected_location_version: number;
+};
+
+/**
+ * NoteNode
+ */
+export type NoteNode = {
+    /**
+     * Space Id
+     */
+    space_id: string | null;
+    /**
+     * Category Id
+     */
+    category_id: string | null;
+    /**
+     * Parent Note Id
+     */
+    parent_note_id: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Location Version
+     */
+    location_version: number;
+};
+
+/**
+ * NoteOutline
+ */
+export type NoteOutline = {
+    /**
+     * Notes
+     */
+    notes: Array<NoteNode>;
+    /**
+     * Categories
+     */
+    categories: Array<CategoryNode>;
+};
+
+/**
+ * NoteSave
+ */
+export type NoteSave = {
+    /**
+     * Title
+     */
+    title: string;
+    body: Document_Input;
+    /**
+     * Expected Version
+     */
+    expected_version: number;
 };
 
 /**
@@ -1794,3 +2153,192 @@ export type privateCreateUserResponses = {
 };
 
 export type privateCreateUserResponse = privateCreateUserResponses[keyof privateCreateUserResponses];
+
+export type contentListNotesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Space Id
+         */
+        space_id?: string | null;
+        /**
+         * Category Id
+         */
+        category_id?: string | null;
+        /**
+         * Unassigned
+         */
+        unassigned?: boolean;
+        /**
+         * Oldest First
+         */
+        oldest_first?: boolean;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Include Preview
+         */
+        include_preview?: boolean;
+        /**
+         * Title
+         */
+        title?: string | null;
+    };
+    url: '/api/v1/contents';
+};
+
+export type contentListNotesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentListNotesError = contentListNotesErrors[keyof contentListNotesErrors];
+
+export type contentListNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContentPage;
+};
+
+export type contentListNotesResponse = contentListNotesResponses[keyof contentListNotesResponses];
+
+export type contentCreateData = {
+    body: ContentCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/contents';
+};
+
+export type contentCreateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentCreateError = contentCreateErrors[keyof contentCreateErrors];
+
+export type contentCreateResponses = {
+    /**
+     * Successful Response
+     */
+    201: ContentDetail;
+};
+
+export type contentCreateResponse = contentCreateResponses[keyof contentCreateResponses];
+
+export type contentOutlineData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/contents/outline';
+};
+
+export type contentOutlineResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteOutline;
+};
+
+export type contentOutlineResponse = contentOutlineResponses[keyof contentOutlineResponses];
+
+export type contentMoveData = {
+    body: NoteMove;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/contents/{content_id}/location';
+};
+
+export type contentMoveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentMoveError = contentMoveErrors[keyof contentMoveErrors];
+
+export type contentMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteNode;
+};
+
+export type contentMoveResponse = contentMoveResponses[keyof contentMoveResponses];
+
+export type contentReadData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/contents/{content_id}';
+};
+
+export type contentReadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentReadError = contentReadErrors[keyof contentReadErrors];
+
+export type contentReadResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContentDetail;
+};
+
+export type contentReadResponse = contentReadResponses[keyof contentReadResponses];
+
+export type contentUpdateData = {
+    body: NoteSave;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/contents/{content_id}';
+};
+
+export type contentUpdateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentUpdateError = contentUpdateErrors[keyof contentUpdateErrors];
+
+export type contentUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContentDetail;
+};
+
+export type contentUpdateResponse = contentUpdateResponses[keyof contentUpdateResponses];

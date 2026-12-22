@@ -36,6 +36,26 @@ def test_note_image_reference_is_private_and_removed_with_block(
     assert saved.status_code == 201, saved.text
     note = saved.json()
     assert note["attachment_ids"] == [attachment_id]
+    space = client.post(
+        "/api/v1/spaces",
+        headers=superuser_token_headers,
+        json={"name": str(uuid4()), "request_id": str(uuid4())},
+    ).json()
+    moved = client.patch(
+        f"/api/v1/contents/{note['id']}/location",
+        headers=superuser_token_headers,
+        json={
+            "space_id": space["id"],
+            "category_id": None,
+            "parent_note_id": None,
+            "expected_location_version": note["location_version"],
+        },
+    )
+    assert moved.status_code == 200
+    reopened = client.get(
+        f"/api/v1/contents/{note['id']}", headers=superuser_token_headers
+    )
+    assert reopened.json() == {**note, "space_id": space["id"], "location_version": 2}
     attachment_url = f"/api/v1/attachments/{attachment_id}"
     assert (
         client.delete(attachment_url, headers=superuser_token_headers).status_code

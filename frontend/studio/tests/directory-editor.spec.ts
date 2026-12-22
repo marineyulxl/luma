@@ -11,7 +11,7 @@ const icon = Buffer.from(
 for (const mobile of [false, true]) {
   test(`${mobile ? "移动端" : "桌面端"}从侧栏编辑目录名称和图标`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize(
       mobile ? { width: 390, height: 844 } : { width: 1280, height: 1000 },
     )
@@ -33,10 +33,22 @@ for (const mobile of [false, true]) {
       .last()
 
     await page.getByRole("button", { name: "新建空间" }).click()
-    await dialog.getByRole("textbox", { name: "名称", exact: true }).fill(space)
-    await expect(dialog.getByRole("searchbox")).toHaveCount(0)
+    const inline = page.getByRole("form", { name: "新建空间" })
+    const field = inline.getByRole("textbox", { name: "名称", exact: true })
+    await expect(field).toBeFocused()
+    await expect(page.getByRole("dialog", { name: "新建空间" })).toHaveCount(0)
+    await field.fill("取消创建")
+    await field.press("Escape")
+    await expect(inline).toHaveCount(0)
+    await page.getByRole("button", { name: "新建空间" }).click()
+    await field.fill(space)
+    if (process.env.LUMA_VISUAL_CHECK)
+      await page.screenshot({
+        path: testInfo.outputPath(mobile ? "inline-mobile.png" : "inline.png"),
+      })
+    await expect(inline.getByRole("searchbox")).toHaveCount(0)
     const picker = page.getByRole("dialog", { name: "选择图标", exact: true })
-    const iconTrigger = dialog.getByRole("button", { name: "选择图标" })
+    const iconTrigger = inline.getByRole("button", { name: "选择图标" })
     await iconTrigger.click()
     await expect(picker).toBeInViewport({ ratio: 1 })
     if (!mobile) {
@@ -50,8 +62,8 @@ for (const mobile of [false, true]) {
     await picker.getByRole("searchbox").fill("books")
     await picker.getByTitle("Books", { exact: true }).click()
     await expect(picker).toHaveCount(0)
-    await dialog.getByRole("button", { name: "保存", exact: true }).click()
-    await expect(dialog).toHaveCount(0)
+    await inline.getByRole("button", { name: "保存", exact: true }).click()
+    await expect(inline).toHaveCount(0)
     await expect(
       page.getByRole("link", { name: space, exact: true }),
     ).toContainText("📚")

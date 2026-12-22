@@ -10639,6 +10639,19 @@
             "default": null,
             "title": "Category Id"
           },
+          "parent_note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Parent Note Id"
+          },
           "tag_ids": {
             "items": {
               "format": "uuid",
@@ -10748,32 +10761,6 @@
       "ContentDetail": {
         "additionalProperties": false,
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "content_type": {
-            "anyOf": [
-              {
-                "enum": [
-                  "knowledge",
-                  "experience",
-                  "memory_note",
-                  "thought"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content Type"
-          },
           "space_id": {
             "anyOf": [
               {
@@ -10797,6 +10784,49 @@
               }
             ],
             "title": "Category Id"
+          },
+          "parent_note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Note Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_version": {
+            "minimum": 1,
+            "title": "Location Version",
+            "type": "integer"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "knowledge",
+                  "experience",
+                  "memory_note",
+                  "thought"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
           },
           "display_name": {
             "title": "Display Name",
@@ -10838,11 +10868,13 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "content_type",
           "space_id",
           "category_id",
+          "parent_note_id",
+          "id",
+          "title",
+          "location_version",
+          "content_type",
           "display_name",
           "version",
           "created_at",
@@ -10857,32 +10889,6 @@
       "ContentListItem": {
         "additionalProperties": false,
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "content_type": {
-            "anyOf": [
-              {
-                "enum": [
-                  "knowledge",
-                  "experience",
-                  "memory_note",
-                  "thought"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content Type"
-          },
           "space_id": {
             "anyOf": [
               {
@@ -10906,6 +10912,49 @@
               }
             ],
             "title": "Category Id"
+          },
+          "parent_note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Note Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_version": {
+            "minimum": 1,
+            "title": "Location Version",
+            "type": "integer"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "knowledge",
+                  "experience",
+                  "memory_note",
+                  "thought"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
           },
           "display_name": {
             "title": "Display Name",
@@ -10941,11 +10990,13 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "content_type",
           "space_id",
           "category_id",
+          "parent_note_id",
+          "id",
+          "title",
+          "location_version",
+          "content_type",
           "display_name",
           "version",
           "created_at",
@@ -11165,32 +11216,6 @@
       "ContentSummary": {
         "additionalProperties": false,
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "content_type": {
-            "anyOf": [
-              {
-                "enum": [
-                  "knowledge",
-                  "experience",
-                  "memory_note",
-                  "thought"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content Type"
-          },
           "space_id": {
             "anyOf": [
               {
@@ -11215,6 +11240,49 @@
             ],
             "title": "Category Id"
           },
+          "parent_note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Note Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_version": {
+            "minimum": 1,
+            "title": "Location Version",
+            "type": "integer"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "knowledge",
+                  "experience",
+                  "memory_note",
+                  "thought"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -11236,11 +11304,13 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "content_type",
           "space_id",
           "category_id",
+          "parent_note_id",
+          "id",
+          "title",
+          "location_version",
+          "content_type",
           "display_name",
           "version",
           "created_at",

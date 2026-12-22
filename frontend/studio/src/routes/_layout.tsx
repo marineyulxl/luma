@@ -8,6 +8,8 @@ import {
   useSearch,
 } from "@tanstack/react-router"
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   ChevronLeft,
   Maximize2,
   Minimize2,
@@ -24,6 +26,11 @@ import {
 } from "@/components/NoteList"
 import { NoteSearch } from "@/components/NoteSearch"
 import { PaneDivider } from "@/components/PaneDivider"
+import { MoveDialog } from "@/components/placement/LocationPicker"
+import {
+  PlacementProvider,
+  usePlacement,
+} from "@/components/placement/PlacementProvider"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import { Button } from "@/components/ui/button"
@@ -126,16 +133,23 @@ function Studio({ owner }: { owner: string }) {
         } as CSSProperties
       }
     >
-      <AppSidebar onSearch={openSearch} />
-      <NavDivider {...nav} label={t("workspace.resizeNav")} />
-      <Workspace
-        path={selected}
-        focus={focused}
-        toggleFocus={() => setFocus(!focused)}
-        onSearch={openSearch}
-        list={list}
-      />
-      {searchOpen && <NoteSearch close={() => setSearchOpen(false)} />}
+      <PlacementProvider
+        key={owner}
+        ownerId={owner}
+        showNavigation={() => setFocus(false)}
+      >
+        <AppSidebar onSearch={openSearch} />
+        <NavDivider {...nav} label={t("workspace.resizeNav")} />
+        <Workspace
+          path={selected}
+          focus={focused}
+          toggleFocus={() => setFocus(!focused)}
+          onSearch={openSearch}
+          list={list}
+        />
+        {searchOpen && <NoteSearch close={() => setSearchOpen(false)} />}
+        <MoveDialog />
+      </PlacementProvider>
     </SidebarProvider>
   )
 }
@@ -166,7 +180,37 @@ function Workspace({
   )
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { note, space, category } = useSearch({ strict: false })
+  const { active, oldest, setOldest, activeId: note } = usePlacement()
+  const search = useSearch({ strict: false })
+  const changed =
+    active &&
+    search.space &&
+    (active.parent_note_id ||
+      active.space_id !== search.space ||
+      (active.category_id ?? undefined) !== search.category)
+  const space = changed ? undefined : search.space
+  const category = changed ? undefined : search.category
+  const unassigned =
+    (!space && !active?.space_id && search.unassigned) || undefined
+  const listTitle = t(
+    unassigned
+      ? "placement.loose"
+      : space
+        ? "workspace.listTitle"
+        : "nav.records",
+  )
+  const orderLabel = t(oldest ? "placement.sortDesc" : "placement.sortAsc")
+  const orderButton = (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={orderLabel}
+      title={orderLabel}
+      onClick={() => setOldest(!oldest)}
+    >
+      {oldest ? <ArrowUpNarrowWide /> : <ArrowDownWideNarrow />}
+    </Button>
+  )
   const editor = path === "/"
   const records = path === "/records"
   const all = records && !space
@@ -174,17 +218,19 @@ function Workspace({
     space,
     category,
     preview: true,
-    enabled: records || (editor && !!note),
+    unassigned,
+    oldest,
+    enabled: records || editor,
   })
   const count = notes.data?.pages.reduce((n, p) => n + p.items.length, 0) ?? 0
-  const split = (records || (editor && !!note)) && !(all && !count)
+  const split = (records || editor) && !(all && !count && !unassigned)
   const compose = () =>
     void navigate({
       to: "/",
       search: { draft: crypto.randomUUID(), space, category },
     })
   const focusLabel = t(focus ? "workspace.restore" : "workspace.focus")
-  const title = t(titles[path] ?? "nav.records")
+  const title = all ? listTitle : t(titles[path] ?? "nav.records")
   return (
     <EditorHeaderContext value={editorHeader}>
       <SidebarInset
@@ -205,7 +251,7 @@ function Workspace({
             >
               <Link
                 to="/records"
-                search={{ space, category }}
+                search={{ space, category, unassigned }}
                 aria-label={t("workspace.back")}
                 title={t("workspace.back")}
               >
@@ -243,6 +289,7 @@ function Workspace({
               )}
               {all && (
                 <div className="ms-auto flex items-center gap-1">
+                  {orderButton}
                   <Button
                     className="mobile-search"
                     variant="ghost"
@@ -270,7 +317,8 @@ function Workspace({
         {split && (
           <aside className="notes-pane" aria-label={t("records.list")}>
             <div className="notes-toolbar">
-              <h1>{t(space ? "workspace.listTitle" : "nav.records")}</h1>
+              <h1 className="me-auto">{listTitle}</h1>
+              {orderButton}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -281,8 +329,12 @@ function Workspace({
                 <SquarePen />
               </Button>
             </div>
-            <div className="notes-scroll" key={category ?? space ?? "all"}>
+            <div
+              className="notes-scroll"
+              key={category ?? space ?? (unassigned ? "loose" : "all")}
+            >
               <NoteList
+                unassigned={unassigned}
                 query={notes}
                 space={space}
                 category={category}
@@ -300,7 +352,10 @@ function Workspace({
             <PaneDivider {...list} label={t("workspace.resizeList")} />
           </aside>
         )}
-        <div className="studio-stage" key={note ?? space ?? path}>
+        <div
+          className="studio-stage"
+          key={search.note ?? search.draft ?? search.space ?? path}
+        >
           <Outlet />
           {all &&
             (notes.isError && !count ? (
@@ -314,6 +369,8 @@ function Workspace({
               <p role="status" className="list-message">
                 {t("note.loading")}
               </p>
+            ) : unassigned && !count ? (
+              <p className="list-message">{t("placement.noLoose")}</p>
             ) : (
               <NotePlaceholder empty={!count} onCreate={compose} />
             ))}

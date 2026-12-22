@@ -101,6 +101,34 @@ TagIds = Annotated[list[UUID], AfterValidator(validate_unique_tags)]
 AttachmentIds = Annotated[list[UUID], AfterValidator(validate_unique_attachments)]
 
 
+class NoteLocation(ApiModel):
+    space_id: UUID | None
+    category_id: UUID | None
+    parent_note_id: UUID | None
+
+
+class NoteMove(NoteLocation):
+    expected_location_version: int = Field(ge=1)
+
+
+class NoteNode(NoteLocation):
+    id: UUID
+    title: str
+    location_version: int = Field(ge=1)
+
+
+class CategoryNode(ApiModel):
+    id: UUID
+    name: str
+    space_id: UUID
+    parent_id: UUID | None
+
+
+class NoteOutline(ApiModel):
+    notes: list[NoteNode]
+    categories: list[CategoryNode]
+
+
 class ContentCreate(ApiModel):
     request_id: UUID
     title: str = ""
@@ -108,6 +136,7 @@ class ContentCreate(ApiModel):
     content_type: ContentType | None = None
     space_id: UUID | None = None
     category_id: UUID | None = None
+    parent_note_id: UUID | None = None
     tag_ids: TagIds = Field(default_factory=list)
     attachment_ids: AttachmentIds = Field(default_factory=list)
 
@@ -155,12 +184,8 @@ class ContentPatch(ApiModel):
         return self
 
 
-class ContentSummary(ApiModel):
-    id: UUID
-    title: str
+class ContentSummary(NoteNode):
     content_type: ContentType | None
-    space_id: UUID | None
-    category_id: UUID | None
     display_name: str
     version: int = Field(ge=1)
     created_at: AwareDatetime

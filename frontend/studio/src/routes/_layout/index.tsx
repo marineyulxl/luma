@@ -16,7 +16,11 @@ import { Check, CloudAlert, Loader2 } from "lucide-react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { client } from "@/client/client.gen"
+import {
+  type ContentDetail,
+  ContentService,
+  type Document_Input,
+} from "@/client"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import { EditorHeaderSlot } from "@/components/EditorHeaderSlot"
 import { NoteCodeBlock } from "@/components/NoteCodeBlock"
@@ -26,23 +30,19 @@ import { NoteSlashMenu } from "@/components/NoteSlashMenu"
 import { NoteTableView } from "@/components/NoteTableView"
 import { NoteToolbar } from "@/components/NoteToolbar"
 import { NoteBlockStyle } from "@/components/noteBlockActions"
+import { LocationButton } from "@/components/placement/LocationPicker"
+import { Subnotes } from "@/components/placement/NoteBranches"
+import { type Location, outlineKey } from "@/components/placement/outline"
+import { usePlacement } from "@/components/placement/PlacementProvider"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
 import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
 import { readLastStudioPage, rememberStudioPage } from "@/lib/lastStudioPage"
 import { getApiErrorCode } from "@/utils"
 
-type SavedNote = {
-  id: string
-  version: number
-  updated_at: string
-  title: string
-  body: JSONContent
-  space_id: string | null
-  category_id: string | null
-}
-
 const noteSearch = z.object({
+  unassigned: z.boolean().optional().catch(undefined),
+  parent: z.uuid().optional().catch(undefined),
   note: z.uuid().optional().catch(undefined),
   space: z.uuid().optional().catch(undefined),
   category: z.uuid().optional().catch(undefined),
@@ -77,22 +77,38 @@ function NewNote() {
   }
 
   return (
-    <NoteEditor
+    <OpenNote
+      ownerId={user.id}
       key={`${user.id}:${search.note ?? search.draft ?? "new"}:${search.space}:${search.category}`}
     />
   )
 }
+
+function OpenNote({ ownerId }: { ownerId: string }) {
+  const { note, draft } = Route.useSearch()
+  // Resolve a reloaded draft before mounting an editor and its navigation blocker.
+  const [reopened] = useState(() => {
+    if (note || !draft) return
+    const last = readLastStudioPage(ownerId)
+    if (last && "note" in last && last.draft === draft) return last.note
+  })
+  if (reopened)
+    return <Navigate replace to="/" search={{ note: reopened, resume: true }} />
+  return <NoteEditor />
+}
+
 function NoteEditor() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { space, category, note, resume, draft } = Route.useSearch()
-  // Read once per keyed editor. The first successful save must not remount
-  // a live editor while the user is still typing.
-  const [reopened] = useState(() => {
-    if (!user || !draft || note) return
-    const last = readLastStudioPage(user.id)
-    if (last && "note" in last && last.draft === draft) return last.note
+  const { space, category, parent, note, resume, draft } = Route.useSearch()
+  const placement = usePlacement()
+  const [draftLocation, setDraftLocation] = useState<Location>({
+    space_id: space ?? null,
+    category_id: category ?? null,
+    parent_note_id: parent ?? null,
   })
+  const locationRef = useRef(draftLocation)
+  const firstLocation = useRef<Location | null>(null)
   const cache = useQueryClient()
   const titleElement = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -101,7 +117,7 @@ function NoteEditor() {
   }, [note])
   const request = useRef(crypto.randomUUID())
   const firstPayload = useRef<{ title: string; body: JSONContent } | null>(null)
-  const persisted = useRef<{ id: string; version: number } | null>(null)
+  const persisted = useRef<ContentDetail | null>(null)
   const lastSaved = useRef("")
   const pending = useRef<Promise<void> | null>(null)
   const hydrated = useRef(false)
@@ -238,18 +254,14 @@ function NoteEditor() {
     queryKey: ["note", user?.id, note],
     enabled: !!note,
     queryFn: async () =>
-      (
-        await client.get<{ 200: SavedNote }, unknown, true>({
-          url: `/api/v1/contents/${note}`,
-        })
-      ).data,
+      (await ContentService.read({ path: { content_id: note! } })).data,
   })
   useEffect(() => {
     if (saved.data && editor && !hydrated.current) {
-      editor.commands.setContent(saved.data.body)
+      editor.commands.setContent(saved.data.body as JSONContent)
       editor.setEditable(true)
       hydrated.current = true
-      persisted.current = { id: saved.data.id, version: saved.data.version }
+      persisted.current = saved.data
       if (user) rememberStudioPage(user.id, { note: saved.data.id })
       lastSaved.current = JSON.stringify({
         title: saved.data.title,
@@ -293,37 +305,54 @@ function NoteEditor() {
     setSaveState("saving")
     try {
       const current = persisted.current
-      if (!current && !firstPayload.current) firstPayload.current = payload
+      if (!current && !firstPayload.current) {
+        firstPayload.current = payload
+        firstLocation.current = locationRef.current
+      }
       const submitted = current ? payload : firstPayload.current!
+      const document = { ...submitted, body: submitted.body as Document_Input }
       const { data } = current
-        ? await client.patch<{ 200: SavedNote }, unknown, true>({
-            url: `/api/v1/contents/${current.id}`,
-            body: { ...payload, expected_version: current.version },
-            headers: { "Content-Type": "application/json" },
+        ? await ContentService.update({
+            path: { content_id: current.id },
+            body: { ...document, expected_version: current.version },
           })
-        : await client.post<{ 201: SavedNote }, unknown, true>({
-            url: "/api/v1/contents",
+        : await ContentService.create({
             body: {
-              ...submitted,
-              space_id: space ?? null,
-              category_id: category ?? null,
+              ...document,
+              ...firstLocation.current,
               request_id: request.current,
             },
-            headers: { "Content-Type": "application/json" },
           })
       persisted.current = data
       cache.setQueryData(["note", user?.id, data.id], data)
       if (user && !editor.isDestroyed) {
         rememberStudioPage(user.id, { note: data.id, draft })
+        if (!current) {
+          if (draft) placement.setSavedDraft({ draft, id: data.id })
+          placement.reveal(data)
+        }
       }
       setUpdatedAt(data.updated_at)
       lastSaved.current = current ? serialized : JSON.stringify(submitted)
       setSaveState("saved")
-      void cache.invalidateQueries({ queryKey: ["notes"] })
+      void cache.invalidateQueries({ queryKey: ["notes", user?.id] })
+      if (user && current?.title !== data.title)
+        void cache.invalidateQueries({ queryKey: outlineKey(user.id) })
       // A completed request must never replace the live editor with its older snapshot.
       setRevision((value) => value + 1)
     } catch (error) {
-      setSaveErrorCode(getApiErrorCode(error))
+      const code = getApiErrorCode(error)
+      if (
+        !persisted.current &&
+        (code === "not_found" ||
+          code === "invalid_location" ||
+          code === "location_conflict" ||
+          code === "category_requires_space")
+      ) {
+        firstPayload.current = null
+        firstLocation.current = null
+      }
+      setSaveErrorCode(code)
       setSaveState("error")
     }
   }
@@ -363,6 +392,7 @@ function NoteEditor() {
     }
   }, [])
   const saveErrorKeys = {
+    location_conflict: "apiErrors.location_conflict",
     category_requires_space: "note.errors.category_requires_space",
     duplicate_tags: "note.errors.duplicate_tags",
     duplicate_attachments: "note.errors.duplicate_attachments",
@@ -384,9 +414,29 @@ function NoteEditor() {
   const headerTitle =
     title.trim() || t(note || updatedAt ? "note.untitled" : "nav.newNote")
 
-  if (reopened)
-    return <Navigate replace to="/" search={{ note: reopened, resume: true }} />
-  if (saved.isError) {
+  function currentNote() {
+    const base = persisted.current ?? saved.data
+    if (!base) return
+    const latest = placement.tree.notes.get(base.id)
+    return latest && latest.location_version >= base.location_version
+      ? latest
+      : base
+  }
+  const active = currentNote()
+  const location = active ?? draftLocation
+  async function chooseLocation(to: Location) {
+    // An in-flight POST fixes the first location. Move the resulting note by ID.
+    if (!persisted.current && pending.current) await pending.current
+    if (!persisted.current && firstPayload.current) await saveNow.current()
+    const current = currentNote()
+    if (current) await placement.move(current, to)
+    else if (!firstPayload.current) {
+      locationRef.current = to
+      setDraftLocation(to)
+      if (saveState === "error") setRevision((value) => value + 1)
+    }
+  }
+  if (saved.isError && !saved.data) {
     const status = isAxiosError(saved.error)
       ? saved.error.response?.status
       : null
@@ -438,16 +488,27 @@ function NoteEditor() {
       )}
       <title>{`${title.trim() || t("note.untitled")} | ${t("brand.name")}`}</title>
       <EditorHeaderSlot side="leading">
-        <DirectoryBreadcrumbs
-          note={{
-            spaceId: note ? saved.data?.space_id : space,
-            categoryId: note ? saved.data?.category_id : category,
-            title: headerTitle,
-          }}
-          fallback={
-            <div className="truncate text-sm font-medium">{headerTitle}</div>
-          }
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <LocationButton
+            current={location}
+            noteId={active?.id}
+            disabled={!canEdit}
+            choose={chooseLocation}
+          />
+          <DirectoryBreadcrumbs
+            note={{
+              spaceId: location.space_id,
+              categoryId: location.category_id,
+              parents: placement.tree
+                .trail(location)
+                .flatMap((n) => (n.note ? [n.note] : [])),
+              title: headerTitle,
+            }}
+            fallback={
+              <div className="truncate text-sm font-medium">{headerTitle}</div>
+            }
+          />
+        </div>
       </EditorHeaderSlot>
       <EditorHeaderSlot side="trailing">
         <div className="flex min-h-6 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1 text-xs text-muted-foreground">
@@ -531,6 +592,7 @@ function NoteEditor() {
           className="relative data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
         />
       </div>
+      {active && <Subnotes note={active} />}
     </section>
   )
 }

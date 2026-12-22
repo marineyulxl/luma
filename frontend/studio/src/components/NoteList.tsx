@@ -1,41 +1,57 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { FileText, SquarePen } from "lucide-react"
+import {
+  FileText,
+  FolderInput,
+  FolderMinus,
+  FolderOpen,
+  SquarePen,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { client } from "@/client/client.gen"
+import { ContentService } from "@/client"
 import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
+import { usePlacement } from "./placement/PlacementProvider"
 import "./NotePlaceholder.css"
-
-type NotePage = {
-  items: { id: string; title: string; updated_at: string; preview?: string }[]
-  next_cursor: string | null
-}
 
 export function useNoteSummaries({
   space,
   category,
   title,
   preview = false,
+  unassigned,
+  oldest,
   enabled = true,
 }: {
   space?: string
   category?: string
   title?: string
   preview?: boolean
+  oldest?: boolean
+  unassigned?: boolean
   enabled?: boolean
 } = {}) {
   const { user } = useAuth()
   return useInfiniteQuery({
-    queryKey: ["notes", user?.id, space, category, title, preview],
+    queryKey: [
+      "notes",
+      user?.id,
+      space,
+      category,
+      title,
+      preview,
+      unassigned,
+      oldest,
+    ],
     enabled: !!user && enabled,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) =>
       (
-        await client.get<{ 200: NotePage }, unknown, true>({
-          url: "/api/v1/contents",
+        await ContentService.listNotes({
           query: {
             space_id: space,
+            unassigned,
+            oldest_first: oldest || undefined,
             category_id: category,
             title,
             include_preview: preview || undefined,
@@ -57,6 +73,7 @@ export function NoteList({
   space,
   category,
   selected,
+  unassigned,
   onSelect,
   search = false,
 }: {
@@ -64,10 +81,12 @@ export function NoteList({
   space?: string
   category?: string
   selected?: string
+  unassigned?: boolean
   onSelect?: () => void
   search?: boolean
 }) {
   const { t, i18n } = useTranslation()
+  const { tree, drag, setTarget } = usePlacement()
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const yesterday = new Date(today)
@@ -107,7 +126,7 @@ export function NoteList({
           const group = period(edited)
           const name = note.title.trim() || t("note.untitled")
           return (
-            <li key={note.id}>
+            <li key={note.id} className="group/entry relative">
               {!search &&
                 (index === 0 ||
                   period(new Date(items[index - 1].updated_at)) !== group) && (
@@ -115,7 +134,16 @@ export function NoteList({
                 )}
               <Link
                 to="/"
-                search={{ note: note.id, space, category }}
+                search={{ note: note.id, space, category, unassigned }}
+                {...(!search ? drag.draggable(note) : {})}
+                onContextMenu={
+                  search
+                    ? undefined
+                    : (e) => {
+                        e.preventDefault()
+                        setTarget(note)
+                      }
+                }
                 aria-label={name}
                 data-selected={selected === note.id}
                 className="note-row"
@@ -154,7 +182,32 @@ export function NoteList({
                 {note.preview && (
                   <span className="note-preview">{note.preview}</span>
                 )}
+                {!search && (
+                  <span className="note-location">
+                    {note.space_id ? <FolderOpen /> : <FolderMinus />}
+                    <span className="truncate">
+                      {note.space_id
+                        ? tree.label(note) || t("spaces.loading")
+                        : [t("placement.loose"), tree.label(note)]
+                            .filter(Boolean)
+                            .join(" / ")}
+                    </span>
+                  </span>
+                )}
               </Link>
+              {!search && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute end-2 bottom-1.5 pointer-fine:opacity-0 group-hover/entry:opacity-100 group-focus-within/entry:opacity-100"
+                  aria-label={t("placement.moveNote", { name })}
+                  title={t("placement.move")}
+                  onClick={() => setTarget(note)}
+                >
+                  <FolderInput />
+                </Button>
+              )}
             </li>
           )
         })}

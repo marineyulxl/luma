@@ -16,6 +16,8 @@
 
 ## 迁移
 
+2026-12-22 的迁移 `f6c9a82db134` 在 `contents` 增加可空的 `parent_note_id`、默认值为 1 的正整数 `location_version`，以及按所有者和父笔记查询的索引。同账号复合外键限制父级，检查约束禁止自身引用。服务层在账号锁内校验目录和祖先关系。存量记录保留原空间及分类，初始父级为空。回退会丢失新增层级和位置版本，原有正文表及附件关联表不受影响。升级与回退在临时 schema 验证，本机开发库只执行升级。
+
 2026-12-07：空间与分类迁移 a2f7e9c4b610、认证迁移 e4b8c1d2a709 已在临时 schema 验证，并应用至本机 luma；Alembic check 无差异。目录字段见[目录字段扩展](DATABASE-TARGET.md#目录管理待实现变更)。auth_session 新增 last_refreshed_at（timestamptz、非空、默认 now()），存量会话保留原绝对到期时间。
 
 只维护 backend/alembic.ini 和 app/alembic。业务迁移 b4c8d2e6f901 接在模板 fe56fa70289e 后，新增 20 张业务表；不引入旧迁移链。

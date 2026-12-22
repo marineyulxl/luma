@@ -5,7 +5,7 @@
   "nav": {
     "records": "全部记录",
     "threads": "思考脉络",
-    "spaces": "空间",
+    "spaces": "我的空间",
     "import": "导入",
     "trash": "回收站",
     "settings": "设置",
@@ -15,7 +15,30 @@
     "collapseSidebar": "收起侧栏",
     "newNote": "新建笔记"
   },
+  "placement": {
+    "openNote": "打开笔记「{{name}}」",
+    "loose": "未归入空间",
+    "choose": "选择位置",
+    "move": "移动到",
+    "moved": "已移至「{{name}}」",
+    "removed": "已移出空间",
+    "done": "笔记位置已更新",
+    "undo": "撤销",
+    "undone": "已撤销移动",
+    "find": "搜索空间、分类或父笔记",
+    "results": "搜索结果",
+    "failed": "移动失败，请重试",
+    "close": "关闭",
+    "filter": "展开或收起筛选",
+    "sortAsc": "按最早编辑排序",
+    "sortDesc": "按最近编辑排序",
+    "moveNote": "移动「{{name}}」",
+    "newChild": "在「{{name}}」下新建笔记",
+    "children": "子笔记",
+    "noLoose": "所有笔记都已归入空间"
+  },
   "spaces": {
+    "spaceName": "空间名称",
     "newSpace": "新建空间",
     "newCategory": "新建分类",
     "childCategories": "子分类",
@@ -190,6 +213,9 @@
     }
   },
   "apiErrors": {
+    "location_conflict": "笔记位置已变更，请重新选择。",
+    "location_cycle": "不能移到自己或子笔记下。",
+
     "invalid_credentials": "账号或密码错误",
     "rate_limited": "请求过于频繁，请稍后重试",
     "inactive_user": "账号已停用",

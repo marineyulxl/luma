@@ -14,7 +14,12 @@ export function DirectoryBreadcrumbs({
   note,
 }: {
   fallback: ReactNode
-  note?: { spaceId?: string | null; categoryId?: string | null; title: string }
+  note?: {
+    spaceId?: string | null
+    categoryId?: string | null
+    parents?: { id: string; title: string }[]
+    title: string
+  }
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -48,7 +53,11 @@ export function DirectoryBreadcrumbs({
     enabled: Boolean(ownerId && spaceId && categoryId),
     queryFn: ({ signal }) => listCategories(spaceId, signal),
   })
-  if (!spaceId || !space.data || (categoryId && !categories.data))
+  if (
+    (spaceId && !space.data) ||
+    (!spaceId && !note?.parents?.length) ||
+    (categoryId && !categories.data)
+  )
     return fallback
 
   const trail: CategoryDetail[] = []
@@ -62,7 +71,7 @@ export function DirectoryBreadcrumbs({
   }
   if (categoryId && !trail.length) return fallback
   const current = trail[0] ?? space.data
-  const crumbs = [space.data, ...trail.reverse()]
+  const crumbs = space.data ? [space.data, ...trail.reverse()] : []
   return (
     <>
       <nav
@@ -84,12 +93,29 @@ export function DirectoryBreadcrumbs({
                 category: index ? crumb.id : undefined,
               }}
               aria-current={
-                !note && crumb.id === current.id ? "page" : undefined
+                !note && crumb.id === current?.id ? "page" : undefined
               }
               className="flex max-w-40 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-accent"
             >
               <DirectoryIcon icon={crumb.icon} ownerId={ownerId} />
               <span className="truncate">{crumb.name}</span>
+            </Link>
+          </div>
+        ))}
+        {note?.parents?.map((parent, i) => (
+          <div key={parent.id} className="flex shrink-0 items-center">
+            {(i > 0 || crumbs.length > 0) && (
+              <ChevronRight
+                aria-hidden
+                className="mx-1 size-3 text-muted-foreground"
+              />
+            )}
+            <Link
+              to="/"
+              search={{ note: parent.id }}
+              className="max-w-40 truncate rounded px-1.5 py-1 hover:bg-accent"
+            >
+              {parent.title || t("note.untitled")}
             </Link>
           </div>
         ))}
@@ -108,7 +134,7 @@ export function DirectoryBreadcrumbs({
           </>
         )}
       </nav>
-      {!note && (
+      {!note && current && (
         <LastEditedTime
           updatedAt={current.updated_at}
           className="ms-auto hidden shrink-0 text-xs text-muted-foreground lg:inline"

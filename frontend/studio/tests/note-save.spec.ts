@@ -871,3 +871,266 @@ test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主�
   await page.getByRole("link", { name: "新建笔记", exact: true }).click()
   await expect(body).toHaveText("")
 })
+
+test("整理笔记时保留原文、层级和身份，拖出空间后可撤销", async ({
+  page,
+}, testInfo) => {
+  const headers = await loginForNoteTest(page)
+  await openNewNote(page)
+  const title = page.getByRole("textbox", { name: "标题", exact: true })
+  const body = page.locator(".tiptap")
+  const path = page.getByRole("navigation", { name: "目录路径" })
+  const picker = page.locator(".place-picker")
+  const loose = page.getByRole("link", { name: "未归入空间", exact: true })
+  const row = (name: string) =>
+    page.locator(".notes-pane").getByRole("link", { name, exact: true })
+  const create = async (name: string, text: string) => {
+    const post = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/contents") && r.request().method() === "POST",
+    )
+    await title.fill(name)
+    await body.fill(text)
+    await page.keyboard.press("ControlOrMeta+s")
+    const response = await post
+    expect(response.status()).toBe(201)
+    return response.json()
+  }
+  await page.getByRole("button", { name: "选择位置" }).click()
+  await picker.getByRole("button", { name: "新建空间" }).click()
+  const inline = page.getByRole("form", { name: "新建空间" })
+  const field = inline.getByRole("textbox", { name: "名称" })
+  await expect(field).toBeFocused()
+  await field.fill("工作手记")
+  if (process.env.LUMA_VISUAL_CHECK)
+    await page.screenshot({
+      path: testInfo.outputPath("new-space.png"),
+      animations: "disabled",
+    })
+  await field.press("Enter")
+  await expect(path).toContainText("工作手记")
+  const root = await create("研究日志", "整理实验记录")
+  expect(root.space_id).toBeTruthy()
+  await page
+    .locator('[data-sidebar="sidebar"]')
+    .getByRole("button", { name: "在「研究日志」下新建笔记" })
+    .click()
+  await expect(title).toBeEmpty()
+  const child = await create("走访提纲", "先听用户讲")
+  expect(child.parent_note_id).toBe(root.id)
+  await expect(
+    page.getByRole("link", { name: "打开笔记「走访提纲」" }),
+  ).toBeVisible()
+  await expect(path).toContainText("研究日志")
+  if (process.env.LUMA_VISUAL_CHECK)
+    await page.screenshot({ path: testInfo.outputPath("tree.png") })
+  await page.getByRole("button", { name: "移动到", exact: true }).click()
+  await picker.getByRole("button", { name: "未归入空间" }).click()
+  await expect(row("走访提纲")).toContainText("未归入空间")
+  await body.fill("现场新增的内容")
+  await row("走访提纲").dragTo(
+    page.getByRole("link", { name: "打开笔记「研究日志」" }),
+  )
+  await expect(path).toContainText("研究日志")
+  await expect(body).toHaveText("现场新增的内容")
+  await page.keyboard.press("ControlOrMeta+s")
+  await row("研究日志").dragTo(loose)
+  await expect(row("走访提纲")).toContainText("未归入空间")
+  await page
+    .locator("[data-sonner-toast]")
+    .getByRole("button", { name: "撤销" })
+    .click()
+  await expect(row("走访提纲")).toContainText("工作手记 / 研究日志")
+  await page.reload()
+  await expect(body).toHaveText("现场新增的内容")
+  await expect(path).toContainText("研究日志")
+  await path.getByRole("link", { name: "研究日志" }).click()
+  await expect(body).toHaveText("整理实验记录")
+  await expect(
+    page
+      .getByRole("region", { name: "子笔记" })
+      .getByRole("link", { name: "走访提纲" }),
+  ).toBeVisible()
+  await row("研究日志").click({ button: "right" })
+  await expect(picker.getByRole("button", { name: "走访提纲" })).toHaveCount(0)
+  await picker.getByRole("button", { name: "未归入空间" }).click()
+  await expect(row("研究日志")).toContainText("未归入空间")
+  await loose.click()
+  await expect(row("走访提纲")).toBeVisible()
+  const result = await page.request.get(`${api}/api/v1/contents/${child.id}`, {
+    headers,
+  })
+  expect(await result.json()).toMatchObject({
+    parent_note_id: root.id,
+    space_id: null,
+    version: 2,
+  })
+})
+
+test("首次保存未返回时选择父笔记，不重复创建或覆盖继续输入的正文", async ({
+  page,
+}, testInfo) => {
+  const headers = await loginForNoteTest(page)
+  const space = await page.request.post(`${api}/api/v1/spaces`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), name: "旅行见闻" },
+  })
+  const sid = (await space.json()).id
+  const parent = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), title: "山间小径", space_id: sid },
+  })
+  const pid = (await parent.json()).id
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto(`/?draft=${crypto.randomUUID()}`)
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let count = 0
+  await page.route("**/api/v1/contents", async (route) => {
+    if (route.request().method() !== "POST") return route.continue()
+    count++
+    const response = await route.fetch()
+    await hold
+    await route.fulfill({ response })
+  })
+  const body = page.locator(".tiptap")
+  await body.fill("开始记录")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect.poll(() => count).toBe(1)
+  await body.fill("输入没有中断")
+  await page.getByRole("button", { name: "选择位置" }).click()
+  const search = page.locator(".place-picker").getByRole("searchbox")
+  await search.fill("山间小径")
+  if (process.env.LUMA_VISUAL_CHECK)
+    await page.screenshot({ path: testInfo.outputPath("mobile.png") })
+  await expect(page.locator(".place-option")).toContainText("山间小径")
+  const moved = page.waitForResponse(
+    (r) => r.url().endsWith("/location") && r.request().method() === "PATCH",
+  )
+  await search.press("Enter")
+  release()
+  const note = await (await moved).json()
+  expect(note).toMatchObject({ parent_note_id: pid, space_id: sid })
+  await expect(body).toHaveText("输入没有中断")
+  await expect
+    .poll(
+      async () =>
+        (
+          await (
+            await page.request.get(`${api}/api/v1/contents/${note.id}`, {
+              headers,
+            })
+          ).json()
+        ).version,
+    )
+    .toBe(2)
+  expect(count).toBe(1)
+  await page.reload()
+  await expect(body).toHaveText("输入没有中断")
+  await expect(
+    page.getByRole("navigation", { name: "目录路径" }),
+  ).toContainText("山间小径")
+})
+
+test("手机从笔记位置转到左侧新建空间，重名可更正并返回原文", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const name = "散步随记"
+  const space = await page.request.post(`${api}/api/v1/spaces`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), name },
+  })
+  expect(space.ok()).toBeTruthy()
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto(`/?draft=${crypto.randomUUID()}`)
+  const body = page.locator(".tiptap")
+  await body.fill("河边的银杏")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: "已保存" }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "选择位置" }).click()
+  await page
+    .locator(".place-picker")
+    .getByRole("button", { name: "新建空间" })
+    .click()
+  const form = page.getByRole("form", { name: "新建空间" })
+  const field = form.getByRole("textbox")
+  await expect(field).toBeFocused()
+  await field.fill(name)
+  await field.press("Enter")
+  await expect(form.getByRole("alert")).toContainText("已存在")
+  await expect(field).toHaveValue(name)
+  await field.fill("城市漫步")
+  await form.getByRole("button", { name: "保存", exact: true }).click()
+  await expect(form).toHaveCount(0)
+  await expect(
+    page.getByRole("navigation", { name: "目录路径" }),
+  ).toContainText("城市漫步")
+  await expect(body).toHaveText("河边的银杏")
+  await page.reload()
+  await expect(
+    page.getByRole("navigation", { name: "目录路径" }),
+  ).toContainText("城市漫步")
+})
+
+test("位置冲突后显示最新目录，保留输入，重选后可从未归入空间找回", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const createSpace = async (name: string) => {
+    const response = await page.request.post(`${api}/api/v1/spaces`, {
+      headers,
+      data: { name, request_id: crypto.randomUUID() },
+    })
+    expect(response.ok()).toBeTruthy()
+    return (await response.json()).id
+  }
+  const sid = await createSpace("外部整理")
+  await createSpace("计划归档")
+  const created = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: { title: "冲突保护", request_id: crypto.randomUUID() },
+  })
+  const note = await created.json()
+  await page.goto(`/?note=${note.id}`)
+  await expect(
+    page.getByRole("textbox", { name: "标题", exact: true }),
+  ).toHaveText("冲突保护")
+  const picker = page.locator(".place-picker")
+  await page.getByRole("button", { name: "选择位置" }).click()
+  await expect(picker.getByRole("button", { name: "计划归档" })).toBeVisible()
+  const remote = await page.request.patch(
+    `${api}/api/v1/contents/${note.id}/location`,
+    {
+      headers,
+      data: {
+        space_id: sid,
+        category_id: null,
+        parent_note_id: null,
+        expected_location_version: note.location_version,
+      },
+    },
+  )
+  expect(remote.ok()).toBeTruthy()
+  await page.keyboard.press("Escape")
+  const body = page.locator(".tiptap")
+  await body.fill("还在输入")
+  await page.getByRole("button", { name: "选择位置" }).click()
+  await picker.getByRole("button", { name: "计划归档" }).click()
+  await expect(page.getByText("笔记位置已变更，请重新选择。")).toBeVisible()
+  await expect(
+    page.getByRole("navigation", { name: "目录路径" }),
+  ).toContainText("外部整理")
+  await expect(body).toHaveText("还在输入")
+  await page.getByRole("button", { name: "移动到", exact: true }).click()
+  await picker.getByRole("button", { name: "未归入空间" }).click()
+  await expect(page.getByRole("button", { name: "选择位置" })).toBeVisible()
+  await page.getByRole("link", { name: "未归入空间", exact: true }).click()
+  await expect(
+    page.getByRole("link", { name: "冲突保护", exact: true }),
+  ).toContainText("还在输入")
+})

@@ -6,6 +6,8 @@
 
 现有接口包含账号密码登录（兼容旧邮箱）、刷新会话、退出登录、用户管理、密码恢复、示例 Item 管理，以及笔记、空间与分类、私有图片附件。Studio 的生成客户端位于 frontend/studio/src/client，按运行时 OpenAPI 重新生成。笔记接口的运行清单维护在[笔记规格](../specs/content.md#实现方案)。
 
+笔记目录使用 `GET /contents/outline` 读取当前账号的分类与笔记层级，`PATCH /contents/{content_id}/location` 校验独立的位置版本并移动整棵笔记子树。正文仍通过原笔记 PATCH 接口保存。列表支持未归入空间筛选与编辑时间排序。
+
 ## 灵脑目标接口
 
 原有 93 项业务接口及权限规则保留在 [灵脑目标 API 规格](API-TARGET.md)。api/openapi.json 同为旧目标规格快照，不能当作模板已实现接口，也不能直接用于覆盖 Studio 客户端。

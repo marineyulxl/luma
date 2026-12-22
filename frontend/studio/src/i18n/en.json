@@ -5,7 +5,7 @@
   "nav": {
     "records": "All records",
     "threads": "Thought threads",
-    "spaces": "Spaces",
+    "spaces": "My spaces",
     "import": "Import",
     "trash": "Trash",
     "settings": "Settings",
@@ -15,7 +15,30 @@
     "collapseSidebar": "Collapse sidebar",
     "newNote": "New note"
   },
+  "placement": {
+    "openNote": "Open note “{{name}}”",
+    "loose": "Outside spaces",
+    "choose": "Choose location",
+    "move": "Move to",
+    "moved": "Moved to “{{name}}”",
+    "removed": "Removed from space",
+    "done": "Location updated",
+    "undo": "Undo",
+    "undone": "Move undone",
+    "find": "Search spaces, categories or parent notes",
+    "results": "Results",
+    "failed": "Could not move note. Try again.",
+    "close": "Close",
+    "filter": "Toggle filters",
+    "sortAsc": "Oldest edits first",
+    "sortDesc": "Newest edits first",
+    "moveNote": "Move “{{name}}”",
+    "newChild": "New note under “{{name}}”",
+    "children": "Subnotes",
+    "noLoose": "All notes are in spaces"
+  },
   "spaces": {
+    "spaceName": "Space name",
     "newSpace": "New space",
     "newCategory": "New category",
     "childCategories": "Subcategories",
@@ -190,6 +213,9 @@
     }
   },
   "apiErrors": {
+    "location_conflict": "The note moved. Choose a location again.",
+    "location_cycle": "A note cannot be moved into itself or a descendant.",
+
     "invalid_credentials": "Incorrect username or password.",
     "rate_limited": "Too many requests. Try again later.",
     "inactive_user": "This account is inactive.",

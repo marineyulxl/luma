@@ -1,0 +1,199 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useRouterState, useSearch } from "@tanstack/react-router"
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+import { ContentService, type NoteNode } from "@/client"
+import { directoryKeys, listSpaces } from "@/components/Sidebar/directoryApi"
+import { useSidebar } from "@/components/ui/sidebar"
+import { getApiErrorMessage } from "@/utils"
+import {
+  buildOutline,
+  type Location,
+  locationKey,
+  locationOf,
+  outlineKey,
+} from "./outline"
+import { useNoteDrag } from "./useNoteDrag"
+import "./placement.css"
+
+function useController(ownerId: string, showNavigation: () => void) {
+  const { t } = useTranslation()
+  const cache = useQueryClient()
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const { isMobile, openMobile, setOpen, setOpenMobile } = useSidebar()
+  const href = useRouterState({ select: (s) => s.location.href })
+  const search = useSearch({ strict: false })
+  const [newSpace, setNewSpace] = useState<{
+    choose?: (loc: Location) => void
+    href: string
+  }>()
+  function startSpace(choose?: (loc: Location) => void) {
+    showNavigation()
+    if (isMobile) setOpenMobile(true)
+    else setOpen(true)
+    setNewSpace({ choose, href })
+  }
+  useEffect(() => {
+    if (newSpace && (href !== newSpace.href || (isMobile && !openMobile)))
+      setNewSpace(undefined)
+  }, [href, isMobile, openMobile, newSpace])
+  useEffect(() => {
+    if (isMobile && !openMobile) setExpanded(new Set())
+  }, [isMobile, openMobile])
+  const [target, setTarget] = useState<NoteNode>()
+  const [oldest, setOldest] = useState(false)
+  const [savedDraft, setSavedDraft] = useState<{ draft: string; id: string }>()
+  const activeId =
+    search.note ??
+    (search.draft === savedDraft?.draft ? savedDraft?.id : undefined)
+  const busy = useRef(false)
+  const [moving, setMoving] = useState(false)
+  const spaces = useQuery({
+    queryKey: directoryKeys.spaces(ownerId),
+    queryFn: ({ signal }) => listSpaces(signal),
+  })
+  const outline = useQuery({
+    queryKey: outlineKey(ownerId),
+    queryFn: async ({ signal }) =>
+      (await ContentService.outline({ signal })).data,
+  })
+  const tree = useMemo(
+    () => buildOutline(spaces.data ?? [], outline.data, t("note.untitled")),
+    [spaces.data, outline.data, t],
+  )
+  const active = activeId ? tree.notes.get(activeId) : undefined
+  const reveal = useCallback(
+    (to: Location) => {
+      const path = tree
+        .trail(to)
+        .map(
+          (n) => n.note?.id ?? n.location.category_id ?? n.location.space_id!,
+        )
+      if (to.space_id && !path.length) path.push(to.space_id)
+      setExpanded((prev) =>
+        path.every((id) => prev.has(id)) ? prev : new Set([...prev, ...path]),
+      )
+    },
+    [tree],
+  )
+  useEffect(() => {
+    if (!isMobile && active) reveal(active)
+  }, [active, isMobile, reveal])
+  async function move(note: NoteNode, to: Location, undo = false) {
+    if (busy.current || locationKey(note) === locationKey(to)) return
+    busy.current = true
+    setMoving(true)
+    try {
+      const { data } = await ContentService.move({
+        path: { content_id: note.id },
+        body: {
+          ...locationOf(to),
+          expected_location_version: note.location_version,
+        },
+      })
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["directory", ownerId] }),
+        cache.invalidateQueries({ queryKey: ["notes", ownerId] }),
+        cache.invalidateQueries({ queryKey: ["note", ownerId] }),
+      ])
+      reveal(to)
+      const destination = tree.label(to)
+      toast.success(
+        undo
+          ? t("placement.undone")
+          : !to.space_id
+            ? t("placement.removed")
+            : destination
+              ? t("placement.moved", { name: destination })
+              : t("placement.done"),
+        {
+          id: `note-move-${ownerId}`,
+          duration: 5500,
+          action: undo
+            ? undefined
+            : {
+                label: t("placement.undo"),
+                onClick: () => void move(data, locationOf(note), true),
+              },
+        },
+      )
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t("placement.failed")))
+      void cache.invalidateQueries({ queryKey: ["directory", ownerId] })
+      void cache.invalidateQueries({ queryKey: ["notes", ownerId] })
+    } finally {
+      busy.current = false
+      setMoving(false)
+    }
+  }
+  const drag = useNoteDrag(tree, move)
+  return {
+    ownerId,
+    startSpace,
+    newSpace,
+    closeSpace: () => {
+      if (isMobile && newSpace?.choose) setOpenMobile(false)
+      setNewSpace(undefined)
+    },
+    tree,
+    expanded,
+    setExpanded,
+    reveal,
+    move,
+    moving,
+    drag,
+    target,
+    setTarget,
+    oldest,
+    setOldest,
+    activeId,
+    active,
+    setSavedDraft,
+    loading: spaces.isPending || outline.isPending,
+    failed: spaces.isError || outline.isError,
+    reload: () => cache.invalidateQueries({ queryKey: ["directory", ownerId] }),
+  }
+}
+
+const Placement = createContext<ReturnType<typeof useController> | null>(null)
+export function usePlacement() {
+  const state = useContext(Placement)
+  if (!state) throw new Error("PlacementProvider missing")
+  return state
+}
+export function PlacementProvider({
+  ownerId,
+  children,
+  showNavigation,
+}: {
+  showNavigation: () => void
+  ownerId: string
+  children: ReactNode
+}) {
+  const state = useController(ownerId, showNavigation)
+  const { ghost } = state.drag
+  const { t } = useTranslation()
+  return (
+    <Placement value={state}>
+      {children}
+      {ghost && (
+        <div
+          className="placement-ghost"
+          style={{ left: ghost.x + 10, top: ghost.y + 10 }}
+        >
+          {ghost.note.title || t("note.untitled")}
+        </div>
+      )}
+    </Placement>
+  )
+}

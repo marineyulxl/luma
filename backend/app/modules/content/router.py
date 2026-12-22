@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.modules.content import service
+from app.api.schemas import ApiError
+from app.modules.content import placement, service
 from app.modules.content.models import Content, ContentBody
 from app.modules.content.schemas import (
     ContentCreate,
@@ -14,6 +15,9 @@ from app.modules.content.schemas import (
     ContentPage,
     ContentSummary,
     Document,
+    NoteMove,
+    NoteNode,
+    NoteOutline,
 )
 
 router = APIRouter(tags=["content"])
@@ -22,6 +26,18 @@ router = APIRouter(tags=["content"])
 @router.post("/contents", status_code=201, response_model_exclude_unset=True)
 def create(db: SessionDep, user: CurrentUser, body: ContentCreate) -> ContentDetail:
     return service.create(db, user.id, body)
+
+
+@router.get("/contents/outline")
+def outline(db: SessionDep, user: CurrentUser) -> NoteOutline:
+    return placement.outline(db, user.id)
+
+
+@router.patch("/contents/{content_id}/location")
+def move(
+    db: SessionDep, user: CurrentUser, content_id: UUID, body: NoteMove
+) -> NoteNode:
+    return placement.move(db, user.id, content_id, body)
 
 
 @router.get("/contents/{content_id}", response_model_exclude_unset=True)
@@ -35,23 +51,38 @@ def list_notes(
     user: CurrentUser,
     space_id: UUID | None = None,
     category_id: UUID | None = None,
+    unassigned: bool = False,
+    oldest_first: bool = False,
     offset: int = Query(0, ge=0),
     limit: int = Query(30, ge=1, le=100),
     include_preview: bool = False,
     title: str | None = Query(None, max_length=255),
 ) -> ContentPage:
-    service.location(db, user.id, space_id, category_id)
+    if unassigned and (space_id or category_id):
+        raise ApiError(422, "invalid_location", "未归入空间不能同时指定目录")
+    placement.check_directory(db, user.id, space_id, category_id)
     stmt = select(Content).where(
-        Content.owner_id == user.id, Content.deleted_at.is_(None)
+        Content.owner_id == user.id, col(Content.deleted_at).is_(None)
     )
+    if unassigned:
+        stmt = stmt.where(col(Content.space_id).is_(None))
+    if space_id:
+        stmt = stmt.where(col(Content.parent_note_id).is_(None))
     if category_id:
         stmt = stmt.where(Content.category_id == category_id)
     elif space_id:
-        stmt = stmt.where(Content.space_id == space_id, Content.category_id.is_(None))
+        stmt = stmt.where(
+            Content.space_id == space_id, col(Content.category_id).is_(None)
+        )
     if title and title.strip():
         stmt = stmt.where(col(Content.title).icontains(title.strip(), autoescape=True))
     rows = db.exec(
-        stmt.order_by(Content.updated_at.desc(), Content.id.desc())
+        stmt.order_by(
+            col(Content.updated_at).asc()
+            if oldest_first
+            else col(Content.updated_at).desc(),
+            col(Content.id).asc() if oldest_first else col(Content.id).desc(),
+        )
         .offset(offset)
         .limit(limit + 1)
     ).all()

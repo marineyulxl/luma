@@ -1,6 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router"
 import { ChevronRight, Ellipsis, Pencil, Plus, SquarePen } from "lucide-react"
 import {
   type ComponentType,
@@ -10,8 +10,10 @@ import {
   useState,
 } from "react"
 import { useTranslation } from "react-i18next"
-
 import type { CategoryDetail, SpaceDetail } from "@/client"
+import { NewChild, NoteBranches } from "@/components/placement/NoteBranches"
+import { outlineKey, unassigned } from "@/components/placement/outline"
+import { usePlacement } from "@/components/placement/PlacementProvider"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -67,6 +69,7 @@ function DirectoryMenuItems({
   onAdd: () => void
 }) {
   const { t } = useTranslation()
+  const [draft] = useState(() => crypto.randomUUID())
   const itemStyle =
     "flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
   return (
@@ -75,6 +78,7 @@ function DirectoryMenuItems({
         <Link
           to="/"
           search={{
+            draft,
             space: "space_id" in directory ? directory.space_id : directory.id,
             category: "space_id" in directory ? directory.id : undefined,
           }}
@@ -96,6 +100,14 @@ function DirectoryMenuItems({
   )
 }
 
+function directoryLocation(node: SpaceDetail | CategoryDetail) {
+  return {
+    space_id: "space_id" in node ? node.space_id : node.id,
+    category_id: "space_id" in node ? node.id : null,
+    parent_note_id: null,
+  }
+}
+
 function DirectoryRow({
   directory,
   ownerId,
@@ -114,6 +126,8 @@ function DirectoryRow({
   children?: ReactNode
 }) {
   const { t } = useTranslation()
+  const { drag, activeId } = usePlacement()
+  const location = directoryLocation(directory)
   const menu = useRef<HTMLButtonElement>(null)
   const { isMobile, setOpenMobile } = useSidebar()
   const navigate = useNavigate()
@@ -148,6 +162,7 @@ function DirectoryRow({
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>
           <div
+            {...drag.dropProps(location)}
             className="group/directory-row flex items-center"
             style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}
           >
@@ -170,7 +185,7 @@ function DirectoryRow({
             )}
             <SidebarMenuButton
               asChild
-              isActive={(category ?? space) === directory.id}
+              isActive={!activeId && (category ?? space) === directory.id}
               className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
             >
               <Link
@@ -187,6 +202,11 @@ function DirectoryRow({
                 {label}
               </Link>
             </SidebarMenuButton>
+            <NewChild
+              name={directory.name}
+              location={location}
+              className="size-10 shrink-0 md:size-7 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100"
+            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -215,7 +235,12 @@ function DirectoryRow({
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>
-      {expanded && children}
+      {expanded && (
+        <>
+          {children}
+          <NoteBranches location={location} depth={depth + 1} />
+        </>
+      )}
     </SidebarMenuItem>
   )
 }
@@ -230,6 +255,9 @@ function CategoryBranch({
   groups: Map<string | null, CategoryDetail[]>
   depth: number
 }) {
+  const hasNotes = usePlacement()
+    .tree.children(directoryLocation(category))
+    .some((node) => node.note)
   const children = groups.get(category.id) ?? []
   return (
     <DirectoryRow
@@ -237,7 +265,9 @@ function CategoryBranch({
       ownerId={tree.ownerId}
       depth={depth}
       expanded={tree.expanded.has(category.id)}
-      onToggle={children.length ? () => tree.toggle(category.id) : undefined}
+      onToggle={
+        children.length || hasNotes ? () => tree.toggle(category.id) : undefined
+      }
       onAdd={(trigger) =>
         tree.openEditor(
           {
@@ -343,7 +373,9 @@ function DirectoryStatus({
 export function DirectoryTree({ ownerId }: { ownerId: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const router = useRouter()
+  const { expanded, setExpanded, newSpace, startSpace, closeSpace } =
+    usePlacement()
   const [editor, setEditor] = useState<{
     target: DirectoryEditorTarget
     trigger: HTMLElement | null
@@ -369,7 +401,7 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
     <SidebarGroup className="px-3 group-data-[collapsible=icon]:hidden">
       <div className="flex items-center justify-between">
         <SidebarGroupLabel>{t("nav.spaces")}</SidebarGroupLabel>
-        {spaces.data?.length !== 0 && (
+        {!newSpace && spaces.data?.length !== 0 && (
           <Button
             type="button"
             variant="ghost"
@@ -377,7 +409,7 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
             className="size-10 md:size-7"
             aria-label={t("spaces.newSpace")}
             title={t("spaces.newSpace")}
-            onClick={(e) => tree.openEditor({ kind: "space" }, e.currentTarget)}
+            onClick={() => startSpace()}
           >
             <Plus />
           </Button>
@@ -391,15 +423,30 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
           {t("spaces.loadFailed")}
         </DirectoryStatus>
       )}
-      {spaces.data?.length === 0 && (
+      {!newSpace && spaces.data?.length === 0 && (
         <button
           type="button"
-          onClick={(e) => tree.openEditor({ kind: "space" }, e.currentTarget)}
+          onClick={() => startSpace()}
           className="space-create"
         >
           <Plus />
           {t("spaces.newSpace")}
         </button>
+      )}
+      {newSpace && (
+        <DirectoryEditor
+          target={{ kind: "space" }}
+          ownerId={ownerId}
+          returnFocus={null}
+          onClose={closeSpace}
+          onSaved={async (id) => {
+            await queryClient.invalidateQueries({
+              queryKey: directoryKeys.spaces(ownerId),
+            })
+            if (newSpace.href === router.state.location.href)
+              newSpace.choose?.({ ...unassigned, space_id: id })
+          }}
+        />
       )}
       <SidebarMenu>
         {spaces.data?.map((space) => (
@@ -414,6 +461,9 @@ export function DirectoryTree({ ownerId }: { ownerId: string }) {
           onClose={() => setEditor(undefined)}
           onSaved={async () => {
             const { target } = editor
+            void queryClient.invalidateQueries({
+              queryKey: outlineKey(ownerId),
+            })
             if (target.kind === "category") {
               if (!target.current) {
                 setExpanded(

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid slice">
+<title>一叶小舟驶过青山间的富春江</title>
+<defs>
+  <linearGradient id="air" x2="0" y2="1">
+    <stop stop-color="#a6cdd6"/><stop offset=".58" stop-color="#fff1d2"/><stop offset=".72" stop-color="#cee2d9"/><stop offset="1" stop-color="#72b2b8"/>
+  </linearGradient>
+  <linearGradient id="rock" x2=".1" y2="1">
+    <stop stop-color="#387a87"/><stop offset="1" stop-color="#82b2b0"/>
+  </linearGradient>
+  <filter id="grain"><feTurbulence baseFrequency=".54" numOctaves="3" stitchTiles="stitch"/></filter>
+  <path id="pine" d="M0 0l-8 22 4-3-8 16 6-2-10 18 14-5v11h4V46l13 6-10-20 6 4-8-18 5 5z"/>
+  <g id="trees"><use href="#pine" x="0" y="6"/><use href="#pine" x="12" y="-5"/><use href="#pine" x="30"/><use href="#pine" x="44" y="8"/></g>
+</defs>
+<path fill="url(#air)" d="M0 0h1200v340H0z"/>
+<circle cx="766" cy="96" r="37" fill="#fc9869"/>
+<path fill="#fef5da" opacity=".78" d="M360 92q125-12 161-1l148 3zm325 17 208-6-41 4 207 3-216 4zM67 58l143-9 107 11z"/>
+<path fill="#a6c6c3" d="M0 135L226 73l63 27 35-3 80 43 32-4 91 36 80-19 57-23 36 15 59 38 67-41 39-4 47-39 46-26 66 31 176 31v87H0z"/>
+<path fill="#82b0ae" d="M0 40l145 54 66-7 114 48 53 5 94 43 94 17 96-7 70-23 49 2 105-38 84-5 135-65 95-23v176H0z"/>
+<path fill="#548e99" d="M1200 23l-88 12-66 37-59 10-92 73-48 3-41 20-98 26-116 13 608 3z"/>
+<path fill="url(#rock)" d="M0 8l54 22 83 61 46 6 28 17 27 3 67 40 66 11 52 23 131 24 173 7H0z"/>
+<path fill="#347583" d="M1200 71l-112 70-42-2-71 49-92 28-76 10h393z"/>
+<g fill="#fff2d7" opacity=".86"><path d="M642 231h196l-115 4zm-121 26h227l-113 4zm186-12h135l-55 3zm10 30h87l-57 3zm-49 26h163l-97 3zm34 21h84l-58 2zM293 271h168l-74 3zm578-13h190l-87 3z"/></g>
+<path fill="#276271" d="M0 96l72 15 44 36 49 2 41 34 122 37 180 17L0 245Z"/>
+<g fill="#235764"><use href="#trees" transform="translate(71 99) scale(.7)"/><use href="#trees" transform="translate(192 166) scale(.55)"/><use href="#trees" transform="translate(317 201) scale(.4)"/></g>
+<path fill="#194c5a" d="M0 191l86 28 35-4 72 32 60 6 71 13 104 8-428 10zm1200-75-50 31-33 33-42 4-49 28-89 23-69 9 332 6z"/>
+<g fill="#143f49"><use href="#trees" transform="translate(21 126) scale(1.8)"/><use href="#trees" transform="translate(113 191) scale(.9)"/><use href="#trees" transform="translate(157 204) scale(.85)"/><use href="#trees" transform="translate(1100 129) scale(1.2)"/><use href="#trees" transform="translate(1013 186) scale(.65)"/></g>
+<path fill="#103843" d="M1200 203l-60 41-114 40-112 17-132 39h418zM0 257l120 42 175 41H0z"/>
+<g fill="#103843"><use href="#trees" transform="translate(1137 137) scale(2.3)"/><use href="#trees" transform="translate(1022 221) scale(1.2)"/><use href="#trees" transform="translate(943 262) scale(.8)"/></g>
+<g fill="#263f45"><path d="M552 278q43 7 100-2l-16 11h-65zM580 278q0-23 29-15 13 4 14 15z"/><path fill="#d28b4b" d="M589 277q2-20 19-14 10 3 12 14z"/><path d="M625 277l2-13h6l3 13zm-3-13 8-6 8 6z"/><path stroke="#263f45" stroke-width="2" d="M626 267l34 24"/></g>
+<path fill="#24525b" opacity=".46" d="M551 293l91-3-23 5zm30 9 38-4 10 3z"/>
+<path fill="none" stroke="#324b51" stroke-width="2.5" stroke-linecap="round" d="M550 86q10 0 14 6 6-10 15-10m13-18q8 0 13 5 3-8 11-9m-101 45q6 0 10 5 4-6 11-7"/>
+<path filter="url(#grain)" opacity=".15" d="M0 0h1200v340H0z"/>
+</svg>

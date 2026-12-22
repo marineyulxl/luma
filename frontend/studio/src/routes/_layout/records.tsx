@@ -21,6 +21,7 @@ import useAuth from "@/hooks/useAuth"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
 
 const searchSchema = z.object({
+  unassigned: z.boolean().optional().catch(undefined),
   space: z.uuid().optional().catch(undefined),
   category: z.uuid().optional().catch(undefined),
   edit: z.boolean().optional().catch(undefined),
@@ -65,6 +66,7 @@ function DirectoryDetails({
   const client = useQueryClient()
   const { edit, resume } = Route.useSearch()
   const { isMobile } = useSidebar()
+  const [draft] = useState(() => crypto.randomUUID())
   const titleText = useRef<HTMLSpanElement>(null)
   const [editingTitle, setEditingTitle] = useState(false)
   const iconLayer = useRef<HTMLDivElement>(null)
@@ -239,7 +241,7 @@ function DirectoryDetails({
             )}
           </h1>
           <Button asChild>
-            <Link to="/" search={{ space, category }}>
+            <Link to="/" search={{ space, category, draft }}>
               {t("nav.newNote")}
             </Link>
           </Button>

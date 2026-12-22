@@ -1,6 +1,9 @@
 import { Link as RouterLink, useRouterState } from "@tanstack/react-router"
-import type { LucideIcon } from "lucide-react"
+import { ChevronRight, FolderMinus, type LucideIcon } from "lucide-react"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
+import { unassigned } from "@/components/placement/outline"
+import { usePlacement } from "@/components/placement/PlacementProvider"
 
 import {
   SidebarGroup,
@@ -23,12 +26,16 @@ interface MainProps {
 }
 
 export function Main({ items }: MainProps) {
+  const { t } = useTranslation()
+  const { tree, drag, activeId, active } = usePlacement()
+  const [filters, setFilters] = useState(true)
   const [draft, setDraft] = useState(() => crypto.randomUUID())
   const { isMobile, setOpenMobile } = useSidebar()
   const { pathname, search } = useRouterState({
     select: (state) => state.location,
   })
 
+  const loose = !!search.unassigned && !active?.space_id
   const handleMenuClick = () => {
     if (isMobile) {
       setOpenMobile(false)
@@ -42,11 +49,11 @@ export function Main({ items }: MainProps) {
           {items.map((item) => {
             const isActive =
               item.path === "/records"
-                ? !search.space &&
-                  (pathname === "/records" ||
-                    (pathname === "/" && !!search.note))
+                ? !(active ? active.space_id : search.space) &&
+                  !loose &&
+                  (pathname === "/records" || (pathname === "/" && !!activeId))
                 : pathname === item.path &&
-                  (item.path !== "/" || (!search.note && !search.space))
+                  (item.path !== "/" || (!activeId && !search.space))
 
             return (
               <SidebarMenuItem key={item.path}>
@@ -69,6 +76,42 @@ export function Main({ items }: MainProps) {
                     <span>{item.title}</span>
                   </RouterLink>
                 </SidebarMenuButton>
+                {item.path === "/records" && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label={t("placement.filter")}
+                      aria-expanded={filters}
+                      className="absolute top-1 end-1 flex h-9 w-8 items-center justify-center rounded-md hover:bg-accent md:h-7 group-data-[collapsible=icon]:hidden"
+                      onClick={() => setFilters(!filters)}
+                    >
+                      <ChevronRight
+                        className={filters ? "size-4 rotate-90" : "size-4"}
+                      />
+                    </button>
+                    {(filters || !!drag.ghost) && (
+                      <SidebarMenuButton
+                        className="mt-1 h-9 ps-7 group-data-[collapsible=icon]:hidden"
+                        asChild
+                        isActive={loose}
+                      >
+                        <RouterLink
+                          to="/records"
+                          search={{ unassigned: true }}
+                          onClick={handleMenuClick}
+                          aria-label={t("placement.loose")}
+                          {...drag.dropProps(unassigned)}
+                        >
+                          <FolderMinus />
+                          {t("placement.loose")}
+                          <small className="ms-auto me-2 text-muted-foreground">
+                            {tree.loose}
+                          </small>
+                        </RouterLink>
+                      </SidebarMenuButton>
+                    )}
+                  </>
+                )}
               </SidebarMenuItem>
             )
           })}

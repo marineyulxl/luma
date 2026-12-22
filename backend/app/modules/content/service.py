@@ -8,19 +8,10 @@ from app.api.schemas import ApiError
 from app.core.time import get_datetime_utc
 from app.modules.attachments.models import Attachment, ContentAttachment
 from app.modules.attachments.service import IMAGE_MEDIA_TYPES
+from app.modules.content import placement
 from app.modules.content.models import Content, ContentBody
 from app.modules.content.schemas import ContentCreate, ContentDetail, Document
-from app.modules.organization.service import category_for, lock_owner, space_for
-
-
-def location(db, owner, space, category, lock=False):
-    if space:
-        space_for(db, owner, space, lock=lock)
-    if category:
-        row = category_for(db, owner, category, lock=lock)
-        if row.space_id != space:
-            raise ApiError(422, "invalid_location", "分类不属于指定空间")
-
+from app.modules.organization.service import lock_owner
 
 # Attachments inserted into the editable document have their own role; future
 # source-attachment roles must survive edits to the note body.
@@ -78,7 +69,7 @@ def detail(db: Session, owner: UUID, content_id: UUID) -> ContentDetail:
         select(Content).where(
             Content.id == content_id,
             Content.owner_id == owner,
-            Content.deleted_at.is_(None),
+            col(Content.deleted_at).is_(None),
         )
     ).first()
     if row is None:
@@ -88,14 +79,15 @@ def detail(db: Session, owner: UUID, content_id: UUID) -> ContentDetail:
             ContentBody.content_id == row.id, ContentBody.owner_id == owner
         )
     ).one()
+    document = Document.model_validate(body.body_json)
     return ContentDetail(
         **row.model_dump(
             include=set(ContentDetail.model_fields) & set(Content.model_fields)
         ),
         display_name=row.title or "未命名笔记",
-        body=body.body_json,
+        body=document,
         tag_ids=[],
-        attachment_ids=sorted(Document.model_validate(body.body_json).image_ids()),
+        attachment_ids=sorted(document.image_ids()),
     )
 
 
@@ -104,9 +96,11 @@ def create(db: Session, owner: UUID, body: ContentCreate):
         raise ApiError(
             422, "unsupported", "请将图片插入正文，暂不支持独立标签或附件关联"
         )
-    digest = hashlib.sha256(
-        json.dumps(body.model_dump(mode="json"), sort_keys=True).encode()
-    ).hexdigest()
+    payload = body.model_dump(mode="json")
+    # Preserve hashes created before nested notes were introduced.
+    if body.parent_note_id is None:
+        payload.pop("parent_note_id")
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     try:
         lock_owner(db, owner)
         existing = db.exec(
@@ -118,14 +112,21 @@ def create(db: Session, owner: UUID, body: ContentCreate):
             if existing.create_request_hash != digest:
                 raise ApiError(409, "request_conflict", "请求编号已被使用")
             return detail(db, owner, existing.id)
-        location(db, owner, body.space_id, body.category_id, True)
+        placement.check_target(db, owner, body)
+        now = get_datetime_utc()
         row = Content(
+            version=1,
+            location_version=1,
+            lifecycle_status="active",
+            created_at=now,
+            updated_at=now,
             owner_id=owner,
             create_request_id=body.request_id,
             create_request_hash=digest,
             title=body.title,
             space_id=body.space_id,
             category_id=body.category_id,
+            parent_note_id=body.parent_note_id,
             content_type=body.content_type,
         )
         db.add(row)
@@ -135,6 +136,8 @@ def create(db: Session, owner: UUID, body: ContentCreate):
         document = {**body.body.model_dump(exclude_unset=True), "type": "doc"}
         db.add(
             ContentBody(
+                schema_version=1,
+                updated_at=now,
                 owner_id=owner,
                 content_id=row.id,
                 body_json=document,
@@ -156,7 +159,7 @@ def update(db: Session, owner: UUID, content_id: UUID, body):
             .where(
                 Content.owner_id == owner,
                 Content.id == content_id,
-                Content.deleted_at.is_(None),
+                col(Content.deleted_at).is_(None),
             )
             .with_for_update()
         ).first()
