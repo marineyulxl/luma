@@ -62,7 +62,9 @@ function NewNote() {
   if (!search.note && !search.space && !search.draft) {
     const last = readLastStudioPage(user.id)
     if (last && "note" in last) {
-      return <Navigate replace to="/" search={{ ...last, resume: true }} />
+      return (
+        <Navigate replace to="/" search={{ note: last.note, resume: true }} />
+      )
     }
     return (
       <Navigate
@@ -82,7 +84,14 @@ function NewNote() {
 function NoteEditor() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { space, category, note, resume } = Route.useSearch()
+  const { space, category, note, resume, draft } = Route.useSearch()
+  // Read once per keyed editor. The first successful save must not remount
+  // a live editor while the user is still typing.
+  const [reopened] = useState(() => {
+    if (!user || !draft || note) return
+    const last = readLastStudioPage(user.id)
+    if (last && "note" in last && last.draft === draft) return last.note
+  })
   const cache = useQueryClient()
   const titleElement = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -296,7 +305,7 @@ function NoteEditor() {
       persisted.current = data
       cache.setQueryData(["note", user?.id, data.id], data)
       if (user && !editor.isDestroyed) {
-        rememberStudioPage(user.id, { note: data.id })
+        rememberStudioPage(user.id, { note: data.id, draft })
       }
       setUpdatedAt(data.updated_at)
       lastSaved.current = current ? serialized : JSON.stringify(submitted)
@@ -366,6 +375,8 @@ function NoteEditor() {
   const headerTitle =
     title.trim() || t(note || updatedAt ? "note.untitled" : "nav.newNote")
 
+  if (reopened)
+    return <Navigate replace to="/" search={{ note: reopened, resume: true }} />
   if (saved.isError) {
     const status = isAxiosError(saved.error)
       ? saved.error.response?.status

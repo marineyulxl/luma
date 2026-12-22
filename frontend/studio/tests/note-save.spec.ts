@@ -659,3 +659,45 @@ test.describe("表格快捷操作", () => {
     await expect(rows).toHaveCount(5)
   })
 })
+
+test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主动新建不串文", async ({
+  page,
+}) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/v1/contents", async (route) => {
+    if (route.request().method() === "POST") await gate
+    await route.continue()
+  })
+  const started = page.waitForRequest(
+    (req) => req.method() === "POST" && req.url().endsWith("/contents"),
+  )
+  const saved = page.waitForResponse(
+    (res) =>
+      res.request().method() === "PATCH" &&
+      res.url().includes("/api/v1/contents/") &&
+      res.ok(),
+  )
+  await body.fill("第一段")
+  await page.keyboard.press("ControlOrMeta+s")
+  await started
+  try {
+    await page.keyboard.press("End")
+    await page.keyboard.press("Enter")
+    await page.keyboard.insertText("第二段")
+  } finally {
+    release()
+  }
+  await saved
+  await expect(body.locator("p")).toHaveText(["第一段", "第二段"])
+  await page.reload()
+  await expect(page).toHaveURL(/note=/)
+  await expect(body.locator("p")).toHaveText(["第一段", "第二段"])
+  await page.getByRole("link", { name: "新建笔记", exact: true }).click()
+  await expect(body).toHaveText("")
+})

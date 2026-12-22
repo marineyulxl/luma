@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 const lastPageSchema = z.union([
-  z.object({ note: z.uuid() }),
+  z.object({ note: z.uuid(), draft: z.uuid().optional() }),
   z.object({ space: z.uuid(), category: z.uuid().optional() }),
 ])
 
