@@ -5,20 +5,13 @@ import {
   ChevronDown,
   Code,
   Ellipsis,
-  Heading1,
-  Heading2,
-  Heading3,
   ImagePlus,
   Italic,
   Link2,
   List,
   ListOrdered,
   ListTodo,
-  Minus,
-  Pilcrow,
-  Quote,
   Redo2,
-  SquareCode,
   Strikethrough,
   Underline,
   Undo2,
@@ -32,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { blockCommand, headingCommands, listCommands } from "./noteCommands"
 import "./NoteToolbar.css"
 
 export function NoteToolbar({
@@ -53,9 +47,9 @@ export function NoteToolbar({
       underline: e.isActive("underline"),
       strike: e.isActive("strike"),
       code: e.isActive("code"),
-      bullets: e.isActive("bulletList"),
-      numbers: e.isActive("orderedList"),
-      tasks: e.isActive("taskList"),
+      bulletList: e.isActive("bulletList"),
+      orderedList: e.isActive("orderedList"),
+      taskList: e.isActive("taskList"),
       inTable: e.isActive("table"),
       undo: e.can().undo(),
       redo: e.can().redo(),
@@ -86,26 +80,12 @@ export function NoteToolbar({
       key: "U",
     },
   ]
-  const lists = [
-    {
-      icon: List,
-      label: t("note.format.bullets"),
-      active: state.bullets,
-      action: () => chain().toggleBulletList().run(),
-    },
-    {
-      icon: ListOrdered,
-      label: t("note.format.numbers"),
-      active: state.numbers,
-      action: () => chain().toggleOrderedList().run(),
-    },
-    {
-      icon: ListTodo,
-      label: t("note.blocks.task"),
-      active: state.tasks,
-      action: () => chain().toggleTaskList().run(),
-    },
-  ]
+  const lists = listCommands.map((item) => ({
+    label: t(item.key),
+    icon: item.icon,
+    active: state[item.id],
+    action: () => item.run(chain()).run(),
+  }))
   const extra = [
     {
       icon: Strikethrough,
@@ -119,30 +99,21 @@ export function NoteToolbar({
       active: state.code,
       action: () => chain().toggleCode().run(),
     },
-    {
-      icon: Quote,
-      label: t("note.format.quote"),
-      action: () => chain().toggleBlockquote().run(),
-    },
-    {
-      icon: SquareCode,
-      label: t("note.format.codeBlock"),
-      action: () => chain().toggleCodeBlock().run(),
-    },
-    {
-      icon: Minus,
-      label: t("note.format.divider"),
-      action: () => chain().setHorizontalRule().run(),
-    },
+    ...(["blockquote", "codeBlock", "horizontalRule"] as const).map((id) => {
+      const item = blockCommand(id)
+      return {
+        icon: item.icon,
+        label: t(item.key),
+        action: () => item.run(chain()).run(),
+        active: undefined,
+      }
+    }),
     { icon: ImagePlus, label: t("note.blocks.image"), action: image },
     { icon: Link2, label: t("note.blocks.link"), action: link },
   ]
-  const headings = [
-    t("workspace.paragraph"),
-    t("note.format.heading1"),
-    t("note.format.heading2"),
-    t("note.format.heading3"),
-  ]
+  const headings = headingCommands.map((item) =>
+    item.id === "paragraph" ? t("workspace.paragraph") : t(item.key),
+  )
   const level = state.heading ?? 0
   return (
     <fieldset
@@ -163,16 +134,10 @@ export function NoteToolbar({
           align="start"
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
-          {[Pilcrow, Heading1, Heading2, Heading3].map((Icon, i) => (
+          {headingCommands.map(({ icon: Icon, id }, i) => (
             <DropdownMenuItem
-              key={headings[i]}
-              onSelect={() =>
-                i
-                  ? chain()
-                      .setHeading({ level: i as 1 | 2 | 3 })
-                      .run()
-                  : chain().setParagraph().run()
-              }
+              key={id}
+              onSelect={() => blockCommand(id).run(chain()).run()}
             >
               <Icon />
               {headings[i]}
@@ -202,9 +167,9 @@ export function NoteToolbar({
           title={t("workspace.lists")}
           aria-pressed={lists.some((x) => x.active)}
         >
-          {state.numbers ? (
+          {state.orderedList ? (
             <ListOrdered />
-          ) : state.tasks ? (
+          ) : state.taskList ? (
             <ListTodo />
           ) : (
             <List />

@@ -1,169 +1,16 @@
 import { shift } from "@floating-ui/dom"
 import * as ScrollArea from "@radix-ui/react-scroll-area"
 import { PluginKey } from "@tiptap/pm/state"
-import { type ChainedCommands, Extension, ReactRenderer } from "@tiptap/react"
+import { Extension, ReactRenderer } from "@tiptap/react"
 import Suggestion, {
   exitSuggestion,
   type SuggestionProps,
 } from "@tiptap/suggestion"
-import i18n, { type ParseKeys } from "i18next"
-import {
-  Code2,
-  Heading1,
-  Heading2,
-  Heading3,
-  ImagePlus,
-  Info,
-  Link2,
-  List,
-  ListOrdered,
-  ListTodo,
-  ListTree,
-  type LucideIcon,
-  Minus,
-  PanelTop,
-  Pilcrow,
-  Quote,
-  Table2,
-} from "lucide-react"
+import i18n from "i18next"
 import { Fragment } from "react"
+import { commands, type Item } from "./noteCommands"
 import "./NoteSlashMenu.css"
 
-export const noteTableOptions = { rows: 3, cols: 2, withHeaderRow: true }
-
-const commands = [
-  {
-    group: "basic",
-    key: "note.slash.paragraph",
-    search: "text paragraph",
-    icon: Pilcrow,
-    run: (chain) => chain.setParagraph(),
-  },
-  {
-    group: "basic",
-    key: "note.format.heading1",
-    search: "h1 heading 标题",
-    icon: Heading1,
-    hint: "#",
-    run: (chain) => chain.setHeading({ level: 1 }),
-  },
-  {
-    group: "basic",
-    key: "note.format.heading2",
-    search: "h2 heading 标题",
-    icon: Heading2,
-    hint: "##",
-    run: (chain) => chain.setHeading({ level: 2 }),
-  },
-  {
-    group: "basic",
-    key: "note.format.heading3",
-    search: "h3 heading 标题",
-    icon: Heading3,
-    hint: "###",
-    run: (chain) => chain.setHeading({ level: 3 }),
-  },
-  {
-    group: "basic",
-    key: "note.format.bullets",
-    search: "bullet list 列表",
-    icon: List,
-    hint: "-",
-    run: (chain) => chain.toggleBulletList(),
-  },
-  {
-    group: "basic",
-    key: "note.format.numbers",
-    search: "number ordered list 列表",
-    icon: ListOrdered,
-    hint: "1.",
-    run: (chain) => chain.toggleOrderedList(),
-  },
-  {
-    group: "basic",
-    key: "note.blocks.task",
-    search: "todo task check 待办",
-    icon: ListTodo,
-    run: (chain) => chain.toggleTaskList(),
-  },
-  {
-    group: "basic",
-    key: "note.blocks.fold",
-    search: "toggle details 折叠",
-    icon: PanelTop,
-    run: (chain) => chain.setDetails(),
-  },
-  {
-    group: "basic",
-    key: "note.format.quote",
-    search: "quote blockquote 引用",
-    icon: Quote,
-    hint: ">",
-    run: (chain) => chain.toggleBlockquote(),
-  },
-  {
-    group: "basic",
-    key: "note.blocks.callout",
-    search: "callout hint 提示",
-    icon: Info,
-    run: (chain) => chain.wrapIn("callout"),
-  },
-  {
-    group: "basic",
-    key: "note.format.divider",
-    search: "divider line 分隔",
-    icon: Minus,
-    hint: "---",
-    run: (chain) => chain.setHorizontalRule(),
-  },
-  {
-    group: "basic",
-    key: "note.table.insert",
-    search: "table grid 表格",
-    icon: Table2,
-    run: (chain) => chain.insertTable(noteTableOptions),
-  },
-  {
-    group: "media",
-    key: "note.blocks.image",
-    search: "image photo 图片 截图",
-    icon: ImagePlus,
-    action: "image",
-  },
-  {
-    group: "advanced",
-    key: "note.format.codeBlock",
-    search: "code 代码",
-    icon: Code2,
-    hint: "```",
-    run: (chain) => chain.toggleCodeBlock(),
-  },
-  {
-    group: "advanced",
-    key: "note.blocks.outline",
-    search: "toc outline contents 目录",
-    icon: ListTree,
-    run: (chain) => chain.insertContent({ type: "noteToc" }),
-  },
-  {
-    group: "advanced",
-    key: "note.blocks.link",
-    search: "link note 链接 关联",
-    icon: Link2,
-    action: "link",
-  },
-] satisfies ({
-  key: ParseKeys
-  group: "basic" | "media" | "advanced"
-  search: string
-  icon: LucideIcon
-  hint?: string
-} & (
-  | { run: (chain: ChainedCommands) => ChainedCommands }
-  | { action: "image" | "link" }
-))[]
-
-type Item = (typeof commands)[number]
 type MenuProps = SuggestionProps<Item, Item> & {
   selected: number
   select: (index: number) => void
@@ -217,7 +64,7 @@ function SlashMenu({ items, command, selected, select, dismiss }: MenuProps) {
                       <span className="min-w-0 flex-1 truncate">
                         {i18n.t(item.key)}
                       </span>
-                      {item.hint && (
+                      {"hint" in item && (
                         <kbd
                           aria-hidden
                           className="shrink-0 font-mono text-xs text-muted-foreground"
@@ -291,7 +138,7 @@ export const NoteSlashMenu = Extension.create<{
           )
         },
         command: ({ editor, range, props }) => {
-          if (props.action) {
+          if ("action" in props) {
             editor.commands.deleteRange(range)
             this.options.onAction(props.action)
             return

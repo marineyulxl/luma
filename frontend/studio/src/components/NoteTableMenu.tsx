@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/react"
 import { Table2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { noteTableOptions } from "@/components/NoteSlashMenu"
+import { blockCommand } from "@/components/noteCommands"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -41,7 +41,7 @@ export function NoteTableMenu({
         <DropdownMenuItem
           disabled={inTable}
           onSelect={() =>
-            editor.chain().focus().insertTable(noteTableOptions).run()
+            blockCommand("table").run(editor.chain().focus()).run()
           }
         >
           {t("note.table.insert")}
