@@ -87,6 +87,23 @@
     "title": "标题",
     "body": "写下此刻的想法……",
     "headingPlaceholder": "标题 {{level}}",
+    "blockMenu": {
+      "menu": "块操作",
+      "handle": "拖动调整顺序，点击打开块操作",
+      "convert": "转化为",
+      "add": "在下方添加",
+      "duplicate": "创建副本",
+      "copy": "复制",
+      "cut": "剪切",
+      "remove": "删除",
+      "indent": "缩进",
+      "more": "增加缩进",
+      "less": "减少缩进",
+      "clipboard": "无法写入剪贴板，原文已保留",
+      "copied": "已复制到剪贴板",
+      "up": "上移",
+      "down": "下移"
+    },
     "blocks": {
       "task": "待办列表",
       "fold": "折叠块",

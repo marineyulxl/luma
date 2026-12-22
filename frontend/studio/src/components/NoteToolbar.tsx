@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Code,
   Ellipsis,
+  GripVertical,
   ImagePlus,
   Italic,
   Link2,
@@ -16,6 +17,7 @@ import {
   Underline,
   Undo2,
 } from "lucide-react"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { NoteTableMenu } from "@/components/NoteTableMenu"
 import {
@@ -25,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { NoteBlockMenu } from "./NoteBlockMenu"
 import { blockCommand, headingCommands, listCommands } from "./noteCommands"
 import "./NoteToolbar.css"
 
@@ -38,6 +41,7 @@ export function NoteToolbar({
   link: () => void
 }) {
   const { t } = useTranslation()
+  const showBlocks = useRef<() => void>(null)
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -116,130 +120,142 @@ export function NoteToolbar({
   )
   const level = state.heading ?? 0
   return (
-    <fieldset
-      className="format-strip"
-      data-in-table={state.inTable}
-      aria-label={t("workspace.toolbar")}
-    >
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className="style-picker"
-          aria-label={t("workspace.textStyle")}
-          title={t("workspace.textStyle")}
-        >
-          {headings[level] ?? `H${level}`}
-          <ChevronDown className="size-3" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          onCloseAutoFocus={(e) => e.preventDefault()}
-        >
-          {headingCommands.map(({ icon: Icon, id }, i) => (
+    <>
+      <fieldset
+        className="format-strip"
+        data-in-table={state.inTable}
+        aria-label={t("workspace.toolbar")}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="style-picker"
+            aria-label={t("workspace.textStyle")}
+            title={t("workspace.textStyle")}
+          >
+            {headings[level] ?? `H${level}`}
+            <ChevronDown className="size-3" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            onCloseAutoFocus={(e) => e.preventDefault()}
+          >
+            {headingCommands.map(({ icon: Icon, id }, i) => (
+              <DropdownMenuItem
+                key={id}
+                onSelect={() => blockCommand(id).run(chain()).run()}
+              >
+                <Icon />
+                {headings[i]}
+                {level === i && <Check className="ms-auto" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="format-rule" />
+        {emphasis.map(({ icon: Icon, label, active, action, key }) => (
+          <button
+            key={label}
+            type="button"
+            aria-label={label}
+            title={`${label}  ${mod}${key}`}
+            aria-pressed={active}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={action}
+          >
+            <Icon />
+          </button>
+        ))}
+        <span className="format-rule" />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={t("workspace.lists")}
+            title={t("workspace.lists")}
+            aria-pressed={lists.some((x) => x.active)}
+          >
+            {state.orderedList ? (
+              <ListOrdered />
+            ) : state.taskList ? (
+              <ListTodo />
+            ) : (
+              <List />
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+            {lists.map(({ icon: Icon, label, active, action }) => (
+              <DropdownMenuItem key={label} onSelect={action}>
+                <Icon />
+                {label}
+                {active && <Check className="ms-auto" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <NoteTableMenu editor={editor} inTable={state.inTable} />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={t("workspace.more")}
+            title={t("workspace.more")}
+          >
+            <Ellipsis />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+            <DropdownMenuItem onSelect={() => showBlocks.current?.()}>
+              <GripVertical />
+              {t("note.blockMenu.menu")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {extra.map(({ icon: Icon, label, action, active }) => (
+              <DropdownMenuItem key={label} onSelect={action}>
+                <Icon />
+                {label}
+                {active && <Check className="ms-auto" />}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
             <DropdownMenuItem
-              key={id}
-              onSelect={() => blockCommand(id).run(chain()).run()}
+              disabled={!state.undo}
+              onSelect={() => chain().undo().run()}
             >
-              <Icon />
-              {headings[i]}
-              {level === i && <Check className="ms-auto" />}
+              <Undo2 />
+              {t("note.format.undo")}
             </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <span className="format-rule" />
-      {emphasis.map(({ icon: Icon, label, active, action, key }) => (
-        <button
-          key={label}
-          type="button"
-          aria-label={label}
-          title={`${label}  ${mod}${key}`}
-          aria-pressed={active}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={action}
-        >
-          <Icon />
-        </button>
-      ))}
-      <span className="format-rule" />
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("workspace.lists")}
-          title={t("workspace.lists")}
-          aria-pressed={lists.some((x) => x.active)}
-        >
-          {state.orderedList ? (
-            <ListOrdered />
-          ) : state.taskList ? (
-            <ListTodo />
-          ) : (
-            <List />
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
-          {lists.map(({ icon: Icon, label, active, action }) => (
-            <DropdownMenuItem key={label} onSelect={action}>
-              <Icon />
-              {label}
-              {active && <Check className="ms-auto" />}
+            <DropdownMenuItem
+              disabled={!state.redo}
+              onSelect={() => chain().redo().run()}
+            >
+              <Redo2 />
+              {t("note.format.redo")}
             </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <NoteTableMenu editor={editor} inTable={state.inTable} />
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("workspace.more")}
-          title={t("workspace.more")}
-        >
-          <Ellipsis />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
-          {extra.map(({ icon: Icon, label, action, active }) => (
-            <DropdownMenuItem key={label} onSelect={action}>
-              <Icon />
-              {label}
-              {active && <Check className="ms-auto" />}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="format-history">
+          <button
+            type="button"
+            title={t("note.format.undo")}
+            aria-label={t("note.format.undo")}
             disabled={!state.undo}
-            onSelect={() => chain().undo().run()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => chain().undo().run()}
           >
             <Undo2 />
-            {t("note.format.undo")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
+          </button>
+          <button
+            type="button"
+            title={t("note.format.redo")}
+            aria-label={t("note.format.redo")}
             disabled={!state.redo}
-            onSelect={() => chain().redo().run()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => chain().redo().run()}
           >
             <Redo2 />
-            {t("note.format.redo")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <div className="format-history">
-        <button
-          type="button"
-          title={t("note.format.undo")}
-          aria-label={t("note.format.undo")}
-          disabled={!state.undo}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => chain().undo().run()}
-        >
-          <Undo2 />
-        </button>
-        <button
-          type="button"
-          title={t("note.format.redo")}
-          aria-label={t("note.format.redo")}
-          disabled={!state.redo}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => chain().redo().run()}
-        >
-          <Redo2 />
-        </button>
-      </div>
-    </fieldset>
+          </button>
+        </div>
+      </fieldset>
+      <NoteBlockMenu
+        editor={editor}
+        ref={showBlocks}
+        external={(action) => (action === "image" ? image() : link())}
+      />
+    </>
   )
 }

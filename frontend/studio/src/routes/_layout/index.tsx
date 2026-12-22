@@ -25,6 +25,7 @@ import { NoteLinkDialog } from "@/components/NoteLinkDialog"
 import { NoteSlashMenu } from "@/components/NoteSlashMenu"
 import { NoteTableView } from "@/components/NoteTableView"
 import { NoteToolbar } from "@/components/NoteToolbar"
+import { NoteBlockStyle } from "@/components/noteBlockActions"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
 import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
@@ -117,7 +118,15 @@ function NoteEditor() {
     editable: !note,
     onUpdate: () => setRevision((value) => value + 1),
     extensions: [
-      StarterKit.configure({ codeBlock: false }),
+      StarterKit.configure({
+        codeBlock: false,
+        dropcursor: {
+          color: "var(--studio-blue)",
+          width: 3,
+          class: "note-block-drop",
+        },
+      }),
+      NoteBlockStyle,
       NoteCodeBlock,
       NoteSlashMenu.configure({
         onAction: (action) => {
@@ -519,7 +528,7 @@ function NoteEditor() {
               "--note-placeholder": JSON.stringify(t("note.body")),
             } as CSSProperties
           }
-          className="data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
+          className="relative data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
         />
       </div>
     </section>

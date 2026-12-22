@@ -660,6 +660,176 @@ test.describe("表格快捷操作", () => {
   })
 })
 
+async function openBlockTest(page: Page) {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.keyboard.insertText("河岸")
+  await page.keyboard.press("Enter")
+  await page.keyboard.insertText("拱桥")
+  await page.keyboard.press("Enter")
+  await page.keyboard.insertText("落日")
+  const grip = page.getByRole("button", { name: "块操作", exact: true })
+  const item = (name: string) =>
+    page.getByRole("menuitem", { name, exact: true })
+  const menu = async (index: number) => {
+    await body.locator(":scope > *").nth(index).hover()
+    await grip.click()
+    await expect(body.locator(".note-block-active")).toHaveCount(1)
+  }
+  return { body, grip, menu, item }
+}
+
+test("块菜单以悬停段落为目标，转换、缩进和插入后可重开", async ({
+  page,
+}, testInfo) => {
+  const { body, menu, item } = await openBlockTest(page)
+  await menu(1)
+  await expect(body.locator(".note-block-active")).toHaveText("拱桥")
+  await item("转化为").hover()
+  await expect(item("二级标题")).toBeVisible()
+  await page.screenshot({
+    path: testInfo.outputPath("blocks-round1.png"),
+    animations: "disabled",
+  })
+  await item("二级标题").click()
+  await expect(body.locator("h2")).toHaveText("拱桥")
+  await menu(1)
+  await item("缩进").hover()
+  await item("增加缩进").click()
+  await expect(body.locator("h2")).toHaveAttribute("data-indent", "1")
+  await body.locator("h2").hover()
+  await page.getByRole("button", { name: "在下方添加", exact: true }).click()
+  await item("待办列表").click()
+  await page.keyboard.insertText("买咖啡")
+  await expect(body.locator("li p")).toHaveText("买咖啡")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(body.locator("h2")).toHaveText("拱桥")
+  await expect(body.locator("h2")).toHaveAttribute("data-indent", "1")
+  await expect(body.locator("li p")).toHaveText("买咖啡")
+})
+
+test("块菜单复制、剪切、删除及撤销，剪贴板拒绝时保留原文", async ({ page }) => {
+  const { body, menu, item } = await openBlockTest(page)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        write: async ([data]: ClipboardItem[]) => {
+          document.body.dataset.clipboard = await (
+            await data.getType("text/html")
+          ).text()
+        },
+      },
+    })
+  })
+  await menu(0)
+  await item("复制").click()
+  await expect(page.locator("body")).toHaveAttribute("data-clipboard", /河岸/)
+  await menu(1)
+  await item("剪切").click()
+  await expect(body.locator("p")).toHaveText(["河岸", "落日"])
+  await expect(page.locator("body")).toHaveAttribute("data-clipboard", /拱桥/)
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(body.locator("p")).toHaveText(["河岸", "拱桥", "落日"])
+  await menu(1)
+  await item("创建副本").click()
+  await expect(body.locator("p")).toHaveText(["河岸", "拱桥", "拱桥", "落日"])
+  await menu(2)
+  await item("删除").click()
+  await expect(body.locator("p")).toHaveText(["河岸", "拱桥", "落日"])
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined })
+  })
+  await menu(0)
+  await item("剪切").click()
+  await expect(
+    page.getByText("无法写入剪贴板，原文已保留").first(),
+  ).toBeVisible()
+  await expect(body.locator("p")).toHaveText(["河岸", "拱桥", "落日"])
+})
+
+test("块手柄拖拽显示落点，移动整段并可撤销", async ({ page }) => {
+  const { body, grip } = await openBlockTest(page)
+  await body.locator("p").first().hover()
+  await expect(grip).toBeVisible()
+  const dest = await body.locator("p").last().boundingBox()
+  if (!dest) throw new Error("Missing drag target")
+  await grip.hover()
+  await page.mouse.down()
+  await page.mouse.move(dest.x + 30, dest.y + dest.height + 4, { steps: 12 })
+  await page.mouse.move(dest.x + 32, dest.y + dest.height + 5)
+  await expect(page.locator(".note-block-drop")).toBeVisible()
+  await page.mouse.up()
+  await expect(body.locator("p")).toHaveText(["拱桥", "落日", "河岸"])
+  await body.click()
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(body.locator("p")).toHaveText(["河岸", "拱桥", "落日"])
+})
+
+test("窄屏通过更多格式或键盘打开块菜单", async ({ page }, testInfo) => {
+  const { body, item } = await openBlockTest(page)
+  await page.setViewportSize({ width: 360, height: 720 })
+  await page.keyboard.press("Shift+F10")
+  await item("上移").click()
+  await expect(body.locator("p")).toHaveText(["河岸", "落日", "拱桥"])
+  await page.getByRole("button", { name: "更多格式" }).click()
+  await item("块操作").click()
+  await item("在下方添加").click()
+  await expect(item("引用")).toBeVisible()
+  await page.screenshot({
+    path: testInfo.outputPath("blocks-narrow.png"),
+    animations: "disabled",
+  })
+  await expect(item("引用")).toBeInViewport({ ratio: 1 })
+  await item("引用").click()
+  await page.keyboard.insertText("晚风")
+  await expect(body.locator("blockquote")).toHaveText("晚风")
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(360)
+})
+
+test("深色英文块菜单可连续切换类型且表格作为整体操作", async ({ page }) => {
+  const { body } = await openBlockTest(page)
+  await page.getByRole("button", { name: "EN", exact: true }).click()
+  await page.evaluate(() => document.documentElement.classList.add("dark"))
+  const action = (name: string) =>
+    page.getByRole("menuitem", { name, exact: true })
+  const grip = page.getByRole("button", { name: "Block actions", exact: true })
+  for (const [label, selector] of [
+    ["Quote", "blockquote"],
+    ["Bullet list", "ul"],
+    ["Callout", "aside"],
+    ["Toggle block", "summary"],
+    ["Heading 6", "h6"],
+    ["Code block", "pre"],
+    ["Paragraph", "p"],
+  ] as const) {
+    await body.locator(":scope > *").nth(1).hover()
+    await grip.click()
+    await action("Turn into").hover()
+    await action(label).click()
+    await expect(
+      body.locator(selector).filter({ hasText: "拱桥" }),
+    ).toBeVisible()
+  }
+  await body.locator("p").nth(1).hover()
+  await page.getByRole("button", { name: "Add below", exact: true }).click()
+  await action("Insert table").click()
+  await expect(body.locator("tr")).toHaveCount(3)
+  await body.locator("th").first().hover()
+  await grip.click()
+  await expect(action("Turn into")).toHaveCount(0)
+  await action("Move up").click()
+  await expect(body.locator(":scope > *").nth(1).locator("table")).toBeVisible()
+})
+
 test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主动新建不串文", async ({
   page,
 }) => {

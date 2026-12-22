@@ -87,6 +87,23 @@
     "title": "Title",
     "body": "Start writing…",
     "headingPlaceholder": "Heading {{level}}",
+    "blockMenu": {
+      "menu": "Block actions",
+      "handle": "Drag to reorder or click for block actions",
+      "convert": "Turn into",
+      "add": "Add below",
+      "duplicate": "Duplicate",
+      "copy": "Copy",
+      "cut": "Cut",
+      "remove": "Delete",
+      "indent": "Indentation",
+      "more": "Indent",
+      "less": "Outdent",
+      "clipboard": "Clipboard unavailable. The original block was kept.",
+      "copied": "Copied to clipboard",
+      "up": "Move up",
+      "down": "Move down"
+    },
     "blocks": {
       "task": "To-do list",
       "fold": "Toggle block",

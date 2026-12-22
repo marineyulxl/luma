@@ -1,0 +1,159 @@
+.note-grip {
+  display: flex;
+  align-items: center;
+  color: var(--studio-subtle);
+  padding: 1px 4px 0 0;
+}
+.note-grip button {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.note-grip button:last-child {
+  cursor: grab;
+}
+.note-grip button:active {
+  cursor: grabbing;
+}
+.note-grip svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.85;
+}
+.note-grip button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--studio-ink);
+  background: color-mix(in srgb, var(--studio-subtle) 13%, transparent);
+}
+.note-grip[data-dragging="true"] {
+  opacity: 0;
+}
+.note-editor .tiptap > .note-block-active {
+  border-radius: 6px;
+  background-color: color-mix(
+    in srgb,
+    var(--studio-selection) 68%,
+    transparent
+  );
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--studio-selection) 68%, transparent);
+}
+.note-editor .tiptap > :is(h4, h5, h6) {
+  font-weight: 600;
+  margin: 0.75em 0 0.25em;
+}
+.note-editor .tiptap > h4 {
+  font-size: 1.0625em;
+}
+.note-editor .tiptap > h6 {
+  color: var(--studio-subtle);
+}
+.note-block-drop {
+  border-radius: 3px;
+  pointer-events: none;
+}
+.note-block-drop::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: -2px;
+  border-radius: 50%;
+  background: inherit;
+}
+.note-block-surface[role="menu"] {
+  min-width: 174px;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  max-height: min(
+    var(--radix-dropdown-menu-content-available-height, 85dvh),
+    85dvh
+  );
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow:
+    0 4px 8px #11182709,
+    0 12px 35px #1118271a;
+  overscroll-behavior: contain;
+}
+.note-block-surface [role="menuitem"] {
+  min-height: 36px;
+  border-radius: 7px;
+  gap: 11px;
+  padding: 7px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.note-block-surface
+  [role="menuitem"]:is([data-highlighted], [data-state="open"]) {
+  background: color-mix(in srgb, var(--studio-subtle) 12%, transparent);
+  color: var(--studio-ink);
+}
+.note-block-surface [role="menuitem"] svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  color: currentColor;
+}
+.note-block-surface
+  [role="menuitem"][data-variant="destructive"][data-highlighted] {
+  color: var(--destructive);
+}
+.block-choices {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 3px 0;
+  width: min(262px, calc(100vw - 36px));
+}
+.note-block-surface .block-choices .choice-wide {
+  grid-column: span 15;
+  white-space: normal;
+  line-height: 1.25;
+  padding-inline: 7px;
+  gap: 8px;
+  font-size: 13px;
+}
+.block-choices .choice-heading,
+.block-choices .choice-icon {
+  grid-column: span 5;
+  justify-content: center;
+  padding-inline: 0;
+}
+.block-choices .choice-icon {
+  grid-column: span 6;
+  margin-bottom: 5px;
+}
+.block-choices [role="menuitem"] svg {
+  width: 18px;
+  height: 18px;
+}
+.block-choices [role="menuitem"][data-current="true"] {
+  color: var(--studio-blue);
+  background: var(--studio-selection);
+}
+@media (min-width: 701px) {
+  .workspace[data-view="editor"] .studio-stage {
+    padding-inline-start: max(52px, min(4vw, 60px));
+  }
+}
+@media (max-width: 700px) {
+  .note-grip button:first-child {
+    display: none;
+  }
+  .note-grip {
+    padding-right: 1px;
+  }
+  .workspace[data-view="editor"] .studio-stage {
+    padding-inline-start: max(20px, 4vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-block-surface[role="menu"] {
+    animation: none;
+  }
+}
