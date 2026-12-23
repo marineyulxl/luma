@@ -2,6 +2,24 @@ import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config"
 import { logInUser, logOutUser } from "./utils/user"
 
+test("登录页首次加载和使用缓存刷新后均能挂载主题与表单", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("console", (message) => {
+    if (message.text().includes("Invalid hook call"))
+      errors.push(message.text())
+  })
+
+  await page.goto("/login")
+  await expect(page.getByTestId("username-input")).toBeEditable()
+  await page.reload()
+  await expect(page.getByTestId("password-input")).toBeEditable()
+  await expect(
+    page.getByRole("button", { name: "登录", exact: true }),
+  ).toBeEnabled()
+  expect(errors).toEqual([])
+})
+
 test("登录页提供账号、密码与登录按钮", async ({ page }) => {
   await page.goto("/login")
   await expect(page.getByTestId("username-input")).toBeEditable()
