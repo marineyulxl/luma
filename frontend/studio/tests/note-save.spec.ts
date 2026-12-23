@@ -872,6 +872,89 @@ test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主�
   await expect(body).toHaveText("")
 })
 
+test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
+  page,
+}, testInfo) => {
+  const headers = await loginForNoteTest(page)
+  const create = async (path: string, data: Record<string, unknown>) => {
+    const response = await page.request.post(`${api}/api/v1/${path}`, {
+      headers,
+      data: { request_id: crypto.randomUUID(), ...data },
+    })
+    expect(response.ok()).toBeTruthy()
+    return (await response.json()).id as string
+  }
+  const space = await create("spaces", {
+    name: "测试文档",
+    icon: { kind: "emoji", value: "😆" },
+  })
+  const category = await create(`spaces/${space}/categories`, {
+    name: "前端开发",
+    icon: { kind: "emoji", value: "🤔" },
+  })
+  const location = { space_id: space, category_id: category }
+  const note = await create("contents", { title: "React", ...location })
+  const child = await create("contents", {
+    title: "新建 note",
+    ...location,
+    parent_note_id: note,
+  })
+  await page.goto(`/?note=${child}`)
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  const group = sidebar
+    .locator('[data-sidebar="group"]')
+    .filter({ hasText: "测试文档" })
+  const row = (name: string) =>
+    group.locator(".directory-row").filter({ hasText: name })
+  const parent = row("React")
+  const link = parent.getByRole("link")
+  await link.click()
+  await expect(link).toHaveAttribute("data-active", "true")
+  await page.mouse.move(500, 300)
+  const transparent = "rgba(0, 0, 0, 0)"
+  await expect(parent).not.toHaveCSS("background-color", transparent)
+  await expect(link).toHaveCSS("background-color", transparent)
+  const bounds = await sidebar.boundingBox()
+  for (const name of ["测试文档", "前端开发", "React", "新建 note"]) {
+    await expect(row(name)).toBeVisible()
+    expect(await row(name).boundingBox()).toMatchObject({
+      x: bounds!.x + 8,
+      width: bounds!.width - 16,
+    })
+  }
+  if (process.env.LUMA_VISUAL_CHECK) {
+    await group.screenshot({
+      path: testInfo.outputPath("sidebar-row.png"),
+      animations: "disabled",
+    })
+  }
+  const active = await parent.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  )
+  const other = row("前端开发")
+  await other.getByRole("button", { name: "前端开发", exact: true }).hover()
+  await expect(other).not.toHaveCSS("background-color", transparent)
+  await expect(other).not.toHaveCSS("background-color", active)
+  await expect(parent).toHaveCSS("background-color", active)
+  await other.getByRole("link").click()
+  await expect(other).toHaveCSS("background-color", active)
+  await expect(parent).toHaveCSS("background-color", transparent)
+  await page.mouse.move(500, 300)
+  await page.evaluate(() => document.documentElement.classList.add("dark"))
+  await expect(other).not.toHaveCSS("background-color", transparent)
+  await expect(other).not.toHaveCSS("background-color", active)
+  await expect(other.getByRole("link")).toHaveCSS(
+    "background-color",
+    transparent,
+  )
+  if (process.env.LUMA_VISUAL_CHECK) {
+    await group.screenshot({
+      path: testInfo.outputPath("sidebar-dark.png"),
+      animations: "disabled",
+    })
+  }
+})
+
 test("整理笔记时保留原文、层级和身份，拖出空间后可撤销", async ({
   page,
 }, testInfo) => {

@@ -12,6 +12,14 @@ import {
 import { below, type Location } from "./outline"
 import { usePlacement } from "./PlacementProvider"
 
+export function directoryRowProps(depth: number) {
+  return {
+    className:
+      "directory-row group/directory-row -mx-1 flex items-center rounded-lg",
+    style: { paddingInlineStart: `min(${Math.min(depth, 5) * 14}px, 30%)` },
+  }
+}
+
 export function NewChild({
   name,
   location,
@@ -70,16 +78,12 @@ export function NoteBranches({
         const open = expanded.has(note.id)
         return (
           <SidebarMenuItem key={note.id}>
-            <div
-              {...drag.dropProps(to)}
-              className="group/branch flex items-center"
-              style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}
-            >
+            <div {...drag.dropProps(to)} {...directoryRowProps(depth)}>
               {tree.children(to).length ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="size-8 shrink-0"
+                  className="size-8 shrink-0 md:pointer-fine:w-6"
                   aria-expanded={open}
                   aria-label={name}
                   onClick={() =>
@@ -95,7 +99,7 @@ export function NoteBranches({
                   />
                 </Button>
               ) : (
-                <span className="size-8 shrink-0" />
+                <span className="size-8 shrink-0 md:pointer-fine:w-6" />
               )}
               <SidebarMenuButton
                 asChild
@@ -123,7 +127,7 @@ export function NoteBranches({
               <NewChild
                 name={name}
                 location={to}
-                className="size-10 shrink-0 md:size-7 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/branch:opacity-100 md:pointer-fine:group-focus-within/branch:opacity-100"
+                className="size-10 shrink-0 md:size-7 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100"
               />
             </div>
             {open && <NoteBranches location={to} depth={depth + 1} />}

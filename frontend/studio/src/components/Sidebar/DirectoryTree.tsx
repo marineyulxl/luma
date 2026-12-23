@@ -11,7 +11,11 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import type { CategoryDetail, SpaceDetail } from "@/client"
-import { NewChild, NoteBranches } from "@/components/placement/NoteBranches"
+import {
+  directoryRowProps,
+  NewChild,
+  NoteBranches,
+} from "@/components/placement/NoteBranches"
 import { outlineKey, unassigned } from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 import { Button } from "@/components/ui/button"
@@ -161,17 +165,13 @@ function DirectoryRow({
     <SidebarMenuItem>
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>
-          <div
-            {...drag.dropProps(location)}
-            className="group/directory-row flex items-center"
-            style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}
-          >
+          <div {...drag.dropProps(location)} {...directoryRowProps(depth)}>
             {onToggle ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="size-8 shrink-0"
+                className="size-8 shrink-0 md:pointer-fine:w-6"
                 aria-label={directory.name}
                 aria-expanded={expanded}
                 onClick={onToggle}
@@ -181,7 +181,10 @@ function DirectoryRow({
                 />
               </Button>
             ) : (
-              <span aria-hidden="true" className="size-8 shrink-0" />
+              <span
+                aria-hidden="true"
+                className="size-8 shrink-0 md:pointer-fine:w-6"
+              />
             )}
             <SidebarMenuButton
               asChild

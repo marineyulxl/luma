@@ -6,6 +6,7 @@
   --studio-blue: #3263ad;
   --studio-selection: #dee9fa;
   --studio-hover: #7189a513;
+  --directory-selected: color-mix(in srgb, var(--studio-ink) 9%, transparent);
   --studio-shelf: #f8f9fc;
   --studio-paper: #ffffff;
   --studio-sidebar: #eef2f7;
@@ -19,6 +20,7 @@
   --studio-blue: #9cbfff;
   --studio-selection: #344765;
   --studio-hover: #cddfff12;
+  --directory-selected: color-mix(in srgb, var(--studio-ink) 14%, transparent);
   --studio-shelf: #202227;
   --studio-paper: #1b1d21;
   --studio-sidebar: #252930;
@@ -100,6 +102,30 @@ body {
   [data-sidebar="menu-button"][data-active="true"]
   > svg.lucide {
   color: var(--studio-blue);
+}
+/* Directory rows own the background, including the toggle and actions. */
+:root
+  [data-sidebar="sidebar"]
+  .directory-row
+  > [data-sidebar="menu-button"][data-active] {
+  background: transparent;
+  padding-inline: 4px;
+}
+:root
+  [data-sidebar="sidebar"]
+  .directory-row
+  > [data-sidebar="menu-button"][data-active="true"] {
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .directory-row:not([data-note-over="true"]):hover {
+    background: var(--studio-hover);
+  }
+}
+.directory-row:not([data-note-over="true"]):has(
+  > [data-sidebar="menu-button"][data-active="true"]
+) {
+  background: var(--directory-selected);
 }
 [data-sidebar="sidebar"] [data-sidebar="menu-button"].sidebar-search {
   background: color-mix(in srgb, var(--studio-subtle) 8%, transparent);
