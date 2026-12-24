@@ -7,6 +7,15 @@ export const noteOriginSchema = z.object({
   unassigned: z.boolean().optional().catch(undefined),
 })
 
+export const noteSearchSchema = noteOriginSchema.extend({
+  parent: z.uuid().optional().catch(undefined),
+  note: z.uuid().optional().catch(undefined),
+  draft: z.uuid().optional().catch(undefined),
+  resume: z.boolean().optional().catch(undefined),
+})
+
+export type NoteSearch = z.infer<typeof noteSearchSchema>
+
 type NoteOrigin = z.infer<typeof noteOriginSchema>
 
 // Carry the navigation context, never the draft or the previous note ID.

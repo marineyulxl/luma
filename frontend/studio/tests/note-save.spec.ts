@@ -21,6 +21,52 @@ async function openNewNote(page: Page) {
   await page.getByRole("link", { name: "新建笔记", exact: true }).click()
 }
 
+test("从默认入口浏览列表时不加载编辑器，打开笔记时并行读取正文", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const title = "按需加载验收"
+  const response = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), title },
+  })
+  expect(response.ok()).toBeTruthy()
+  const { id } = await response.json()
+
+  // Hold the Vite module so that a sequential detail request would stall.
+  let requests = 0
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/src/components/NoteEditor.tsx*", async (route) => {
+    requests++
+    await gate
+    await route.continue()
+  })
+  const link = page.getByRole("link", { name: title, exact: true })
+  try {
+    await page.goto("/")
+    await expect(link).toBeVisible()
+    expect(requests).toBe(0)
+
+    const detail = page.waitForResponse(`**/api/v1/contents/${id}`)
+    await link.click()
+    expect((await detail).ok()).toBeTruthy()
+    await expect(
+      page.getByRole("status").filter({ hasText: "加载中……" }),
+    ).toBeVisible()
+    expect(requests).toBe(1)
+  } finally {
+    release()
+  }
+  await expect(page.getByRole("textbox", { name: "标题" })).toHaveText(title)
+  await page.getByRole("link", { name: "新建笔记", exact: true }).click()
+  await expect(page.locator(".tiptap")).toBeEditable()
+  await expect(page.getByRole("textbox", { name: "标题" })).toBeEmpty()
+  expect(requests).toBe(1)
+})
+
 test("分类笔记自动保存，刷新后从目录重新打开", async ({ page }) => {
   const headers = await loginForNoteTest(page)
   const space = await page.request.post(`${api}/api/v1/spaces`, {
