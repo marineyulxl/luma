@@ -32,6 +32,7 @@ import { DraftNameInput } from "@/components/placement/DraftNameInput"
 import { LocationButton } from "@/components/placement/LocationPicker"
 import { type Location, outlineKey } from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
+import { NoteMenu } from "@/components/placement/TreeMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
@@ -214,6 +215,20 @@ export default function NoteEditor({
       if (titleElement.current) titleElement.current.textContent = saved.title
     }
   }, [saved, editor])
+  const { renameId, setRenameId } = placement
+  useEffect(() => {
+    const element = titleElement.current
+    if (
+      !element ||
+      !editor ||
+      !renameId ||
+      (saved?.id ?? persisted.current?.id) !== renameId
+    )
+      return
+    element.focus()
+    window.getSelection()?.selectAllChildren(element)
+    setRenameId(undefined)
+  }, [renameId, setRenameId, editor, saved?.id])
   const savedId = saved?.id
   useEffect(() => {
     if (savedId)
@@ -505,6 +520,7 @@ export default function NoteEditor({
               className="hidden whitespace-nowrap sm:inline"
             />
           )}
+          {active && <NoteMenu note={active} />}
         </div>
       </EditorHeaderSlot>
       {/* biome-ignore lint/a11y/useSemanticElements: The note title is edited as document text. */}

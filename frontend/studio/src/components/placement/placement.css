@@ -29,7 +29,7 @@
   background: var(--studio-selection);
 }
 .placement-button svg,
-.space-inline svg,
+[data-create-directory] svg,
 .place-picker svg {
   width: 16px;
   height: 16px;
@@ -172,60 +172,6 @@
 @media (prefers-reduced-transparency: reduce) {
   .placement-pop {
     background: var(--studio-paper);
-  }
-}
-
-.space-inline {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 3px 1px 7px;
-  padding: 3px;
-  min-width: 0;
-  border-radius: 10px;
-  background: var(--studio-paper);
-  box-shadow: 0 0 0 1px var(--studio-line);
-}
-.space-inline:focus-within {
-  box-shadow:
-    0 0 0 1.5px var(--studio-blue),
-    0 0 0 4px color-mix(in srgb, var(--studio-blue) 9%, transparent);
-}
-.space-inline input {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  outline: none;
-  color: var(--studio-ink);
-}
-.space-inline button {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  width: 26px;
-  height: 27px;
-  border: 0;
-  box-shadow: none;
-  border-radius: 6px;
-  background: transparent;
-  padding: 0;
-}
-.space-inline button:enabled:hover {
-  background: var(--studio-hover);
-}
-.space-inline button:disabled {
-  opacity: 0.36;
-  cursor: default;
-}
-
-@media (max-width: 767px) {
-  .space-inline button {
-    width: 36px;
-    height: 36px;
-  }
-  .space-inline input {
-    font-size: 16px;
   }
 }
 

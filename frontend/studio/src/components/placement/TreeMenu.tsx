@@ -1,0 +1,142 @@
+import * as ContextMenu from "@radix-ui/react-context-menu"
+import { useNavigate } from "@tanstack/react-router"
+import { Ellipsis, FolderInput, Pencil } from "lucide-react"
+import { type ReactElement, useRef } from "react"
+import { useTranslation } from "react-i18next"
+import type { NoteNode } from "@/client"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useSidebar } from "@/components/ui/sidebar"
+import { usePlacement } from "./PlacementProvider"
+
+export const menuStyle =
+  "z-50 min-w-32 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-sm"
+export const itemStyle =
+  "flex min-h-10 md:pointer-fine:min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+
+export function TreeMenu({
+  children,
+  buttonClass,
+  name,
+  onRename,
+  onMove,
+}: {
+  children?: ReactElement
+  buttonClass?: string
+  name: string
+  onRename: () => void
+  onMove?: () => void
+}) {
+  const { t } = useTranslation()
+  // Release the menu's pointer lock before opening another dialog or closing the drawer.
+  const afterClose = useRef<(() => void) | null>(null)
+  const onCloseAutoFocus = (event: Event) => {
+    const action = afterClose.current
+    if (!action) return
+    event.preventDefault()
+    afterClose.current = null
+    action()
+  }
+  const Item = children ? ContextMenu.Item : DropdownMenuItem
+  const items = (
+    <>
+      <Item
+        className={itemStyle}
+        onSelect={() => {
+          afterClose.current = onRename
+        }}
+      >
+        <Pencil />
+        {t("spaces.rename")}
+      </Item>
+      {onMove && (
+        <Item
+          className={itemStyle}
+          onSelect={() => {
+            afterClose.current = onMove
+          }}
+        >
+          <FolderInput />
+          {t("placement.move")}
+        </Item>
+      )}
+    </>
+  )
+  const label = t("spaces.menu", { name })
+  if (!children)
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className={buttonClass}
+            aria-label={label}
+            title={label}
+          >
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          className={menuStyle}
+          align="end"
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
+          {items}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content
+          className={menuStyle}
+          collisionPadding={8}
+          aria-label={label}
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
+          {items}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  )
+}
+
+export function NoteMenu({
+  note,
+  children,
+  buttonClass,
+  disabled = false,
+}: {
+  note: NoteNode
+  children?: ReactElement
+  buttonClass?: string
+  disabled?: boolean
+}) {
+  const { t } = useTranslation()
+  const { setTarget, setRenameId, activeId } = usePlacement()
+  const { isMobile, setOpenMobile } = useSidebar()
+  const navigate = useNavigate()
+  if (disabled) return children
+  return (
+    <TreeMenu
+      buttonClass={buttonClass}
+      name={note.title || t("note.untitled")}
+      onMove={() => setTarget(note)}
+      onRename={async () => {
+        if (isMobile) setOpenMobile(false)
+        if (activeId !== note.id)
+          await navigate({ to: "/", search: { note: note.id } })
+        setRenameId(note.id)
+      }}
+    >
+      {children}
+    </TreeMenu>
+  )
+}

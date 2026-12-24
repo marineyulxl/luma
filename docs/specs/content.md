@@ -77,6 +77,8 @@ Studio 支持主动新建、自动保存、从列表或目录重开并继续编�
 - [x] P007 在 `frontend/studio/src/components/placement/NoteBranches.tsx` 与 `frontend/studio/src/components/NoteEditor.tsx` 接入目录草稿行、名称同步和首次保存衔接，补充浏览器回归。
 - [x] P008 移除 `frontend/studio/src/components/NoteEditor.tsx` 底部的子笔记区域，在 `frontend/studio/tests/note-save.spec.ts` 验证目录树和面包屑导航。
 
+- [x] P009 在 `frontend/studio/src/components/placement/TreeMenu.tsx` 统一笔记管理菜单和列表操作。
+
 - [x] B001 统一 `frontend/studio/src/components/noteCommands.ts` 的块命令与格式入口。
 - [x] B002 在 `frontend/studio/src/components/NoteBlockMenu.tsx` 实现手柄、块操作、转换和插入。
 - [x] B003 在 `frontend/studio/tests/note-save.spec.ts` 验证目标定位、拖拽、剪贴板、撤销与重开。

@@ -4,13 +4,13 @@ import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   FileText,
-  FolderInput,
   FolderMinus,
   FolderOpen,
   SquarePen,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ContentService } from "@/client"
+import { NoteMenu } from "@/components/placement/TreeMenu"
 import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
 import { usePlacement } from "./placement/PlacementProvider"
@@ -118,7 +118,7 @@ export function NoteList({
   search?: boolean
 }) {
   const { t, i18n } = useTranslation()
-  const { tree, drag, setTarget } = usePlacement()
+  const { tree, drag } = usePlacement()
   const records = !search && !space
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -165,87 +165,74 @@ export function NoteList({
                   period(new Date(items[index - 1].updated_at)) !== group) && (
                   <h3 className="note-group">{t(group)}</h3>
                 )}
-              <Link
-                to="/"
-                search={{
-                  note: note.id,
-                  space,
-                  category,
-                  unassigned,
-                  from: records ? "records" : undefined,
-                }}
-                {...(!search ? drag.draggable(note) : {})}
-                onContextMenu={
-                  search
-                    ? undefined
-                    : (e) => {
-                        e.preventDefault()
-                        setTarget(note)
-                      }
-                }
-                aria-label={name}
-                data-selected={selected === note.id}
-                className="note-row"
-                onClick={onSelect}
-                onKeyDown={(event) => {
-                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp")
-                    return
-                  event.preventDefault()
-                  const row = event.currentTarget.parentElement
-                  const next =
-                    event.key === "ArrowDown"
-                      ? row?.nextElementSibling
-                      : row?.previousElementSibling
-                  const link = next?.querySelector("a")
-                  if (search && !link && event.key === "ArrowUp") {
-                    event.currentTarget
-                      .closest('[role="dialog"]')
-                      ?.querySelector("input")
-                      ?.focus()
-                  }
-                  link?.focus()
-                  if (records) link?.click()
-                }}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {search && (
-                    <FileText className="size-4 shrink-0 text-muted-foreground" />
-                  )}
-                  <strong className="min-w-0 flex-1 truncate">{name}</strong>
-                  <time dateTime={note.updated_at}>
-                    {edited >= yesterday
-                      ? time.format(edited)
-                      : date.format(edited)}
-                  </time>
-                </span>
-                {note.preview && (
-                  <span className="note-preview">{note.preview}</span>
-                )}
-                {records && (
-                  <span className="note-location">
-                    {note.space_id ? <FolderOpen /> : <FolderMinus />}
-                    <span className="truncate">
-                      {note.space_id
-                        ? tree.label(note) || t("spaces.loading")
-                        : [t("placement.loose"), tree.label(note)]
-                            .filter(Boolean)
-                            .join(" / ")}
-                    </span>
-                  </span>
-                )}
-              </Link>
-              {!search && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute end-2 bottom-1.5 pointer-fine:opacity-0 group-hover/entry:opacity-100 group-focus-within/entry:opacity-100"
-                  aria-label={t("placement.moveNote", { name })}
-                  title={t("placement.move")}
-                  onClick={() => setTarget(note)}
+              <NoteMenu note={note} disabled={search}>
+                <Link
+                  to="/"
+                  search={{
+                    note: note.id,
+                    space,
+                    category,
+                    unassigned,
+                    from: records ? "records" : undefined,
+                  }}
+                  {...(!search ? drag.draggable(note) : {})}
+                  aria-label={name}
+                  data-selected={selected === note.id}
+                  className="note-row"
+                  onClick={onSelect}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+                      return
+                    event.preventDefault()
+                    const row = event.currentTarget.parentElement
+                    const next =
+                      event.key === "ArrowDown"
+                        ? row?.nextElementSibling
+                        : row?.previousElementSibling
+                    const link = next?.querySelector("a")
+                    if (search && !link && event.key === "ArrowUp") {
+                      event.currentTarget
+                        .closest('[role="dialog"]')
+                        ?.querySelector("input")
+                        ?.focus()
+                    }
+                    link?.focus()
+                    if (records) link?.click()
+                  }}
                 >
-                  <FolderInput />
-                </Button>
+                  <span className="flex min-w-0 items-center gap-2">
+                    {search && (
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                    )}
+                    <strong className="min-w-0 flex-1 truncate">{name}</strong>
+                    <time dateTime={note.updated_at}>
+                      {edited >= yesterday
+                        ? time.format(edited)
+                        : date.format(edited)}
+                    </time>
+                  </span>
+                  {note.preview && (
+                    <span className="note-preview">{note.preview}</span>
+                  )}
+                  {records && (
+                    <span className="note-location">
+                      {note.space_id ? <FolderOpen /> : <FolderMinus />}
+                      <span className="truncate">
+                        {note.space_id
+                          ? tree.label(note) || t("spaces.loading")
+                          : [t("placement.loose"), tree.label(note)]
+                              .filter(Boolean)
+                              .join(" / ")}
+                      </span>
+                    </span>
+                  )}
+                </Link>
+              </NoteMenu>
+              {!search && (
+                <NoteMenu
+                  note={note}
+                  buttonClass="absolute end-2 bottom-1.5 pointer-fine:opacity-0 group-hover/entry:opacity-100 group-focus-within/entry:opacity-100 data-[state=open]:opacity-100"
+                />
               )}
             </li>
           )

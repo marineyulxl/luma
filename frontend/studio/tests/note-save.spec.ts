@@ -1,20 +1,10 @@
 import type { Page } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config"
 import { expect, test } from "./fixtures"
+import { directoryCreator, loginForNoteTest } from "./utils/notes"
 
 test.use({ authenticated: false })
 
 const api = process.env.VITE_API_URL
-
-async function loginForNoteTest(page: Page) {
-  await page.addInitScript(() => localStorage.setItem("luma-language", "zh-CN"))
-  const token = await page.request.post(`${api}/api/v1/login/access-token`, {
-    headers: { Origin: process.env.PLAYWRIGHT_BASE_URL! },
-    form: { username: firstSuperuser, password: firstSuperuserPassword },
-  })
-  expect(token.ok()).toBeTruthy()
-  return { Authorization: `Bearer ${(await token.json()).access_token}` }
-}
 
 async function openNewNote(page: Page) {
   await page.goto("/records")
@@ -927,6 +917,63 @@ test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主�
   await expect(body).toHaveText("")
 })
 
+test("行内新建分类时可更正重名，子分类归属正确且不打断当前笔记", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const space = await create("spaces", { name: "项目集" })
+  const root = await create(`spaces/${space}/categories`, { name: "调研" })
+  const note = await create("contents", { title: "工作日志", space_id: space })
+  await page.goto(`/?note=${note}`)
+  const body = page.locator(".tiptap")
+  await body.fill("记录今天的进展")
+  const url = page.url()
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  const form = sidebar.getByRole("form", { name: "新建分类" })
+  const field = form.getByRole("textbox")
+  const addCategory = async (parent: string) => {
+    await sidebar
+      .getByRole("button", { name: `在「${parent}」下新建`, exact: true })
+      .click()
+    await page.getByRole("menuitem", { name: "新建分类" }).click()
+    await expect(field).toBeFocused()
+  }
+  await addCategory("项目集")
+  await field.fill("调研")
+  await field.press("Enter")
+  await expect(form.getByRole("alert")).toContainText("已存在")
+  await expect(field).toHaveValue("调研")
+  await expect(field).toBeFocused()
+  await field.fill("纪要")
+  await field.press("Enter")
+  await expect(
+    sidebar.getByRole("link", { name: "纪要", exact: true }),
+  ).toBeVisible()
+
+  await addCategory("调研")
+  await field.fill("访谈")
+  const request = page.waitForRequest(
+    (req) =>
+      req.method() === "POST" &&
+      req.url().endsWith(`/api/v1/spaces/${space}/categories`),
+  )
+  await field.press("Enter")
+  expect((await request).postDataJSON()).toMatchObject({ parent_id: root })
+  await expect(form).toHaveCount(0)
+  const child = sidebar.getByRole("link", { name: "访谈", exact: true })
+  await expect(child).toBeVisible()
+  const toggle = sidebar.getByRole("button", { name: "调研", exact: true })
+  await addCategory("访谈")
+  await field.fill("取消的分类")
+  await toggle.click()
+  await expect(child).toBeHidden()
+  await toggle.click()
+  await expect(child).toBeVisible()
+  await expect(form).toHaveCount(0)
+  await expect(page).toHaveURL(url)
+  await expect(body).toHaveText("记录今天的进展")
+})
+
 test("目录草稿就地命名，首次保存不打断输入，回车后继续写正文", async ({
   page,
 }, testInfo) => {
@@ -947,8 +994,9 @@ test("目录草稿就地命名，首次保存不打断输入，回车后继续�
       posts.push(request.postDataJSON())
   })
   await sidebar
-    .getByRole("button", { name: "在「随笔集」下新建笔记", exact: true })
+    .getByRole("button", { name: "在「随笔集」下新建", exact: true })
     .click()
+  await page.getByRole("menuitem", { name: "新建笔记", exact: true }).click()
   await expect(field).toBeFocused()
   await expect(field).toHaveAttribute("placeholder", "新建笔记")
   await expect(title).toBeEmpty()
@@ -960,8 +1008,9 @@ test("目录草稿就地命名，首次保存不打断输入，回车后继续�
   expect(posts).toHaveLength(0)
 
   await sidebar
-    .getByRole("button", { name: "在「春天」下新建笔记", exact: true })
+    .getByRole("button", { name: "在「春天」下新建", exact: true })
     .click()
+  await page.getByRole("menuitem", { name: "新建笔记", exact: true }).click()
   await expect(field).toBeFocused()
   await expect(sidebar.locator('[data-active="true"]')).toHaveCount(1)
   if (process.env.LUMA_VISUAL_CHECK)
@@ -1108,18 +1157,6 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   await page.goto(`/?note=${parent}`)
   await expectEditor("长篇")
 })
-
-async function directoryCreator(page: Page) {
-  const headers = await loginForNoteTest(page)
-  return async (path: string, data: Record<string, unknown>) => {
-    const response = await page.request.post(`${api}/api/v1/${path}`, {
-      headers,
-      data: { request_id: crypto.randomUUID(), ...data },
-    })
-    expect(response.ok()).toBeTruthy()
-    return (await response.json()).id as string
-  }
-}
 
 test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
   page,
@@ -1294,6 +1331,7 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
       .getByRole("link", { name: "打开笔记「走访提纲」" }),
   ).toBeVisible()
   await row("研究日志").click({ button: "right" })
+  await page.getByRole("menuitem", { name: "移动到" }).click()
   await expect(picker.getByRole("button", { name: "走访提纲" })).toHaveCount(0)
   await picker.getByRole("button", { name: "未归入空间" }).click()
   await expect(row("研究日志")).toContainText("未归入空间")
@@ -1412,7 +1450,7 @@ test("手机从笔记位置转到左侧新建空间，重名可更正并返回�
   await expect(form.getByRole("alert")).toContainText("已存在")
   await expect(field).toHaveValue(name)
   await field.fill("城市漫步")
-  await form.getByRole("button", { name: "保存", exact: true }).click()
+  await field.press("Enter")
   await expect(form).toHaveCount(0)
   await expect(
     page.getByRole("navigation", { name: "目录路径" }),
@@ -1480,4 +1518,53 @@ test("位置冲突后显示最新目录，保留输入，重选后可从未归�
   await expect(
     page.getByRole("link", { name: "冲突保护", exact: true }),
   ).toContainText("还在输入")
+})
+
+test("管理菜单可重命名笔记，分类只能移到同空间的非后代目录", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const space = await create("spaces", { name: "设计笔记" })
+  await create("spaces", { name: "另一个空间" })
+  const category = await create(`spaces/${space}/categories`, { name: "案例" })
+  await create(`spaces/${space}/categories`, {
+    name: "网页",
+    parent_id: category,
+  })
+  await create(`spaces/${space}/categories`, { name: "归类" })
+  const note = await create("contents", {
+    title: "草图",
+    space_id: space,
+    category_id: category,
+  })
+  await page.goto(`/?note=${note}`)
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  await sidebar
+    .getByRole("link", { name: "打开笔记「草图」" })
+    .click({ button: "right" })
+  await page.getByRole("menuitem", { name: "重命名" }).click()
+  const title = page.getByRole("textbox", { name: "标题", exact: true })
+  await expect(title).toBeFocused()
+  await title.fill("产品草图")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    sidebar.getByRole("link", { name: "打开笔记「产品草图」" }),
+  ).toBeVisible()
+  await sidebar
+    .getByRole("link", { name: "案例", exact: true })
+    .click({ button: "right" })
+  await page.getByRole("menuitem", { name: "移动到" }).click()
+  const picker = page.locator(".place-picker")
+  await expect(picker).toBeVisible()
+  await expect(
+    picker.getByRole("button", { name: /案例|网页|另一个空间|产品草图/ }),
+  ).toHaveCount(0)
+  await picker.getByRole("button", { name: "归类", exact: true }).click()
+  await expect(
+    page.getByRole("navigation", { name: "目录路径" }),
+  ).toContainText("归类")
+  await page.reload()
+  await expect(
+    page.getByRole("navigation", { name: "目录路径" }),
+  ).toContainText("归类")
 })

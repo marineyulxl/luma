@@ -1,251 +1,154 @@
-import { useMutation } from "@tanstack/react-query"
-import { Check, Loader2, X } from "lucide-react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useRouter } from "@tanstack/react-router"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
+import { directoryRowProps } from "@/components/placement/NoteBranches"
+import { unassigned } from "@/components/placement/outline"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+  type DirectoryCreation,
+  usePlacement,
+} from "@/components/placement/PlacementProvider"
 import { getApiErrorCode, getApiErrorMessage } from "@/utils"
-import { DirectoryIconPopover } from "./DirectoryIconPopover"
-import {
-  type DirectoryEditorTarget,
-  type DirectoryIcon as DirectoryIconValue,
-  saveDirectory,
-  uploadIcon,
-} from "./directoryApi"
+import { DirectoryIcon } from "./DirectoryIcon"
+import { type DirectoryEditorTarget, saveDirectory } from "./directoryApi"
+
+function saveTarget(target: DirectoryCreation): DirectoryEditorTarget {
+  if (target.kind !== "rename") return target
+  const { current } = target
+  return "space_id" in current
+    ? { kind: "category", spaceId: current.space_id, current }
+    : { kind: "space", current }
+}
 
 export function DirectoryEditor({
   target,
-  ownerId,
   onClose,
-  onSaved,
-  returnFocus,
+  depth = 0,
 }: {
-  target: DirectoryEditorTarget
-  ownerId: string
-  onClose: () => void
-  onSaved: (id: string) => Promise<void>
-  returnFocus: HTMLElement | null
+  target: DirectoryCreation
+  onClose: (restoreFocus: boolean) => void
+  depth?: number
 }) {
   const { t } = useTranslation()
-  const nameId = useId()
-  const iconLayer = useRef<HTMLDivElement>(null)
-  const [name, setName] = useState(target.current?.name ?? "")
-  const [icon, setIcon] = useState<DirectoryIconValue>(
-    target.current?.icon ?? null,
+  const { ownerId } = usePlacement()
+  const cache = useQueryClient()
+  const router = useRouter()
+  const label = t(
+    target.kind === "rename"
+      ? "spaces.rename"
+      : target.kind === "space"
+        ? "spaces.newSpace"
+        : "spaces.newCategory",
   )
-  const [file, setFile] = useState<{ data: File; requestId: string }>()
+  const current = target.kind === "rename" ? target.current : undefined
+  const [name, setName] = useState(current?.name ?? label)
   const [requestId] = useState(() => crypto.randomUUID())
+  const input = useRef<HTMLInputElement>(null)
+  const errorId = useId()
+  const submitting = useRef(false)
   const save = useMutation({
-    mutationFn: async () => {
-      const selected = file ? await uploadIcon(file.data, file.requestId) : icon
-      const result = await saveDirectory(target, {
-        name: name.trim(),
-        icon: selected,
-        request_id: requestId,
-      })
-      return result.data.id
+    mutationFn: async () =>
+      (
+        await saveDirectory(saveTarget(target), {
+          name: name.trim(),
+          icon: current?.icon ?? null,
+          request_id: requestId,
+        })
+      ).data,
+    onSuccess: async (result) => {
+      await cache.invalidateQueries({ queryKey: ["directory", ownerId] })
+      if (target.kind === "space" && target.href === router.state.location.href)
+        target.choose?.({ ...unassigned, space_id: result.id })
     },
-    onSuccess: async (id) => {
-      await onSaved(id)
-      onClose()
+    onError: (error) => {
+      submitting.current = false
+      if (!input.current) toast.error(message(error))
     },
   })
-  const errorCode = getApiErrorCode(save.error)
-  const errorMessage =
-    errorCode === "name_conflict"
+  function message(error: unknown) {
+    return getApiErrorCode(error) === "name_conflict"
       ? t("spaces.duplicateName")
-      : errorCode === "timestamp_conflict"
-        ? t("spaces.stale")
-        : errorCode === "unsupported_media_type" ||
-            errorCode === "payload_too_large"
-          ? t("spaces.invalidImage")
-          : getApiErrorMessage(save.error, t("spaces.saveFailed"))
-
-  const chooseIcon = (value: DirectoryIconValue) => {
-    setIcon(value)
-    setFile(undefined)
-    save.reset()
+      : getApiErrorMessage(error, t("spaces.saveFailed"))
   }
-
-  const iconButton = (
-    <DirectoryIconPopover
-      portalContainer={iconLayer}
-      icon={icon}
-      file={file?.data}
-      ownerId={ownerId}
-      onSelect={chooseIcon}
-      onFile={(data) => {
-        setFile({ data, requestId: crypto.randomUUID() })
-        save.reset()
-      }}
-    />
-  )
-  const input = useRef<HTMLInputElement>(null)
+  function finish(restore: boolean) {
+    if (submitting.current) return
+    if (!name.trim() || current?.name === name.trim()) return onClose(restore)
+    submitting.current = true
+    save.mutate(undefined, { onSuccess: () => onClose(restore) })
+  }
   useEffect(() => {
-    if (!input.current) return
+    if (save.isPending) return
     const frame = requestAnimationFrame(() => {
       input.current?.focus()
+      input.current?.select()
       input.current?.scrollIntoView({ block: "nearest" })
     })
     return () => cancelAnimationFrame(frame)
-  }, [])
+  }, [save.isPending])
   useEffect(() => {
-    if (!input.current) return
     // Handle Escape before the mobile drawer's document-level dismissal.
     function cancel(event: KeyboardEvent) {
       if (
-        event.target === input.current &&
-        event.key === "Escape" &&
-        !event.isComposing
-      ) {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
+        event.target !== input.current ||
+        event.key !== "Escape" ||
+        event.isComposing
+      )
+        return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!submitting.current) {
+        submitting.current = true
+        onClose(true)
       }
     }
     window.addEventListener("keydown", cancel, true)
-    return () => {
-      window.removeEventListener("keydown", cancel, true)
-    }
+    return () => window.removeEventListener("keydown", cancel, true)
   }, [onClose])
-  if (target.kind === "space" && !target.current) {
-    return (
-      <>
-        <form
-          aria-label={t("spaces.newSpace")}
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (name.trim() && !save.isPending) save.mutate()
-          }}
-        >
-          <fieldset disabled={save.isPending} className="space-inline">
-            {iconButton}
-            <input
-              ref={input}
-              type="text"
-              aria-label={t("spaces.name")}
-              placeholder={t("spaces.spaceName")}
-              autoComplete="off"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value)
-                if (save.isError) save.reset()
-              }}
-            />
-            <button
-              type="submit"
-              aria-label={t("spaces.save")}
-              title={t("spaces.save")}
-              disabled={!name.trim()}
-              className="text-[var(--studio-blue)]"
-            >
-              {save.isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Check />
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label={t("spaces.cancel")}
-              title={t("spaces.cancel")}
-              onClick={onClose}
-              className="text-muted-foreground"
-            >
-              <X />
-            </button>
-          </fieldset>
-          {save.isError && (
-            <p role="alert" className="px-2 py-1 text-xs text-destructive">
-              {errorMessage}
-            </p>
-          )}
-        </form>
-        <div ref={iconLayer} className="contents" />
-      </>
-    )
-  }
   return (
-    <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] sm:max-w-sm"
-        onCloseAutoFocus={(event) => {
-          if (returnFocus?.isConnected) {
-            event.preventDefault()
-            returnFocus.focus()
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {target.kind === "space"
-              ? t(target.current ? "spaces.editSpace" : "spaces.newSpace")
-              : t(
-                  target.current ? "spaces.editCategory" : "spaces.newCategory",
-                )}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {t("spaces.editorDescription")}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (name.trim() && !save.isPending) save.mutate()
+    <form
+      data-create-directory={target.kind}
+      aria-label={label}
+      style={directoryRowProps(depth).style}
+      onSubmit={(event) => {
+        event.preventDefault()
+        finish(true)
+      }}
+    >
+      <div className="flex h-10 items-center gap-1.5 ps-9 pe-1 md:h-8 md:pointer-fine:ps-7">
+        <DirectoryIcon icon={current?.icon ?? null} ownerId={ownerId} />
+        <input
+          ref={input}
+          aria-label={t("spaces.name")}
+          className="tree-name"
+          value={name}
+          placeholder={label}
+          autoComplete="off"
+          aria-invalid={save.isError}
+          aria-describedby={save.isError ? errorId : undefined}
+          readOnly={save.isPending}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (save.isError) save.reset()
           }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && event.nativeEvent.isComposing)
+              event.preventDefault()
+          }}
+          onBlur={() => {
+            if (!save.isError) finish(false)
+          }}
+        />
+      </div>
+      {save.isError && (
+        <p
+          id={errorId}
+          role="alert"
+          className="px-2 py-1 text-xs text-destructive"
         >
-          <fieldset disabled={save.isPending} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor={nameId}>{t("spaces.name")}</Label>
-              <Input
-                id={nameId}
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">{t("spaces.icon")}</span>
-              {iconButton}
-              {file && (
-                <span className="truncate text-xs text-muted-foreground">
-                  {file.data.name}
-                </span>
-              )}
-            </div>
-          </fieldset>
-          {save.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {errorMessage}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={save.isPending}
-              onClick={onClose}
-            >
-              {t("spaces.cancel")}
-            </Button>
-            <Button type="submit" disabled={save.isPending || !name.trim()}>
-              {t(save.isPending ? "spaces.saving" : "spaces.save")}
-            </Button>
-          </DialogFooter>
-        </form>
-        <div ref={iconLayer} className="contents" />
-      </DialogContent>
-    </Dialog>
+          {message(save.error)}
+        </p>
+      )}
+    </form>
   )
 }

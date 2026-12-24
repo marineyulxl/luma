@@ -13,9 +13,11 @@ import {
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-
+import { toast } from "sonner"
+import { OrganizationService } from "@/client"
 import { DirectoryIcon } from "@/components/Sidebar/DirectoryIcon"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { getApiErrorMessage } from "@/utils"
 import {
   type Destination,
   type Location,
@@ -27,11 +29,13 @@ import { usePlacement } from "./PlacementProvider"
 type Options = {
   current: Location
   noteId?: string
+  categoryId?: string
   choose: (to: Location) => void
 }
 function Picker({
   current,
   noteId,
+  categoryId,
   choose,
   close,
   create,
@@ -49,15 +53,23 @@ function Picker({
     path: string
     expand: boolean
   }[] = []
+  function allowed(node: Destination) {
+    if (categoryId)
+      return (
+        node.location.space_id === current.space_id &&
+        !node.note &&
+        node.location.category_id !== categoryId
+      )
+    return !node.note || node.note.id !== noteId
+  }
   function walk(node: Destination, depth: number, path: string) {
-    if (node.note && node.note.id === noteId) return
-    const children = tree.children(node.location)
+    const children = tree.children(node.location).filter(allowed)
     if (!q || node.name.toLowerCase().includes(q))
       results.push({
         node,
         depth,
         path,
-        expand: children.some((n) => !n.note || n.note.id !== noteId),
+        expand: children.length > 0,
       })
     if (q || !folded.has(node.key))
       for (const child of children)
@@ -68,8 +80,8 @@ function Picker({
         )
   }
   for (const root of tree.children(unassigned))
-    if (root.space) walk(root, 0, "")
-  const title = t(noteId ? "placement.move" : "placement.choose")
+    if (root.space && allowed(root)) walk(root, 0, "")
+  const title = t(noteId || categoryId ? "placement.move" : "placement.choose")
   return (
     <div className="place-picker">
       <div className="flex items-center justify-between ps-2 pb-2 font-semibold">
@@ -82,8 +94,12 @@ function Picker({
         <Search />
         <input
           type="search"
-          aria-label={t("placement.find")}
-          placeholder={t("placement.find")}
+          aria-label={t(
+            categoryId ? "placement.findCategory" : "placement.find",
+          )}
+          placeholder={t(
+            categoryId ? "placement.findCategory" : "placement.find",
+          )}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -111,7 +127,7 @@ function Picker({
           }}
         />
       </label>
-      {!q && (
+      {!q && !categoryId && (
         <button
           className="place-none"
           type="button"
@@ -191,16 +207,20 @@ function Picker({
           ))
         )}
       </div>
-      <button type="button" className="place-create" onClick={create}>
-        <Plus />
-        {t("spaces.newSpace")}
-      </button>
+      {!categoryId && (
+        <button type="button" className="place-create" onClick={create}>
+          <Plus />
+          {t("spaces.newSpace")}
+        </button>
+      )}
     </div>
   )
 }
 
 function restoreFocus(event: Event) {
-  const input = document.querySelector<HTMLInputElement>(".space-inline input")
+  const input = document.querySelector<HTMLInputElement>(
+    '[data-create-directory="space"] input',
+  )
   if (input) {
     event.preventDefault()
     input.focus()
@@ -256,15 +276,38 @@ export function LocationButton(props: Options & { disabled: boolean }) {
   )
 }
 export function MoveDialog() {
-  const { target, setTarget, move, startSpace } = usePlacement()
+  const { target, setTarget, move, startSpace, tree, reload, reveal } =
+    usePlacement()
   const { t } = useTranslation()
   if (!target) return null
   function close() {
     setTarget(undefined)
   }
-  const choose = (loc: Location) => {
+  const category = "parent_id" in target ? target : undefined
+  const choose = async (loc: Location) => {
     close()
-    void move(target, loc)
+    if ("location_version" in target) return move(target, loc)
+    if (target.parent_id === loc.category_id) return
+    const siblings = tree
+      .children(loc)
+      .flatMap((n) =>
+        !n.note && n.location.category_id ? [n.location.category_id] : [],
+      )
+    try {
+      await OrganizationService.categoriesUpdate({
+        path: { category_id: target.id },
+        body: {
+          parent_id: loc.category_id,
+          expected_updated_at: target.updated_at,
+          expected_target_order: siblings,
+        },
+      })
+      reveal(loc)
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t("placement.failed")))
+    } finally {
+      await reload()
+    }
   }
 
   return (
@@ -283,13 +326,23 @@ export function MoveDialog() {
       >
         <DialogTitle className="sr-only">{t("placement.move")}</DialogTitle>
         <Picker
-          current={target}
-          noteId={target.id}
+          current={
+            "parent_id" in target
+              ? {
+                  ...unassigned,
+                  space_id: target.space_id,
+                  category_id: target.parent_id,
+                }
+              : target
+          }
+          categoryId={category?.id}
+          noteId={category ? undefined : target.id}
           choose={choose}
           close={close}
           create={() => {
             close()
-            startSpace((loc) => void move(target, loc))
+            if ("location_version" in target)
+              startSpace((loc) => void move(target, loc))
           }}
         />
       </DialogContent>

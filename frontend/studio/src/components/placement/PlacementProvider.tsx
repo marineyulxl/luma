@@ -13,7 +13,12 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import { ContentService, type NoteNode } from "@/client"
+import {
+  type CategoryDetail,
+  ContentService,
+  type NoteNode,
+  type SpaceDetail,
+} from "@/client"
 import { directoryKeys, listSpaces } from "@/components/Sidebar/directoryApi"
 import { useSidebar } from "@/components/ui/sidebar"
 import { recordsView } from "@/lib/noteNavigation"
@@ -28,6 +33,12 @@ import {
 import { useNoteDrag } from "./useNoteDrag"
 import "./placement.css"
 
+export type DirectoryCreation = { href: string } & (
+  | { kind: "space"; choose?: (location: Location) => void }
+  | { kind: "rename"; current: SpaceDetail | CategoryDetail }
+  | { kind: "category"; spaceId: string; parentId?: string }
+)
+
 function useController(ownerId: string, showNavigation: () => void) {
   const { t } = useTranslation()
   const cache = useQueryClient()
@@ -36,24 +47,27 @@ function useController(ownerId: string, showNavigation: () => void) {
   const href = useRouterState({ select: (s) => s.location.href })
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const search = useSearch({ strict: false })
-  const [newSpace, setNewSpace] = useState<{
-    choose?: (loc: Location) => void
-    href: string
-  }>()
+  const [creation, setCreation] = useState<DirectoryCreation>()
   function startSpace(choose?: (loc: Location) => void) {
     showNavigation()
     if (isMobile) setOpenMobile(true)
     else setOpen(true)
-    setNewSpace({ choose, href })
+    setCreation({ kind: "space", choose, href })
+  }
+  function startCategory(spaceId: string, parentId?: string) {
+    const id = parentId ?? spaceId
+    setExpanded((prev) => (prev.has(id) ? prev : new Set([...prev, id])))
+    setCreation({ kind: "category", spaceId, parentId, href })
   }
   useEffect(() => {
-    if (newSpace && (href !== newSpace.href || (isMobile && !openMobile)))
-      setNewSpace(undefined)
-  }, [href, isMobile, openMobile, newSpace])
+    if (creation && (href !== creation.href || (isMobile && !openMobile)))
+      setCreation(undefined)
+  }, [href, isMobile, openMobile, creation])
   useEffect(() => {
     if (isMobile && !openMobile) setExpanded(new Set())
   }, [isMobile, openMobile])
-  const [target, setTarget] = useState<NoteNode>()
+  const [target, setTarget] = useState<NoteNode | CategoryDetail>()
+  const [renameId, setRenameId] = useState<string>()
   const [oldest, setOldest] = useState(false)
   const [savedDraft, setSavedDraft] = useState<{ draft: string; id: string }>()
   const activeId =
@@ -181,10 +195,16 @@ function useController(ownerId: string, showNavigation: () => void) {
   return {
     ownerId,
     startSpace,
-    newSpace,
-    closeSpace: () => {
-      if (isMobile && newSpace?.choose) setOpenMobile(false)
-      setNewSpace(undefined)
+    startCategory,
+    startRename: (current: SpaceDetail | CategoryDetail) =>
+      setCreation({ kind: "rename", current, href }),
+    renameId,
+    setRenameId,
+    creation,
+    closeCreation: () => {
+      if (isMobile && creation?.kind === "space" && creation.choose)
+        setOpenMobile(false)
+      setCreation((current) => (current === creation ? undefined : current))
     },
     tree,
     expanded,
