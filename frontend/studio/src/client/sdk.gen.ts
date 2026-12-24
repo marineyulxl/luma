@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { attachmentsDeleteData, attachmentsDeleteErrors, attachmentsDeleteResponses, attachmentsDownloadData, attachmentsDownloadErrors, attachmentsDownloadResponses, attachmentsUploadData, attachmentsUploadErrors, attachmentsUploadResponses, categoriesCreateData, categoriesCreateErrors, categoriesCreateResponses, categoriesDeleteData, categoriesDeleteErrors, categoriesDeleteResponses, categoriesDetailData, categoriesDetailErrors, categoriesDetailResponses, categoriesListData, categoriesListErrors, categoriesListResponses, categoriesUpdateData, categoriesUpdateErrors, categoriesUpdateResponses, contentCreateData, contentCreateErrors, contentCreateResponses, contentListNotesData, contentListNotesErrors, contentListNotesResponses, contentMoveData, contentMoveErrors, contentMoveResponses, contentOutlineData, contentOutlineResponses, contentReadData, contentReadErrors, contentReadResponses, contentUpdateData, contentUpdateErrors, contentUpdateResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginLogoutData, loginLogoutResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginRefreshTokenData, loginRefreshTokenResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, spacesCreateData, spacesCreateErrors, spacesCreateResponses, spacesDeleteData, spacesDeleteErrors, spacesDeleteResponses, spacesDetailData, spacesDetailErrors, spacesDetailResponses, spacesListData, spacesListErrors, spacesListResponses, spacesReorderData, spacesReorderErrors, spacesReorderResponses, spacesUpdateData, spacesUpdateErrors, spacesUpdateResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
+import type { attachmentsDeleteData, attachmentsDeleteErrors, attachmentsDeleteResponses, attachmentsDownloadData, attachmentsDownloadErrors, attachmentsDownloadResponses, attachmentsUploadData, attachmentsUploadErrors, attachmentsUploadResponses, categoriesCreateData, categoriesCreateErrors, categoriesCreateResponses, categoriesDeleteData, categoriesDeleteErrors, categoriesDeleteResponses, categoriesDetailData, categoriesDetailErrors, categoriesDetailResponses, categoriesListData, categoriesListErrors, categoriesListResponses, categoriesUpdateData, categoriesUpdateErrors, categoriesUpdateResponses, contentCreateData, contentCreateErrors, contentCreateResponses, contentDiscardData, contentDiscardErrors, contentDiscardResponses, contentListNotesData, contentListNotesErrors, contentListNotesResponses, contentListTrashData, contentListTrashErrors, contentListTrashResponses, contentMoveData, contentMoveErrors, contentMoveResponses, contentOutlineData, contentOutlineResponses, contentPurgeData, contentPurgeErrors, contentPurgeResponses, contentReadData, contentReadErrors, contentReadResponses, contentRestoreData, contentRestoreErrors, contentRestoreResponses, contentTrashedNoteData, contentTrashedNoteErrors, contentTrashedNoteResponses, contentUpdateData, contentUpdateErrors, contentUpdateResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginLogoutData, loginLogoutResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginRefreshTokenData, loginRefreshTokenResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, spacesCreateData, spacesCreateErrors, spacesCreateResponses, spacesDeleteData, spacesDeleteErrors, spacesDeleteResponses, spacesDetailData, spacesDetailErrors, spacesDetailResponses, spacesListData, spacesListErrors, spacesListResponses, spacesReorderData, spacesReorderErrors, spacesReorderResponses, spacesUpdateData, spacesUpdateErrors, spacesUpdateResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -639,6 +639,17 @@ export class ContentService {
     }
 
     /**
+     * Discard
+     */
+    public static discard<ThrowOnError extends boolean = true>(options: Options<contentDiscardData, ThrowOnError>) {
+        return (options.client ?? client).delete<contentDiscardResponses, contentDiscardErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/contents/{content_id}',
+            ...options
+        });
+    }
+
+    /**
      * Read
      */
     public static read<ThrowOnError extends boolean = true>(options: Options<contentReadData, ThrowOnError>) {
@@ -658,6 +669,57 @@ export class ContentService {
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/contents/{content_id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * List Trash
+     */
+    public static listTrash<ThrowOnError extends boolean = true>(options?: Options<contentListTrashData, ThrowOnError>) {
+        return (options?.client ?? client).get<contentListTrashResponses, contentListTrashErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/trash',
+            ...options
+        });
+    }
+
+    /**
+     * Purge
+     */
+    public static purge<ThrowOnError extends boolean = true>(options: Options<contentPurgeData, ThrowOnError>) {
+        return (options.client ?? client).delete<contentPurgeResponses, contentPurgeErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/trash/{content_id}',
+            ...options
+        });
+    }
+
+    /**
+     * Trashed Note
+     */
+    public static trashedNote<ThrowOnError extends boolean = true>(options: Options<contentTrashedNoteData, ThrowOnError>) {
+        return (options.client ?? client).get<contentTrashedNoteResponses, contentTrashedNoteErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/trash/{content_id}',
+            ...options
+        });
+    }
+
+    /**
+     * Restore
+     */
+    public static restore<ThrowOnError extends boolean = true>(options: Options<contentRestoreData, ThrowOnError>) {
+        return (options.client ?? client).post<contentRestoreResponses, contentRestoreErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/trash/{content_id}/restore',
             ...options,
             headers: {
                 'Content-Type': 'application/json',

@@ -65,6 +65,7 @@ def outline(db: Session, owner: UUID) -> NoteOutline:
             sa.select(
                 col(Content.id),
                 col(Content.title),
+                col(Content.version),
                 col(Content.space_id),
                 col(Content.category_id),
                 col(Content.parent_note_id),

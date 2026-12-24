@@ -3,7 +3,14 @@
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, AwareDatetime, Field, JsonValue, model_validator
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    Field,
+    JsonValue,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.core.schemas import ApiModel, Page
@@ -111,10 +118,14 @@ class NoteMove(NoteLocation):
     expected_location_version: int = Field(ge=1)
 
 
-class NoteNode(NoteLocation):
+class NoteHeader(NoteLocation):
     id: UUID
     title: str
     location_version: int = Field(ge=1)
+
+
+class NoteNode(NoteHeader):
+    version: int = Field(ge=1)
 
 
 class CategoryNode(ApiModel):
@@ -184,7 +195,7 @@ class ContentPatch(ApiModel):
         return self
 
 
-class ContentSummary(NoteNode):
+class ContentSummary(NoteHeader):
     content_type: ContentType | None
     display_name: str
     version: int = Field(ge=1)
@@ -369,3 +380,9 @@ class ContentRestoreResult(ApiModel):
     content: ContentDetail
     location_changed: bool
     publication_status: Literal["draft", "withdrawn"]
+
+
+class NoteSave(BaseModel):
+    title: str
+    body: Document
+    expected_version: int = Field(ge=1)

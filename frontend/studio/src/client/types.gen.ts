@@ -403,6 +403,71 @@ export type ContentPage = {
 };
 
 /**
+ * ContentRestoreResult
+ */
+export type ContentRestoreResult = {
+    content: ContentDetail;
+    /**
+     * Location Changed
+     */
+    location_changed: boolean;
+    /**
+     * Publication Status
+     */
+    publication_status: 'draft' | 'withdrawn';
+};
+
+/**
+ * ContentSummary
+ */
+export type ContentSummary = {
+    /**
+     * Space Id
+     */
+    space_id: string | null;
+    /**
+     * Category Id
+     */
+    category_id: string | null;
+    /**
+     * Parent Note Id
+     */
+    parent_note_id: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Location Version
+     */
+    location_version: number;
+    /**
+     * Content Type
+     */
+    content_type: 'knowledge' | 'experience' | 'memory_note' | 'thought' | null;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
  * Document
  */
 export type Document_Input = {
@@ -712,6 +777,10 @@ export type NoteNode = {
      * Location Version
      */
     location_version: number;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -908,6 +977,31 @@ export type Token = {
 };
 
 /**
+ * TrashItem
+ */
+export type TrashItem = {
+    content: ContentSummary;
+    /**
+     * Deleted At
+     */
+    deleted_at: string;
+};
+
+/**
+ * TrashPage
+ */
+export type TrashPage = {
+    /**
+     * Items
+     */
+    items: Array<TrashItem>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
  * UpdatePassword
  */
 export type UpdatePassword = {
@@ -1065,6 +1159,16 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * VersionRequest
+ */
+export type VersionRequest = {
+    /**
+     * Expected Version
+     */
+    expected_version: number;
 };
 
 export type loginLoginAccessTokenData = {
@@ -2283,6 +2387,41 @@ export type contentMoveResponses = {
 
 export type contentMoveResponse = contentMoveResponses[keyof contentMoveResponses];
 
+export type contentDiscardData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query: {
+        /**
+         * Expected Version
+         */
+        expected_version: number;
+    };
+    url: '/api/v1/contents/{content_id}';
+};
+
+export type contentDiscardErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentDiscardError = contentDiscardErrors[keyof contentDiscardErrors];
+
+export type contentDiscardResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type contentDiscardResponse = contentDiscardResponses[keyof contentDiscardResponses];
+
 export type contentReadData = {
     body?: never;
     path: {
@@ -2342,3 +2481,132 @@ export type contentUpdateResponses = {
 };
 
 export type contentUpdateResponse = contentUpdateResponses[keyof contentUpdateResponses];
+
+export type contentListTrashData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: number;
+    };
+    url: '/api/v1/trash';
+};
+
+export type contentListTrashErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentListTrashError = contentListTrashErrors[keyof contentListTrashErrors];
+
+export type contentListTrashResponses = {
+    /**
+     * Successful Response
+     */
+    200: TrashPage;
+};
+
+export type contentListTrashResponse = contentListTrashResponses[keyof contentListTrashResponses];
+
+export type contentPurgeData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query: {
+        /**
+         * Expected Version
+         */
+        expected_version: number;
+    };
+    url: '/api/v1/trash/{content_id}';
+};
+
+export type contentPurgeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentPurgeError = contentPurgeErrors[keyof contentPurgeErrors];
+
+export type contentPurgeResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type contentPurgeResponse = contentPurgeResponses[keyof contentPurgeResponses];
+
+export type contentTrashedNoteData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trash/{content_id}';
+};
+
+export type contentTrashedNoteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentTrashedNoteError = contentTrashedNoteErrors[keyof contentTrashedNoteErrors];
+
+export type contentTrashedNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContentDetail;
+};
+
+export type contentTrashedNoteResponse = contentTrashedNoteResponses[keyof contentTrashedNoteResponses];
+
+export type contentRestoreData = {
+    body: VersionRequest;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trash/{content_id}/restore';
+};
+
+export type contentRestoreErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentRestoreError = contentRestoreErrors[keyof contentRestoreErrors];
+
+export type contentRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContentRestoreResult;
+};
+
+export type contentRestoreResponse = contentRestoreResponses[keyof contentRestoreResponses];

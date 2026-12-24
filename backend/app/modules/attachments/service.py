@@ -143,7 +143,7 @@ def read_image(db: Session, owner_id: UUID, attachment_id: UUID) -> tuple[bytes,
         raise ApiError(404, "not_found", "附件文件不存在") from exc
 
 
-def delete_image(db: Session, owner_id: UUID, attachment_id: UUID) -> None:
+def stage_image_deletion(db: Session, owner_id: UUID, attachment_id: UUID) -> Path:
     """删除没有记录或目录引用的图片附件。"""
 
     # 锁住附件，防止检查引用后有新记录插入外键引用。
@@ -161,6 +161,11 @@ def delete_image(db: Session, owner_id: UUID, attachment_id: UUID) -> None:
 
     path = image_path(row.storage_key)
     db.delete(row)
+    return path
+
+
+def delete_image(db: Session, owner_id: UUID, attachment_id: UUID) -> None:
+    path = stage_image_deletion(db, owner_id, attachment_id)
     try:
         db.commit()
     except IntegrityError as exc:
@@ -169,7 +174,11 @@ def delete_image(db: Session, owner_id: UUID, attachment_id: UUID) -> None:
             raise ApiError(409, "reference_conflict", "附件仍被引用") from exc
         raise
 
+    remove_image_file(path)
+
+
+def remove_image_file(path: Path) -> None:
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        logger.exception("Failed to remove attachment file for %s", attachment_id)
+        logger.exception("Failed to remove attachment file %s", path.name)

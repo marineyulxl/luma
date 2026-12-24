@@ -8,6 +8,8 @@
 
 笔记目录使用 `GET /contents/outline` 读取当前账号的分类与笔记层级，`PATCH /contents/{content_id}/location` 校验独立的位置版本并移动整棵笔记子树。正文仍通过原笔记 PATCH 接口保存。列表支持未归入空间筛选与编辑时间排序。
 
+目录树返回正文版本供删除校验。`DELETE /contents/{content_id}` 将单篇笔记移入回收站。`GET /trash` 和 `GET /trash/{content_id}` 仅返回本人的已删除笔记。`POST /trash/{content_id}/restore` 恢复为私人笔记，`DELETE /trash/{content_id}` 永久删除。两个删除操作通过查询参数提交 expected_version，恢复通过请求体提交。
+
 ## 灵脑目标接口
 
 原有 93 项业务接口及权限规则保留在 [灵脑目标 API 规格](API-TARGET.md)。api/openapi.json 同为旧目标规格快照，不能当作模板已实现接口，也不能直接用于覆盖 Studio 客户端。

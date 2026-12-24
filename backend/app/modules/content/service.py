@@ -1,5 +1,6 @@
 import hashlib
 import json
+from typing import Any
 from uuid import UUID
 
 from sqlmodel import Session, col, select
@@ -10,7 +11,7 @@ from app.modules.attachments.models import Attachment, ContentAttachment
 from app.modules.attachments.service import IMAGE_MEDIA_TYPES
 from app.modules.content import placement
 from app.modules.content.models import Content, ContentBody
-from app.modules.content.schemas import ContentCreate, ContentDetail, Document
+from app.modules.content.schemas import ContentCreate, ContentDetail, Document, NoteSave
 from app.modules.organization.service import lock_owner
 
 # Attachments inserted into the editable document have their own role; future
@@ -58,18 +59,22 @@ def sync_body_images(
         )
 
 
-def plain_text(node):
-    return node.get("text", "") + "\n".join(
+def plain_text(node: dict[str, Any]) -> str:
+    return str(node.get("text", "")) + "\n".join(
         plain_text(child) for child in node.get("content", [])
     )
 
 
-def detail(db: Session, owner: UUID, content_id: UUID) -> ContentDetail:
+def detail(
+    db: Session, owner: UUID, content_id: UUID, *, trashed: bool = False
+) -> ContentDetail:
     row = db.exec(
         select(Content).where(
             Content.id == content_id,
             Content.owner_id == owner,
-            col(Content.deleted_at).is_(None),
+            col(Content.deleted_at).is_not(None)
+            if trashed
+            else col(Content.deleted_at).is_(None),
         )
     ).first()
     if row is None:
@@ -91,7 +96,7 @@ def detail(db: Session, owner: UUID, content_id: UUID) -> ContentDetail:
     )
 
 
-def create(db: Session, owner: UUID, body: ContentCreate):
+def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
     if body.tag_ids or body.attachment_ids:
         raise ApiError(
             422, "unsupported", "请将图片插入正文，暂不支持独立标签或附件关联"
@@ -151,7 +156,7 @@ def create(db: Session, owner: UUID, body: ContentCreate):
         raise
 
 
-def update(db: Session, owner: UUID, content_id: UUID, body):
+def update(db: Session, owner: UUID, content_id: UUID, body: NoteSave) -> ContentDetail:
     try:
         lock_owner(db, owner)
         row = db.exec(

@@ -1,23 +1,25 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.schemas import ApiError
-from app.modules.content import placement, service
+from app.modules.content import placement, service, trash
 from app.modules.content.models import Content, ContentBody
 from app.modules.content.schemas import (
     ContentCreate,
     ContentDetail,
     ContentListItem,
     ContentPage,
+    ContentRestoreResult,
     ContentSummary,
-    Document,
     NoteMove,
     NoteNode,
     NoteOutline,
+    NoteSave,
+    TrashPage,
+    VersionRequest,
 )
 
 router = APIRouter(tags=["content"])
@@ -114,14 +116,50 @@ def list_notes(
     )
 
 
-class NoteSave(BaseModel):
-    title: str
-    body: Document
-    expected_version: int = Field(ge=1)
-
-
 @router.patch("/contents/{content_id}", response_model_exclude_unset=True)
 def update(
     db: SessionDep, user: CurrentUser, content_id: UUID, body: NoteSave
 ) -> ContentDetail:
     return service.update(db, user.id, content_id, body)
+
+
+@router.delete("/contents/{content_id}", status_code=204)
+def discard(
+    db: SessionDep,
+    user: CurrentUser,
+    content_id: UUID,
+    expected_version: int = Query(ge=1),
+) -> None:
+    trash.discard(db, user.id, content_id, expected_version)
+
+
+@router.get("/trash")
+def list_trash(
+    db: SessionDep,
+    user: CurrentUser,
+    limit: int = Query(30, ge=1, le=100),
+    cursor: int = Query(0, ge=0),
+) -> TrashPage:
+    return trash.list_page(db, user.id, limit, cursor)
+
+
+@router.get("/trash/{content_id}", response_model_exclude_unset=True)
+def trashed_note(db: SessionDep, user: CurrentUser, content_id: UUID) -> ContentDetail:
+    return service.detail(db, user.id, content_id, trashed=True)
+
+
+@router.post("/trash/{content_id}/restore", response_model_exclude_unset=True)
+def restore(
+    db: SessionDep, user: CurrentUser, content_id: UUID, body: VersionRequest
+) -> ContentRestoreResult:
+    return trash.restore(db, user.id, content_id, body.expected_version)
+
+
+@router.delete("/trash/{content_id}", status_code=204)
+def purge(
+    db: SessionDep,
+    user: CurrentUser,
+    content_id: UUID,
+    expected_version: int = Query(ge=1),
+) -> None:
+    trash.purge(db, user.id, content_id, expected_version)

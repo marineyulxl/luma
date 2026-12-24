@@ -138,6 +138,7 @@ def test_placement_is_private_and_idempotent(
         **target,
         "location_version": 2,
         "title": note["title"],
+        "version": note["version"],
         "id": note["id"],
     }
 
