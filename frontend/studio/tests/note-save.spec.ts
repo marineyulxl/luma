@@ -955,6 +955,10 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   }
   const expectEditor = async (name: string) => {
     await expect(title).toHaveText(name)
+    await expect(page.getByRole("region", { name: "子笔记" })).toHaveCount(0)
+    await expect(
+      page.locator(".note-editor").getByRole("button", { name: /下新建笔记/ }),
+    ).toHaveCount(0)
     await expect(pane).toHaveCount(0)
     await expect(directory).toHaveCount(0)
   }
@@ -990,10 +994,14 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
     .getByRole("link", { name: "长篇" })
     .click()
   await expectEditor("长篇")
-  await page
-    .getByRole("region", { name: "子笔记" })
-    .getByRole("link", { name: "第一章" })
-    .click()
+  const toggle = sidebar.getByRole("button", { name: "长篇", exact: true })
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await toggle.click()
+  await expect(
+    sidebar.getByRole("link", { name: "打开笔记「第一章」" }),
+  ).toHaveCount(0)
+  await toggle.click()
+  await open("第一章")
   await expectEditor("第一章")
   expect(queries).toEqual([])
   if (process.env.LUMA_VISUAL_CHECK)
@@ -1202,10 +1210,11 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   await expect(row("走访提纲")).toContainText("工作手记 / 研究日志")
   await path.getByRole("link", { name: "研究日志" }).click()
   await expect(body).toHaveText("整理实验记录")
+  await expect(page.getByRole("region", { name: "子笔记" })).toHaveCount(0)
   await expect(
     page
-      .getByRole("region", { name: "子笔记" })
-      .getByRole("link", { name: "走访提纲" }),
+      .locator('[data-sidebar="sidebar"]')
+      .getByRole("link", { name: "打开笔记「走访提纲」" }),
   ).toBeVisible()
   await row("研究日志").click({ button: "right" })
   await expect(picker.getByRole("button", { name: "走访提纲" })).toHaveCount(0)

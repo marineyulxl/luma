@@ -29,7 +29,6 @@ import { NoteTableView } from "@/components/NoteTableView"
 import { NoteToolbar } from "@/components/NoteToolbar"
 import { NoteBlockStyle } from "@/components/noteBlockActions"
 import { LocationButton } from "@/components/placement/LocationPicker"
-import { Subnotes } from "@/components/placement/NoteBranches"
 import { type Location, outlineKey } from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
@@ -536,7 +535,6 @@ export default function NoteEditor({
           className="relative data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
         />
       </div>
-      {active && <Subnotes note={active} />}
     </section>
   )
 }

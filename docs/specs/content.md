@@ -72,6 +72,7 @@ Studio 支持主动新建、自动保存、从列表或目录重开并继续编�
 - [x] P004 在 `backend/tests/modules/content/` 和 `frontend/studio/tests/` 验证迁移、权限、冲突和保存联动。
 - [x] P005 在 `frontend/studio/src/routes/_layout.tsx` 按入口控制布局，在 `frontend/studio/src/routes/_layout/records.tsx` 展示目录直属笔记，并验证导航、重开和移动。
 - [x] P006 将编辑器拆至 `frontend/studio/src/components/NoteEditor.tsx`，验证按需加载、并行读取正文和同页复用，对比生产构建首次请求的脚本体积。
+- [x] P008 移除 `frontend/studio/src/components/NoteEditor.tsx` 底部的子笔记区域，在 `frontend/studio/tests/note-save.spec.ts` 验证目录树和面包屑导航。
 
 - [x] B001 统一 `frontend/studio/src/components/noteCommands.ts` 的块命令与格式入口。
 - [x] B002 在 `frontend/studio/src/components/NoteBlockMenu.tsx` 实现手柄、块操作、转换和插入。
@@ -90,6 +91,7 @@ Studio 支持主动新建、自动保存、从列表或目录重开并继续编�
 
 ## 验收标准
 
+- 有无子笔记时，正文底部均不显示子笔记标题、列表和新建按钮。左侧仍可在笔记下新建子笔记、折叠和展开层级，切换父子笔记时保留已保存的正文。
 - 从默认入口进入列表或恢复目录时不下载 Tiptap。首次打开已有笔记时，即使编辑器模块仍在下载，正文请求也能完成。同一页面再次新建或打开笔记复用已加载的模块。
 - 目录主区仅列直属笔记。目录、新建、搜索及直达笔记不显示中栏，「全部记录」打开笔记后保留中栏，侧栏不同时高亮目录树中的笔记。刷新和恢复页面保持入口。窄屏下移动笔记后仍可返回原目录。专注写作只显示编辑区。
 

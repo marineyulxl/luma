@@ -34,7 +34,6 @@
     "sortDesc": "按最近编辑排序",
     "moveNote": "移动「{{name}}」",
     "newChild": "在「{{name}}」下新建笔记",
-    "children": "子笔记",
     "noLoose": "所有笔记都已归入空间"
   },
   "spaces": {

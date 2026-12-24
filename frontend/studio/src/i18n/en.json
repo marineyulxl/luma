@@ -34,7 +34,6 @@
     "sortDesc": "Newest edits first",
     "moveNote": "Move “{{name}}”",
     "newChild": "New note under “{{name}}”",
-    "children": "Subnotes",
     "noLoose": "All notes are in spaces"
   },
   "spaces": {

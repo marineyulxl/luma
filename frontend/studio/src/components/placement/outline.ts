@@ -18,7 +18,7 @@ export function locationKey(loc: Location) {
   if (loc.category_id) return `c:${loc.category_id}`
   return loc.space_id ? `s:${loc.space_id}` : ""
 }
-export function below(note: NoteNode): Location {
+function below(note: NoteNode): Location {
   return { ...locationOf(note), parent_note_id: note.id }
 }
 export const outlineKey = (ownerId: string) =>

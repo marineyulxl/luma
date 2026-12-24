@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ChevronRight, FileText, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import type { NoteNode } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   SidebarMenu,
@@ -9,8 +8,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { noteOrigin } from "@/lib/noteNavigation"
-import { below, type Location } from "./outline"
+import type { Location } from "./outline"
 import { usePlacement } from "./PlacementProvider"
 
 export function directoryRowProps(depth: number) {
@@ -140,46 +138,5 @@ export function NoteBranches({
         )
       })}
     </SidebarMenu>
-  )
-}
-
-export function Subnotes({ note }: { note: NoteNode }) {
-  const { tree } = usePlacement()
-  const { t } = useTranslation()
-  const location = below(note)
-  const children = tree.children(location)
-  if (!note.space_id && !children.length) return null
-  return (
-    <section
-      className="mx-2 mt-6 border-t py-3"
-      aria-label={t("placement.children")}
-    >
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        {t("placement.children")}
-        {note.space_id && (
-          <NewChild
-            name={note.title || t("note.untitled")}
-            location={location}
-          />
-        )}
-      </div>
-      {children.map(
-        ({ note: child, name }) =>
-          child && (
-            <Link
-              key={child.id}
-              to="/"
-              search={(previous) => ({
-                note: child.id,
-                ...noteOrigin(previous),
-              })}
-              className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
-            >
-              <FileText className="size-4" />
-              <span className="truncate">{name}</span>
-            </Link>
-          ),
-      )}
-    </section>
   )
 }
