@@ -1,11 +1,16 @@
 import { z } from "zod"
+import { noteOriginSchema } from "./noteNavigation"
 
 const lastPageSchema = z.union([
-  z.object({ note: z.uuid(), draft: z.uuid().optional() }),
+  noteOriginSchema.extend({
+    note: z.uuid(),
+    draft: z.uuid().optional(),
+  }),
   z.object({ space: z.uuid(), category: z.uuid().optional() }),
 ])
 
 type LastStudioPage = z.infer<typeof lastPageSchema>
+export type SavedNotePage = Extract<LastStudioPage, { note: string }>
 
 export function readLastStudioPage(ownerId: string) {
   try {

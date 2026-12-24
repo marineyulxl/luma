@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { type CategoryDetail, OrganizationService } from "@/client"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import useAuth from "@/hooks/useAuth"
+import { noteOrigin } from "@/lib/noteNavigation"
 import { DirectoryIcon } from "./DirectoryIcon"
 import { directoryKeys, listCategories } from "./directoryApi"
 
@@ -112,7 +113,10 @@ export function DirectoryBreadcrumbs({
             )}
             <Link
               to="/"
-              search={{ note: parent.id }}
+              search={(previous) => ({
+                note: parent.id,
+                ...noteOrigin(previous),
+              })}
               className="max-w-40 truncate rounded px-1.5 py-1 hover:bg-accent"
             >
               {parent.title || t("note.untitled")}

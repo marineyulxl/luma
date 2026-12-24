@@ -1,4 +1,8 @@
-import { Link as RouterLink, useRouterState } from "@tanstack/react-router"
+import {
+  Link as RouterLink,
+  useRouterState,
+  useSearch,
+} from "@tanstack/react-router"
 import { ChevronRight, FolderMinus, type LucideIcon } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -27,15 +31,14 @@ interface MainProps {
 
 export function Main({ items }: MainProps) {
   const { t } = useTranslation()
-  const { tree, drag, activeId, active } = usePlacement()
+  const { tree, drag, activeId, records } = usePlacement()
   const [filters, setFilters] = useState(true)
   const [draft, setDraft] = useState(() => crypto.randomUUID())
   const { isMobile, setOpenMobile } = useSidebar()
-  const { pathname, search } = useRouterState({
-    select: (state) => state.location,
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
   })
-
-  const loose = !!search.unassigned && !active?.space_id
+  const search = useSearch({ strict: false })
   const handleMenuClick = () => {
     if (isMobile) {
       setOpenMobile(false)
@@ -49,9 +52,7 @@ export function Main({ items }: MainProps) {
           {items.map((item) => {
             const isActive =
               item.path === "/records"
-                ? !(active ? active.space_id : search.space) &&
-                  !loose &&
-                  (pathname === "/records" || (pathname === "/" && !!activeId))
+                ? records === "all"
                 : pathname === item.path &&
                   (item.path !== "/" || (!activeId && !search.space))
 
@@ -93,7 +94,7 @@ export function Main({ items }: MainProps) {
                       <SidebarMenuButton
                         className="mt-1 h-9 ps-7 group-data-[collapsible=icon]:hidden"
                         asChild
-                        isActive={loose}
+                        isActive={records === "unassigned"}
                       >
                         <RouterLink
                           to="/records"

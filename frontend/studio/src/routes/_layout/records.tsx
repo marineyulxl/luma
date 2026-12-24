@@ -5,6 +5,13 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { OrganizationService } from "@/client"
+import {
+  NoteCount,
+  NoteList,
+  NoteOrderButton,
+  useNoteSummaries,
+} from "@/components/NoteList"
+import { usePlacement } from "@/components/placement/PlacementProvider"
 import { DirectoryIcon } from "@/components/Sidebar/DirectoryIcon"
 import { DirectoryIconPopover } from "@/components/Sidebar/DirectoryIconPopover"
 import {
@@ -66,6 +73,8 @@ function DirectoryDetails({
   const client = useQueryClient()
   const { edit, resume } = Route.useSearch()
   const { isMobile } = useSidebar()
+  const { oldest } = usePlacement()
+  const notes = useNoteSummaries({ space, category, preview: true, oldest })
   const [draft] = useState(() => crypto.randomUUID())
   const titleText = useRef<HTMLSpanElement>(null)
   const [editingTitle, setEditingTitle] = useState(false)
@@ -241,7 +250,11 @@ function DirectoryDetails({
             )}
           </h1>
           <Button asChild>
-            <Link to="/" search={{ space, category, draft }}>
+            <Link
+              to="/"
+              search={{ space, category, draft }}
+              title={t("workspace.newInFolder")}
+            >
               {t("nav.newNote")}
             </Link>
           </Button>
@@ -281,6 +294,16 @@ function DirectoryDetails({
             {t("spaces.noCategories")}
           </p>
         )}
+      </section>
+      <section className="directory-notes" aria-label={t("records.list")}>
+        <div className="flex items-center gap-1">
+          <h2 className="me-auto text-sm font-medium">
+            {t("workspace.listTitle")}
+          </h2>
+          <NoteCount query={notes} />
+          <NoteOrderButton />
+        </div>
+        <NoteList query={notes} space={space} category={category} />
       </section>
       <div ref={iconLayer} className="contents" />
     </section>

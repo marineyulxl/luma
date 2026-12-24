@@ -119,16 +119,24 @@ test("上次的笔记不可访问时回到全部记录，新建仍打开空白�
   })
   expect(response.ok()).toBeTruthy()
   const { id } = await response.json()
-  await page.goto(`/?note=${id}`)
   const title = page.getByRole("textbox", { name: "标题" })
-  await expect(title).toHaveText("曾打开的笔记")
-  await page.route(`**/api/v1/contents/${id}`, (route) =>
-    route.fulfill({ status: 404, json: { code: "not_found" } }),
-  )
-  await page.goto("/")
-  await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible({
-    timeout: 15_000,
-  })
+  const endpoint = `**/api/v1/contents/${id}`
+  for (const status of [403, 404]) {
+    await page.goto(`/?note=${id}`)
+    await expect(title).toHaveText("曾打开的笔记")
+    let reads = 0
+    await page.route(endpoint, (route) => {
+      reads++
+      return route.fulfill({
+        status,
+        json: { code: status === 403 ? "forbidden" : "not_found" },
+      })
+    })
+    await page.goto("/")
+    await expect(page.getByRole("heading", { name: "全部记录" })).toBeVisible()
+    expect(reads).toBe(1)
+    await page.unroute(endpoint)
+  }
   const newNote = page.getByRole("link", { name: "新建笔记", exact: true })
   await newNote.click()
   await expect(title).toBeEmpty()
@@ -872,11 +880,108 @@ test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主�
   await expect(body).toHaveText("")
 })
 
-test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
+test("目录内嵌直属列表，只有从全部记录打开笔记才保留中栏", async ({
   page,
 }, testInfo) => {
+  const create = await directoryCreator(page)
+  const space = await create("spaces", { name: "读书笔记" })
+  const category = await create(`spaces/${space}/categories`, { name: "小说" })
+  await create("contents", { title: "书目", space_id: space })
+  const location = { space_id: space, category_id: category }
+  const parent = await create("contents", { title: "长篇", ...location })
+  await create("contents", {
+    title: "第一章",
+    ...location,
+    parent_note_id: parent,
+  })
+
+  await page.goto(`/records?space=${space}`)
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  const pane = page.getByRole("complementary", { name: "记录列表" })
+  const directory = page.getByRole("region", { name: "记录列表" })
+  const title = page.getByRole("textbox", { name: "标题", exact: true })
+  const open = (name: string) =>
+    sidebar.getByRole("link", { name: `打开笔记「${name}」` }).click()
+  const expectDirectory = async (name: string) => {
+    await expect(directory.getByRole("link")).toHaveCount(1)
+    await expect(directory.getByRole("link")).toHaveAccessibleName(name)
+    await expect(pane).toHaveCount(0)
+  }
+  const expectEditor = async (name: string) => {
+    await expect(title).toHaveText(name)
+    await expect(pane).toHaveCount(0)
+    await expect(directory).toHaveCount(0)
+  }
+  await expectDirectory("书目")
+  if (process.env.LUMA_VISUAL_CHECK)
+    await page.screenshot({ path: testInfo.outputPath("directory.png") })
+  await page.getByRole("main").getByRole("link", { name: "小说" }).click()
+  await expectDirectory("长篇")
+  await directory.getByRole("button", { name: "按最早编辑排序" }).click()
+  await expect(
+    directory.getByRole("button", { name: "按最近编辑排序" }),
+  ).toBeVisible()
+  await directory.getByRole("link", { name: "长篇" }).click()
+  await expectEditor("长篇")
+  await open("书目")
+  await expectEditor("书目")
+  await open("长篇")
+  await expectEditor("长篇")
+  await sidebar.getByRole("button", { name: "长篇", exact: true }).click()
+  await open("第一章")
+  await expectEditor("第一章")
+  const queries: string[] = []
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/contents")
+      queries.push(request.url())
+  })
+  await page.reload()
+  await expectEditor("第一章")
+  await page.goto("/")
+  await expectEditor("第一章")
+  await page
+    .getByRole("navigation", { name: "目录路径" })
+    .getByRole("link", { name: "长篇" })
+    .click()
+  await expectEditor("长篇")
+  await page
+    .getByRole("region", { name: "子笔记" })
+    .getByRole("link", { name: "第一章" })
+    .click()
+  await expectEditor("第一章")
+  expect(queries).toEqual([])
+  if (process.env.LUMA_VISUAL_CHECK)
+    await page.screenshot({ path: testInfo.outputPath("directory-note.png") })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("link", { name: "返回列表" }).click()
+  await expect(page.getByRole("heading", { name: "小说" })).toBeVisible()
+  await expectDirectory("长篇")
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await sidebar.getByRole("link", { name: "全部记录", exact: true }).click()
+  await pane.getByRole("link", { name: "第一章", exact: true }).click()
+  await expect(title).toHaveText("第一章")
+  await expect(pane.getByRole("heading", { name: "全部记录" })).toBeVisible()
+  await expect(pane.getByRole("link", { name: "书目" })).toBeVisible()
+  await page.goto("/")
+  await expect(title).toHaveText("第一章")
+  await expect(pane).toBeVisible()
+  const selected = sidebar.locator(
+    '[data-sidebar="menu-button"][data-active="true"]',
+  )
+  await expect(
+    sidebar.getByRole("link", { name: "打开笔记「第一章」" }),
+  ).toBeVisible()
+  await expect(selected).toHaveAccessibleName("全部记录")
+  await open("第一章")
+  await expectEditor("第一章")
+  await expect(selected).toHaveAccessibleName("打开笔记「第一章」")
+  await page.goto(`/?note=${parent}`)
+  await expectEditor("长篇")
+})
+
+async function directoryCreator(page: Page) {
   const headers = await loginForNoteTest(page)
-  const create = async (path: string, data: Record<string, unknown>) => {
+  return async (path: string, data: Record<string, unknown>) => {
     const response = await page.request.post(`${api}/api/v1/${path}`, {
       headers,
       data: { request_id: crypto.randomUUID(), ...data },
@@ -884,6 +989,12 @@ test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
     expect(response.ok()).toBeTruthy()
     return (await response.json()).id as string
   }
+}
+
+test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
+  page,
+}, testInfo) => {
+  const create = await directoryCreator(page)
   const space = await create("spaces", {
     name: "测试文档",
     icon: { kind: "emoji", value: "😆" },
@@ -1009,7 +1120,20 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
     await page.screenshot({ path: testInfo.outputPath("tree.png") })
   await page.getByRole("button", { name: "移动到", exact: true }).click()
   await picker.getByRole("button", { name: "未归入空间" }).click()
+  await expect(page.getByRole("button", { name: "选择位置" })).toBeVisible()
+  await expect(page.locator(".notes-pane")).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("link", { name: "返回列表" }).click()
+  await expect(page.getByRole("heading", { name: "工作手记" })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole("link", { name: "全部记录", exact: true }).click()
   await expect(row("走访提纲")).toContainText("未归入空间")
+  await page.getByRole("button", { name: "工作手记", exact: true }).click()
+  await expect(
+    page.getByRole("link", { name: "打开笔记「研究日志」" }),
+  ).toBeVisible()
+  await row("走访提纲").click()
+  await expect(body).toHaveText("先听用户讲")
   await body.fill("现场新增的内容")
   await row("走访提纲").dragTo(
     page.getByRole("link", { name: "打开笔记「研究日志」" }),
@@ -1023,10 +1147,13 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
     .locator("[data-sonner-toast]")
     .getByRole("button", { name: "撤销" })
     .click()
+  await expect(path.getByRole("link")).toHaveText(["工作手记", "研究日志"])
+  await expect(row("研究日志")).toContainText("工作手记")
   await expect(row("走访提纲")).toContainText("工作手记 / 研究日志")
   await page.reload()
   await expect(body).toHaveText("现场新增的内容")
   await expect(path).toContainText("研究日志")
+  await expect(row("走访提纲")).toContainText("工作手记 / 研究日志")
   await path.getByRole("link", { name: "研究日志" }).click()
   await expect(body).toHaveText("整理实验记录")
   await expect(
@@ -1040,6 +1167,11 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   await expect(row("研究日志")).toContainText("未归入空间")
   await loose.click()
   await expect(row("走访提纲")).toBeVisible()
+  await row("走访提纲").click()
+  await expect(body).toHaveText("现场新增的内容")
+  await expect(page.getByRole("heading", { name: "未归入空间" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("heading", { name: "未归入空间" })).toBeVisible()
   const result = await page.request.get(`${api}/api/v1/contents/${child.id}`, {
     headers,
   })

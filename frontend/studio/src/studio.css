@@ -287,6 +287,9 @@ body {
   overflow-wrap: anywhere;
   color: var(--studio-subtle);
 }
+.directory-notes .note-preview {
+  -webkit-line-clamp: 1;
+}
 .note-row:hover {
   background: var(--studio-hover);
 }
@@ -342,15 +345,6 @@ body {
 .studio-header nav {
   scrollbar-width: none;
 }
-.workspace[data-view="directory"] .studio-stage {
-  grid-row: 2;
-}
-.workspace[data-view="directory"] .notes-pane {
-  grid-row: 3;
-}
-.workspace[data-view="directory"] {
-  grid-template-rows: auto auto 1fr;
-}
 .workspace[data-view="all"][data-split="true"] .studio-stage,
 .workspace[data-view="all"] .notes-toolbar,
 .workspace[data-view="editor"] .notes-pane,
@@ -364,14 +358,30 @@ body {
 .directory-detail h2 {
   color: var(--studio-subtle);
 }
-.workspace .directory-detail section ul {
+.workspace .directory-detail section > ul {
   border: 0;
   border-radius: 12px;
   background: var(--studio-shelf);
   padding: 0 10px;
 }
-.directory-detail li a {
+.directory-detail section > ul a {
   border-radius: 7px;
+}
+.directory-notes .note-rows {
+  padding: 0;
+}
+.directory-notes .note-group {
+  grid-column: 1 / -1;
+  padding-inline: 0;
+}
+.directory-notes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--studio-line);
+}
+.directory-notes li > button {
+  position: static;
 }
 .studio .studio-header button:hover,
 .studio .notes-toolbar button:hover {
@@ -452,10 +462,14 @@ body {
   }
 }
 @media (min-width: 1024px) {
+  .workspace:not([data-view="other"]) {
+    height: 100dvh;
+  }
+  .workspace:not([data-view="other"]) .studio-stage {
+    overflow: auto;
+  }
   .workspace[data-split="true"] {
     grid-template-columns: min(var(--list-width), 100% - 360px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    height: 100dvh;
   }
   .workspace[data-split="true"] > .studio-header {
     grid-column: 2;
@@ -482,7 +496,6 @@ body {
     display: block;
     grid-column: 2;
     grid-row: 2;
-    overflow: auto;
   }
   .workspace[data-view="all"][data-split="true"] .studio-header {
     display: none;
@@ -491,7 +504,7 @@ body {
     display: grid;
     grid-row: 1 / 3;
   }
-  .workspace[data-split="true"] .back-list {
+  .back-list {
     display: none;
   }
   .workspace .notes-pane .pane-divider {
@@ -514,13 +527,6 @@ body {
   }
   .records-title {
     font-size: 16px;
-  }
-  .workspace[data-view="directory"] .notes-toolbar {
-    min-height: 34px;
-    padding-block: 0;
-  }
-  .workspace[data-view="directory"] .notes-toolbar h1 {
-    font-size: 14px;
   }
   .note-row {
     padding: 13px 11px;

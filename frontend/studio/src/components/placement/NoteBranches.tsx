@@ -9,6 +9,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { noteOrigin } from "@/lib/noteNavigation"
 import { below, type Location } from "./outline"
 import { usePlacement } from "./PlacementProvider"
 
@@ -65,7 +66,7 @@ export function NoteBranches({
   location: Location
   depth: number
 }) {
-  const { tree, expanded, setExpanded, drag, setTarget, activeId } =
+  const { tree, expanded, setExpanded, drag, setTarget, activeId, records } =
     usePlacement()
   const { isMobile, setOpenMobile } = useSidebar()
   const { t } = useTranslation()
@@ -103,12 +104,16 @@ export function NoteBranches({
               )}
               <SidebarMenuButton
                 asChild
-                isActive={activeId === note.id}
+                isActive={!records && activeId === note.id}
                 className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
               >
                 <Link
                   to="/"
-                  search={{ note: note.id }}
+                  search={{
+                    note: note.id,
+                    space: note.space_id ?? undefined,
+                    category: note.category_id ?? undefined,
+                  }}
                   aria-label={t("placement.openNote", { name })}
                   title={name}
                   {...drag.draggable(note)}
@@ -164,7 +169,10 @@ export function Subnotes({ note }: { note: NoteNode }) {
             <Link
               key={child.id}
               to="/"
-              search={{ note: child.id }}
+              search={(previous) => ({
+                note: child.id,
+                ...noteOrigin(previous),
+              })}
               className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
             >
               <FileText className="size-4" />

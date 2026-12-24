@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { ContentService, type NoteNode } from "@/client"
 import { directoryKeys, listSpaces } from "@/components/Sidebar/directoryApi"
 import { useSidebar } from "@/components/ui/sidebar"
+import { recordsView } from "@/lib/noteNavigation"
 import { getApiErrorMessage } from "@/utils"
 import {
   buildOutline,
@@ -32,6 +33,7 @@ function useController(ownerId: string, showNavigation: () => void) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const { isMobile, openMobile, setOpen, setOpenMobile } = useSidebar()
   const href = useRouterState({ select: (s) => s.location.href })
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
   const search = useSearch({ strict: false })
   const [newSpace, setNewSpace] = useState<{
     choose?: (loc: Location) => void
@@ -157,7 +159,7 @@ function useController(ownerId: string, showNavigation: () => void) {
     oldest,
     setOldest,
     activeId,
-    active,
+    records: recordsView(pathname, search, active?.space_id),
     setSavedDraft,
     loading: spaces.isPending || outline.isPending,
     failed: spaces.isError || outline.isError,

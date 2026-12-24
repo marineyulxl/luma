@@ -1,6 +1,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   FileText,
   FolderInput,
   FolderMinus,
@@ -68,6 +70,36 @@ export function useNoteSummaries({
 
 type Notes = ReturnType<typeof useNoteSummaries>
 
+export function NoteOrderButton() {
+  const { t } = useTranslation()
+  const { oldest, setOldest } = usePlacement()
+  const label = t(oldest ? "placement.sortDesc" : "placement.sortAsc")
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      onClick={() => setOldest((value) => !value)}
+    >
+      {oldest ? <ArrowUpNarrowWide /> : <ArrowDownWideNarrow />}
+    </Button>
+  )
+}
+
+export function NoteCount({ query }: { query: Notes }) {
+  const { t } = useTranslation()
+  if (!query.data) return null
+  const count = query.data.pages.reduce((n, page) => n + page.items.length, 0)
+  return (
+    <span className="notes-count">
+      {t(query.hasNextPage ? "workspace.countMore" : "workspace.count", {
+        count,
+      })}
+    </span>
+  )
+}
+
 export function NoteList({
   query,
   space,
@@ -87,6 +119,7 @@ export function NoteList({
 }) {
   const { t, i18n } = useTranslation()
   const { tree, drag, setTarget } = usePlacement()
+  const records = !search && !space
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const yesterday = new Date(today)
@@ -134,7 +167,13 @@ export function NoteList({
                 )}
               <Link
                 to="/"
-                search={{ note: note.id, space, category, unassigned }}
+                search={{
+                  note: note.id,
+                  space,
+                  category,
+                  unassigned,
+                  from: records ? "records" : undefined,
+                }}
                 {...(!search ? drag.draggable(note) : {})}
                 onContextMenu={
                   search
@@ -165,7 +204,7 @@ export function NoteList({
                       ?.focus()
                   }
                   link?.focus()
-                  if (!search) link?.click()
+                  if (records) link?.click()
                 }}
               >
                 <span className="flex min-w-0 items-center gap-2">
@@ -182,7 +221,7 @@ export function NoteList({
                 {note.preview && (
                   <span className="note-preview">{note.preview}</span>
                 )}
-                {!search && (
+                {records && (
                   <span className="note-location">
                     {note.space_id ? <FolderOpen /> : <FolderMinus />}
                     <span className="truncate">

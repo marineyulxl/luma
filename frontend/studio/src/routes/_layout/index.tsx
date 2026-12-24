@@ -37,15 +37,17 @@ import { usePlacement } from "@/components/placement/PlacementProvider"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import useAuth from "@/hooks/useAuth"
 import { useNoteImageInsertion } from "@/hooks/useNoteImageInsertion"
-import { readLastStudioPage, rememberStudioPage } from "@/lib/lastStudioPage"
+import {
+  readLastStudioPage,
+  rememberStudioPage,
+  type SavedNotePage,
+} from "@/lib/lastStudioPage"
+import { noteOrigin, noteOriginSchema } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
 
-const noteSearch = z.object({
-  unassigned: z.boolean().optional().catch(undefined),
+const noteSearch = noteOriginSchema.extend({
   parent: z.uuid().optional().catch(undefined),
   note: z.uuid().optional().catch(undefined),
-  space: z.uuid().optional().catch(undefined),
-  category: z.uuid().optional().catch(undefined),
   draft: z.uuid().optional().catch(undefined),
   resume: z.boolean().optional().catch(undefined),
 })
@@ -55,6 +57,16 @@ export const Route = createFileRoute("/_layout/")({
   component: NewNote,
 })
 
+function ResumeNote(page: SavedNotePage) {
+  return (
+    <Navigate
+      replace
+      to="/"
+      search={{ note: page.note, ...noteOrigin(page), resume: true }}
+    />
+  )
+}
+
 function NewNote() {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -63,9 +75,7 @@ function NewNote() {
   if (!search.note && !search.space && !search.draft) {
     const last = readLastStudioPage(user.id)
     if (last && "note" in last) {
-      return (
-        <Navigate replace to="/" search={{ note: last.note, resume: true }} />
-      )
+      return <ResumeNote {...last} />
     }
     return (
       <Navigate
@@ -90,17 +100,22 @@ function OpenNote({ ownerId }: { ownerId: string }) {
   const [reopened] = useState(() => {
     if (note || !draft) return
     const last = readLastStudioPage(ownerId)
-    if (last && "note" in last && last.draft === draft) return last.note
+    if (last && "note" in last && last.draft === draft) return last
   })
-  if (reopened)
-    return <Navigate replace to="/" search={{ note: reopened, resume: true }} />
+  if (reopened) return <ResumeNote {...reopened} />
   return <NoteEditor />
+}
+
+function isNoteUnavailable(error: unknown) {
+  const status = isAxiosError(error) ? error.response?.status : undefined
+  return status === 403 || status === 404
 }
 
 function NoteEditor() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { space, category, parent, note, resume, draft } = Route.useSearch()
+  const search = Route.useSearch()
+  const { space, category, parent, note, resume, draft } = search
   const placement = usePlacement()
   const [draftLocation, setDraftLocation] = useState<Location>({
     space_id: space ?? null,
@@ -253,6 +268,7 @@ function NoteEditor() {
   const saved = useQuery({
     queryKey: ["note", user?.id, note],
     enabled: !!note,
+    retry: (failures, error) => !isNoteUnavailable(error) && failures < 3,
     queryFn: async () =>
       (await ContentService.read({ path: { content_id: note! } })).data,
   })
@@ -262,7 +278,6 @@ function NoteEditor() {
       editor.setEditable(true)
       hydrated.current = true
       persisted.current = saved.data
-      if (user) rememberStudioPage(user.id, { note: saved.data.id })
       lastSaved.current = JSON.stringify({
         title: saved.data.title,
         body: editor.getJSON(),
@@ -273,7 +288,13 @@ function NoteEditor() {
       if (titleElement.current)
         titleElement.current.textContent = saved.data.title
     }
-  }, [saved.data, editor, user])
+  }, [saved.data, editor])
+  const savedId = saved.data?.id
+  const ownerId = user?.id
+  useEffect(() => {
+    if (ownerId && savedId)
+      rememberStudioPage(ownerId, { note: savedId, ...noteOrigin(search) })
+  }, [ownerId, savedId, search])
   const canEdit = !note || hydrated.current
   const readChanges = () => {
     if (!editor || !canEdit || editor.isDestroyed) return null
@@ -326,7 +347,11 @@ function NoteEditor() {
       persisted.current = data
       cache.setQueryData(["note", user?.id, data.id], data)
       if (user && !editor.isDestroyed) {
-        rememberStudioPage(user.id, { note: data.id, draft })
+        rememberStudioPage(user.id, {
+          note: data.id,
+          draft,
+          ...noteOrigin(search),
+        })
         if (!current) {
           if (draft) placement.setSavedDraft({ draft, id: data.id })
           placement.reveal(data)
@@ -437,10 +462,7 @@ function NoteEditor() {
     }
   }
   if (saved.isError && !saved.data) {
-    const status = isAxiosError(saved.error)
-      ? saved.error.response?.status
-      : null
-    if (resume && (status === 404 || status === 403)) {
+    if (resume && isNoteUnavailable(saved.error)) {
       return <Navigate replace to="/records" />
     }
     return <p role="alert">{t("note.loadFailed")}</p>

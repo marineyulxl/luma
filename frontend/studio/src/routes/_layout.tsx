@@ -8,8 +8,6 @@ import {
   useSearch,
 } from "@tanstack/react-router"
 import {
-  ArrowDownWideNarrow,
-  ArrowUpNarrowWide,
   ChevronLeft,
   Maximize2,
   Minimize2,
@@ -20,7 +18,9 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { EditorHeaderContext } from "@/components/EditorHeaderSlot"
 import {
+  NoteCount,
   NoteList,
+  NoteOrderButton,
   NotePlaceholder,
   useNoteSummaries,
 } from "@/components/NoteList"
@@ -180,63 +180,34 @@ function Workspace({
   )
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { active, oldest, setOldest, activeId: note } = usePlacement()
+  const { records, oldest, activeId: note } = usePlacement()
   const search = useSearch({ strict: false })
-  const changed =
-    active &&
-    search.space &&
-    (active.parent_note_id ||
-      active.space_id !== search.space ||
-      (active.category_id ?? undefined) !== search.category)
-  const space = changed ? undefined : search.space
-  const category = changed ? undefined : search.category
-  const unassigned =
-    (!space && !active?.space_id && search.unassigned) || undefined
-  const listTitle = t(
-    unassigned
-      ? "placement.loose"
-      : space
-        ? "workspace.listTitle"
-        : "nav.records",
-  )
-  const orderLabel = t(oldest ? "placement.sortDesc" : "placement.sortAsc")
-  const orderButton = (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={orderLabel}
-      title={orderLabel}
-      onClick={() => setOldest(!oldest)}
-    >
-      {oldest ? <ArrowUpNarrowWide /> : <ArrowDownWideNarrow />}
-    </Button>
-  )
   const editor = path === "/"
-  const records = path === "/records"
-  const all = records && !space
+  const directory = path === "/records" && !!search.space
+  const all = path === "/records" && !directory
+  const unassigned = records === "unassigned" || undefined
+  const listTitle = t(unassigned ? "placement.loose" : "nav.records")
   const notes = useNoteSummaries({
-    space,
-    category,
     preview: true,
     unassigned,
     oldest,
-    enabled: records || editor,
+    enabled: !!records,
   })
-  const count = notes.data?.pages.reduce((n, p) => n + p.items.length, 0) ?? 0
-  const split = (records || editor) && !(all && !count && !unassigned)
+  const hasNotes = !!notes.data?.pages[0]?.items.length
+  const split = !!records && (editor || hasNotes || !!unassigned)
   const compose = () =>
     void navigate({
       to: "/",
-      search: { draft: crypto.randomUUID(), space, category },
+      search: { draft: crypto.randomUUID() },
     })
   const focusLabel = t(focus ? "workspace.restore" : "workspace.focus")
-  const title = all ? listTitle : t(titles[path] ?? "nav.records")
+  const title = directory ? t("nav.spaces") : t(titles[path] ?? "nav.records")
   return (
     <EditorHeaderContext value={editorHeader}>
       <SidebarInset
         className="workspace min-w-0"
         data-view={
-          editor ? "editor" : all ? "all" : records ? "directory" : "other"
+          editor ? "editor" : all ? "all" : directory ? "directory" : "other"
         }
         data-split={split}
       >
@@ -251,7 +222,11 @@ function Workspace({
             >
               <Link
                 to="/records"
-                search={{ space, category, unassigned }}
+                search={
+                  search.space
+                    ? { space: search.space, category: search.category }
+                    : { unassigned: search.unassigned }
+                }
                 aria-label={t("workspace.back")}
                 title={t("workspace.back")}
               >
@@ -277,7 +252,7 @@ function Workspace({
           ) : (
             <>
               {all ? (
-                <h1 className="records-title">{title}</h1>
+                <h1 className="records-title">{listTitle}</h1>
               ) : (
                 <DirectoryBreadcrumbs
                   fallback={
@@ -289,7 +264,7 @@ function Workspace({
               )}
               {all && (
                 <div className="ms-auto flex items-center gap-1">
-                  {orderButton}
+                  <NoteOrderButton />
                   <Button
                     className="mobile-search"
                     variant="ghost"
@@ -300,7 +275,7 @@ function Workspace({
                     <Search />
                   </Button>
                   <Button
-                    className={count ? undefined : "mobile-compose"}
+                    className={hasNotes ? undefined : "mobile-compose"}
                     variant="ghost"
                     size="icon"
                     title={t("nav.newNote")}
@@ -318,37 +293,21 @@ function Workspace({
           <aside className="notes-pane" aria-label={t("records.list")}>
             <div className="notes-toolbar">
               <h1 className="me-auto">{listTitle}</h1>
-              {orderButton}
+              <NoteOrderButton />
               <Button
                 variant="ghost"
                 size="icon-sm"
                 title={t("nav.newNote")}
-                aria-label={t(space ? "workspace.newInFolder" : "nav.newNote")}
+                aria-label={t("nav.newNote")}
                 onClick={compose}
               >
                 <SquarePen />
               </Button>
             </div>
-            <div
-              className="notes-scroll"
-              key={category ?? space ?? (unassigned ? "loose" : "all")}
-            >
-              <NoteList
-                unassigned={unassigned}
-                query={notes}
-                space={space}
-                category={category}
-                selected={note}
-              />
+            <div className="notes-scroll" key={unassigned ? "loose" : "all"}>
+              <NoteList unassigned={unassigned} query={notes} selected={note} />
             </div>
-            {notes.data && (
-              <div className="notes-count">
-                {t(
-                  notes.hasNextPage ? "workspace.countMore" : "workspace.count",
-                  { count },
-                )}
-              </div>
-            )}
+            <NoteCount query={notes} />
             <PaneDivider {...list} label={t("workspace.resizeList")} />
           </aside>
         )}
@@ -358,7 +317,7 @@ function Workspace({
         >
           <Outlet />
           {all &&
-            (notes.isError && !count ? (
+            (notes.isError && !hasNotes ? (
               <div role="alert" className="list-message">
                 {t("note.loadFailed")}{" "}
                 <Button variant="ghost" onClick={() => void notes.refetch()}>
@@ -369,10 +328,10 @@ function Workspace({
               <p role="status" className="list-message">
                 {t("note.loading")}
               </p>
-            ) : unassigned && !count ? (
+            ) : unassigned && !hasNotes ? (
               <p className="list-message">{t("placement.noLoose")}</p>
             ) : (
-              <NotePlaceholder empty={!count} onCreate={compose} />
+              <NotePlaceholder empty={!hasNotes} onCreate={compose} />
             ))}
         </div>
       </SidebarInset>
