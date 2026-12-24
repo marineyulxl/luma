@@ -72,7 +72,7 @@ test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async
   expect(Math.abs(trigger.y - popup.y - popup.height - 8)).toBeLessThan(2)
   await page.keyboard.press("Escape")
   await page.getByTestId("user-menu").click()
-  await expect(page.getByRole("menuitem", { name: "回收站" })).toBeDisabled()
+  await expect(page.getByRole("menuitem", { name: "回收站" })).toBeEnabled()
   await capture("account")
   await page.getByRole("menuitem", { name: "设置" }).click()
   await expect(page.getByRole("dialog", { name: "设置" })).toBeVisible()

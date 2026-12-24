@@ -94,6 +94,7 @@ function DirectoryRow({
     draftParent,
     startCategory,
     startRename,
+    setRemoval,
     setTarget,
     creation,
     closeCreation,
@@ -140,6 +141,7 @@ function DirectoryRow({
         <TreeMenu
           name={directory.name}
           onRename={() => startRename(directory)}
+          onDelete={() => setRemoval({ kind: "directory", item: directory })}
           onMove={
             "space_id" in directory ? () => setTarget(directory) : undefined
           }

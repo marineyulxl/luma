@@ -1,6 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu"
 import { useNavigate } from "@tanstack/react-router"
-import { Ellipsis, FolderInput, Pencil } from "lucide-react"
+import { Ellipsis, FolderInput, Pencil, Trash2 } from "lucide-react"
 import { type ReactElement, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { NoteNode } from "@/client"
@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useSidebar } from "@/components/ui/sidebar"
@@ -25,11 +26,13 @@ export function TreeMenu({
   name,
   onRename,
   onMove,
+  onDelete,
 }: {
   children?: ReactElement
   buttonClass?: string
   name: string
   onRename: () => void
+  onDelete: () => void
   onMove?: () => void
 }) {
   const { t } = useTranslation()
@@ -43,6 +46,7 @@ export function TreeMenu({
     action()
   }
   const Item = children ? ContextMenu.Item : DropdownMenuItem
+  const Separator = children ? ContextMenu.Separator : DropdownMenuSeparator
   const items = (
     <>
       <Item
@@ -65,6 +69,19 @@ export function TreeMenu({
           {t("placement.move")}
         </Item>
       )}
+      <Separator className="my-1 h-px bg-border" />
+      <Item
+        className={
+          itemStyle +
+          " text-destructive focus:text-destructive [&_svg]:text-destructive"
+        }
+        onSelect={() => {
+          afterClose.current = onDelete
+        }}
+      >
+        <Trash2 />
+        {t("trash.delete")}
+      </Item>
     </>
   )
   const label = t("spaces.menu", { name })
@@ -120,7 +137,7 @@ export function NoteMenu({
   disabled?: boolean
 }) {
   const { t } = useTranslation()
-  const { setTarget, setRenameId, activeId } = usePlacement()
+  const { setTarget, setRenameId, activeId, setRemoval } = usePlacement()
   const { isMobile, setOpenMobile } = useSidebar()
   const navigate = useNavigate()
   if (disabled) return children
@@ -129,6 +146,7 @@ export function NoteMenu({
       buttonClass={buttonClass}
       name={note.title || t("note.untitled")}
       onMove={() => setTarget(note)}
+      onDelete={() => setRemoval({ kind: "note", item: note })}
       onRename={async () => {
         if (isMobile) setOpenMobile(false)
         if (activeId !== note.id)

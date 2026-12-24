@@ -146,9 +146,11 @@ export function User({
               <Import />
               {t("nav.import")}
             </DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              <Trash2 />
-              {t("nav.trash")}
+            <DropdownMenuItem asChild>
+              <RouterLink to="/trash" onClick={handleMenuClick}>
+                <Trash2 />
+                {t("nav.trash")}
+              </RouterLink>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>

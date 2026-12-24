@@ -104,6 +104,7 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("menuitem")).toHaveText([
       "重命名",
       "移动到",
+      "删除",
     ])
     if (process.env.LUMA_VISUAL_CHECK && !mobile)
       await page.screenshot({

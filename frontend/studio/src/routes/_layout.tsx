@@ -31,6 +31,7 @@ import {
   PlacementProvider,
   usePlacement,
 } from "@/components/placement/PlacementProvider"
+import { RemovalDialog } from "@/components/placement/RemovalDialog"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import { Button } from "@/components/ui/button"
@@ -51,6 +52,7 @@ export const Route = createFileRoute("/_layout")({
 
 const titles: Record<string, import("i18next").ParseKeys> = {
   "/": "nav.newNote",
+  "/trash": "nav.trash",
   "/records": "nav.records",
   "/settings": "nav.settings",
   "/admin": "nav.accounts",
@@ -149,6 +151,7 @@ function Studio({ owner }: { owner: string }) {
         />
         {searchOpen && <NoteSearch close={() => setSearchOpen(false)} />}
         <MoveDialog />
+        <RemovalDialog />
       </PlacementProvider>
     </SidebarProvider>
   )

@@ -18,6 +18,7 @@ import {
   type ContentDetail,
   ContentService,
   type Document_Input,
+  type NoteOutline,
 } from "@/client"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import { EditorHeaderSlot } from "@/components/EditorHeaderSlot"
@@ -300,8 +301,23 @@ export default function NoteEditor({
       lastSaved.current = current ? serialized : JSON.stringify(submitted)
       setSaveState("saved")
       void cache.invalidateQueries({ queryKey: ["notes", ownerId] })
-      if (current?.title !== data.title)
+      if (!current || current.title !== data.title) {
         void cache.invalidateQueries({ queryKey: outlineKey(ownerId) })
+      } else {
+        // Body-only saves update the deletion version without reloading the tree.
+        cache.setQueryData<NoteOutline>(
+          outlineKey(ownerId),
+          (outline) =>
+            outline && {
+              ...outline,
+              notes: outline.notes.map((node) =>
+                node.id === data.id && node.version < data.version
+                  ? { ...node, version: data.version }
+                  : node,
+              ),
+            },
+        )
+      }
       // A completed request must never replace the live editor with its older snapshot.
       setRevision((value) => value + 1)
     } catch (error) {
@@ -327,14 +343,27 @@ export default function NoteEditor({
     return pending.current
   }
 
+  const flushChanges = async () => {
+    if (pending.current) await pending.current
+    if (readChanges()) await saveNow.current()
+    return !readChanges()
+  }
+  const { flushNote } = placement
+  useEffect(() => {
+    flushNote.current = async () => {
+      if (!editor || !canEdit || editor.isDestroyed || !(await flushChanges()))
+        return
+      return { note: persisted.current }
+    }
+    return () => {
+      flushNote.current = null
+    }
+  })
   useBlocker({
     enableBeforeUnload: () => !!pending.current || !!readChanges(),
     shouldBlockFn: async ({ next }) => {
       if (next.pathname === "/login") return false
-      if (pending.current) await pending.current
-      if (!readChanges()) return false
-      await saveNow.current()
-      return !!readChanges() && !window.confirm(t("workspace.discard"))
+      return !(await flushChanges()) && !window.confirm(t("workspace.discard"))
     },
   })
   useEffect(() => {

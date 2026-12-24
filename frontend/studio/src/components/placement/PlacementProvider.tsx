@@ -30,6 +30,7 @@ import {
   locationOf,
   outlineKey,
 } from "./outline"
+import type { Removal } from "./RemovalDialog"
 import { useNoteDrag } from "./useNoteDrag"
 import "./placement.css"
 
@@ -38,6 +39,9 @@ export type DirectoryCreation = { href: string } & (
   | { kind: "rename"; current: SpaceDetail | CategoryDetail }
   | { kind: "category"; spaceId: string; parentId?: string }
 )
+
+// A successful flush may still be an empty draft with no database row.
+type EditorSnapshot = { note: Pick<NoteNode, "id" | "version"> | null }
 
 function useController(ownerId: string, showNavigation: () => void) {
   const { t } = useTranslation()
@@ -67,6 +71,10 @@ function useController(ownerId: string, showNavigation: () => void) {
     if (isMobile && !openMobile) setExpanded(new Set())
   }, [isMobile, openMobile])
   const [target, setTarget] = useState<NoteNode | CategoryDetail>()
+  const [removal, setRemoval] = useState<Removal>()
+  const flushNote = useRef<(() => Promise<EditorSnapshot | undefined>) | null>(
+    null,
+  )
   const [renameId, setRenameId] = useState<string>()
   const [oldest, setOldest] = useState(false)
   const [savedDraft, setSavedDraft] = useState<{ draft: string; id: string }>()
@@ -198,6 +206,9 @@ function useController(ownerId: string, showNavigation: () => void) {
     startCategory,
     startRename: (current: SpaceDetail | CategoryDetail) =>
       setCreation({ kind: "rename", current, href }),
+    removal,
+    setRemoval,
+    flushNote,
     renameId,
     setRenameId,
     creation,
@@ -230,6 +241,13 @@ function useController(ownerId: string, showNavigation: () => void) {
     setKeepDraftRow,
     loading: spaces.isPending || outline.isPending,
     failed: spaces.isError || outline.isError,
+    refreshCollections: async () => {
+      await Promise.all(
+        ["notes", "directory", "trash"].map((key) =>
+          cache.invalidateQueries({ queryKey: [key, ownerId] }),
+        ),
+      )
+    },
     reload: () => cache.invalidateQueries({ queryKey: ["directory", ownerId] }),
   }
 }
