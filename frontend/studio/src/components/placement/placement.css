@@ -228,3 +228,21 @@
     font-size: 16px;
   }
 }
+
+.tree-name {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  background: transparent;
+  font-size: 14px;
+  border-radius: 4px;
+  outline: none;
+}
+.tree-name:focus {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+@media (max-width: 767px) {
+  .tree-name {
+    font-size: 16px;
+  }
+}

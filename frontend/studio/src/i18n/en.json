@@ -33,6 +33,7 @@
     "sortAsc": "Oldest edits first",
     "sortDesc": "Newest edits first",
     "moveNote": "Move “{{name}}”",
+    "draftName": "New note name",
     "newChild": "New note under “{{name}}”",
     "noLoose": "All notes are in spaces"
   },

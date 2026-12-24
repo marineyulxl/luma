@@ -16,7 +16,11 @@ import {
   NewChild,
   NoteBranches,
 } from "@/components/placement/NoteBranches"
-import { outlineKey, unassigned } from "@/components/placement/outline"
+import {
+  locationKey,
+  outlineKey,
+  unassigned,
+} from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 import { Button } from "@/components/ui/button"
 import {
@@ -130,7 +134,7 @@ function DirectoryRow({
   children?: ReactNode
 }) {
   const { t } = useTranslation()
-  const { drag, activeId } = usePlacement()
+  const { drag, activeId, draftParent } = usePlacement()
   const location = directoryLocation(directory)
   const menu = useRef<HTMLButtonElement>(null)
   const { isMobile, setOpenMobile } = useSidebar()
@@ -188,7 +192,11 @@ function DirectoryRow({
             )}
             <SidebarMenuButton
               asChild
-              isActive={!activeId && (category ?? space) === directory.id}
+              isActive={
+                !activeId &&
+                !draftParent &&
+                (category ?? space) === directory.id
+              }
               className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
             >
               <Link
@@ -258,9 +266,11 @@ function CategoryBranch({
   groups: Map<string | null, CategoryDetail[]>
   depth: number
 }) {
-  const hasNotes = usePlacement()
-    .tree.children(directoryLocation(category))
-    .some((node) => node.note)
+  const { tree: outline, draftParent } = usePlacement()
+  const location = directoryLocation(category)
+  const hasNotes =
+    draftParent === locationKey(location) ||
+    outline.children(location).some((node) => node.note)
   const children = groups.get(category.id) ?? []
   return (
     <DirectoryRow

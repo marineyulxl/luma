@@ -150,17 +150,21 @@ for (const mobile of [false, true]) {
       breadcrumb.getByRole("link", { name: space, exact: true }),
     ).toBeVisible()
     await openSidebar()
-    if (mobile)
-      await page.getByRole("button", { name: space, exact: true }).click()
+    const nameInput = page.getByRole("textbox", { name: "新笔记名称" })
+    await expect(nameInput).toBeVisible()
+    if (!mobile) await expect(nameInput).toBeFocused()
     await updatedMenu.click()
     await page.getByRole("menuitem", { name: "在此新建笔记" }).click()
     await expect(
       breadcrumb.getByRole("link", { name: updated, exact: true }),
     ).toBeVisible()
     await openSidebar()
+    await expect(nameInput).toBeVisible()
+    if (!mobile) await expect(nameInput).toBeFocused()
     await page.getByRole("link", { name: "新建笔记", exact: true }).click()
     await expect(breadcrumb.getByRole("link")).toHaveCount(0)
     await openSidebar()
+    await expect(nameInput).toHaveCount(0)
     await page.getByRole("link", { name: space, exact: true }).click()
     await expect(
       main.getByRole("heading", { name: space, exact: true }),
@@ -169,9 +173,20 @@ for (const mobile of [false, true]) {
     await expect(
       main.getByRole("heading", { name: updated, exact: true }),
     ).toBeVisible()
+    if (!mobile)
+      await page.getByRole("button", { name: "收起侧栏", exact: true }).click()
     await main.getByRole("link", { name: "新建笔记", exact: true }).click()
     await expect(
       breadcrumb.getByRole("link", { name: updated, exact: true }),
     ).toBeVisible()
+    await openSidebar()
+    await expect(nameInput).toBeVisible()
+    if (!mobile) await expect(nameInput).toBeFocused()
+    await nameInput.fill("目录内改名")
+    await nameInput.press("Enter")
+    await expect(page.locator(".tiptap")).toBeFocused()
+    await expect(
+      page.getByRole("textbox", { name: "标题", exact: true }),
+    ).toHaveText("目录内改名")
   })
 }

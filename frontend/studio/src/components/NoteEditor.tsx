@@ -28,6 +28,7 @@ import { NoteSlashMenu } from "@/components/NoteSlashMenu"
 import { NoteTableView } from "@/components/NoteTableView"
 import { NoteToolbar } from "@/components/NoteToolbar"
 import { NoteBlockStyle } from "@/components/noteBlockActions"
+import { DraftNameInput } from "@/components/placement/DraftNameInput"
 import { LocationButton } from "@/components/placement/LocationPicker"
 import { type Location, outlineKey } from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
@@ -49,21 +50,17 @@ export default function NoteEditor({
   saved,
 }: NoteEditorProps) {
   const { t } = useTranslation()
-  const { space, category, parent, note, draft } = search
+  const { note, draft, space } = search
   const placement = usePlacement()
-  const [draftLocation, setDraftLocation] = useState<Location>({
-    space_id: space ?? null,
-    category_id: category ?? null,
-    parent_note_id: parent ?? null,
-  })
+  const { draftLocation, draftParent, draftSlot } = placement
   const locationRef = useRef(draftLocation)
   const firstLocation = useRef<Location | null>(null)
   const cache = useQueryClient()
   const titleElement = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!note && window.matchMedia("(pointer: fine)").matches)
+    if (!note && !space && window.matchMedia("(pointer: fine)").matches)
       titleElement.current?.focus()
-  }, [note])
+  }, [note, space])
   const request = useRef(crypto.randomUUID())
   const firstPayload = useRef<{ title: string; body: JSONContent } | null>(null)
   const persisted = useRef<ContentDetail | null>(null)
@@ -384,13 +381,24 @@ export default function NoteEditor({
     if (current) await placement.move(current, to)
     else if (!firstPayload.current) {
       locationRef.current = to
-      setDraftLocation(to)
+      placement.relocateDraft(to)
       if (saveState === "error") setRevision((value) => value + 1)
     }
   }
 
   return (
     <section className="note-editor mx-auto flex w-full max-w-3xl flex-col">
+      {draftParent && draftSlot && (
+        <DraftNameInput
+          slot={draftSlot}
+          title={title}
+          onRename={(next) => {
+            if (titleElement.current) titleElement.current.textContent = next
+            setTitle(next)
+          }}
+          onConfirm={() => editor?.commands.focus("start")}
+        />
+      )}
       <input
         ref={chooser}
         type="file"

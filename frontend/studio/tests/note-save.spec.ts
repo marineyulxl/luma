@@ -842,6 +842,7 @@ test("窄屏通过更多格式或键盘打开块菜单", async ({ page }, testIn
   })
   await expect(item("引用")).toBeInViewport({ ratio: 1 })
   await item("引用").click()
+  await expect(body).toBeFocused()
   await page.keyboard.insertText("晚风")
   await expect(body.locator("blockquote")).toHaveText("晚风")
   await expect
@@ -924,6 +925,81 @@ test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主�
   await expect(body.locator("p")).toHaveText(["第一段", "第二段"])
   await page.getByRole("link", { name: "新建笔记", exact: true }).click()
   await expect(body).toHaveText("")
+})
+
+test("目录草稿就地命名，首次保存不打断输入，回车后继续写正文", async ({
+  page,
+}, testInfo) => {
+  const create = await directoryCreator(page)
+  const space = await create("spaces", { name: "随笔集" })
+  const category = await create(`spaces/${space}/categories`, { name: "春天" })
+  await page.goto("/records")
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  const field = sidebar.getByRole("textbox", { name: "新笔记名称" })
+  const title = page.getByRole("textbox", { name: "标题", exact: true })
+  const body = page.locator(".tiptap")
+  const posts: unknown[] = []
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/contents")
+    )
+      posts.push(request.postDataJSON())
+  })
+  await sidebar
+    .getByRole("button", { name: "在「随笔集」下新建笔记", exact: true })
+    .click()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveAttribute("placeholder", "新建笔记")
+  await expect(title).toBeEmpty()
+  await expect(
+    sidebar.getByRole("button", { name: "随笔集", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true")
+  await sidebar.getByRole("link", { name: "全部记录", exact: true }).click()
+  await expect(field).toHaveCount(0)
+  expect(posts).toHaveLength(0)
+
+  await sidebar
+    .getByRole("button", { name: "在「春天」下新建笔记", exact: true })
+    .click()
+  await expect(field).toBeFocused()
+  await expect(sidebar.locator('[data-active="true"]')).toHaveCount(1)
+  if (process.env.LUMA_VISUAL_CHECK)
+    await page.screenshot({ path: testInfo.outputPath("draft.png") })
+  await title.fill("第一场雨")
+  await expect(field).toHaveValue("第一场雨")
+  await field.fill("春雨")
+  await expect(title).toHaveText("春雨")
+  await field.dispatchEvent("keydown", { key: "Enter", isComposing: true })
+  await expect(field).toBeFocused()
+  const refreshed = page.waitForResponse("**/api/v1/contents/outline")
+  await field.press("ControlOrMeta+s")
+  await refreshed
+  await expect(field).toBeFocused()
+  await expect(
+    sidebar.getByRole("link", { name: "打开笔记「春雨」" }),
+  ).toHaveCount(0)
+  await field.press("End")
+  await page.keyboard.insertText("日记")
+  await field.press("Enter")
+  await expect(body).toBeFocused()
+  await expect(field).toHaveValue("春雨日记")
+  await page.keyboard.insertText("雨声")
+  await page.keyboard.press("ControlOrMeta+s")
+  const link = sidebar.getByRole("link", { name: "打开笔记「春雨日记」" })
+  await expect(link).toHaveCount(1)
+  await expect(field).toHaveCount(0)
+  expect(posts).toEqual([
+    expect.objectContaining({
+      title: "春雨",
+      space_id: space,
+      category_id: category,
+    }),
+  ])
+  await page.reload()
+  await expect(title).toHaveText("春雨日记")
+  await expect(body).toHaveText("雨声")
+  await expect(link).toBeVisible()
 })
 
 test("目录内嵌直属列表，只有从全部记录打开笔记才保留中栏", async ({
@@ -1164,6 +1240,7 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
     .getByRole("button", { name: "在「研究日志」下新建笔记" })
     .click()
   await expect(title).toBeEmpty()
+  await expect(page.getByRole("textbox", { name: "新笔记名称" })).toBeFocused()
   const child = await create("走访提纲", "先听用户讲")
   expect(child.parent_note_id).toBe(root.id)
   await expect(

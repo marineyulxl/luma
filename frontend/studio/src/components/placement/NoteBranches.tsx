@@ -8,7 +8,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import type { Location } from "./outline"
+import { type Location, locationKey } from "./outline"
 import { usePlacement } from "./PlacementProvider"
 
 export function directoryRowProps(depth: number) {
@@ -64,12 +64,24 @@ export function NoteBranches({
   location: Location
   depth: number
 }) {
-  const { tree, expanded, setExpanded, drag, setTarget, activeId, records } =
-    usePlacement()
+  const {
+    tree,
+    expanded,
+    setExpanded,
+    drag,
+    setTarget,
+    activeId,
+    records,
+    draftParent,
+    setDraftSlot,
+  } = usePlacement()
   const { isMobile, setOpenMobile } = useSidebar()
   const { t } = useTranslation()
-  const children = tree.children(location).filter((node) => node.note)
-  if (!children.length) return null
+  const showDraft = draftParent === locationKey(location)
+  const children = tree
+    .children(location)
+    .filter((node) => node.note && !(showDraft && node.note.id === activeId))
+  if (!children.length && !showDraft) return null
   return (
     <SidebarMenu>
       {children.map(({ note, name, location: to }) => {
@@ -78,7 +90,7 @@ export function NoteBranches({
         return (
           <SidebarMenuItem key={note.id}>
             <div {...drag.dropProps(to)} {...directoryRowProps(depth)}>
-              {tree.children(to).length ? (
+              {tree.children(to).length || draftParent === locationKey(to) ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -137,6 +149,27 @@ export function NoteBranches({
           </SidebarMenuItem>
         )
       })}
+      {showDraft && (
+        <SidebarMenuItem>
+          <div {...directoryRowProps(depth)}>
+            <span className="size-8 shrink-0 md:pointer-fine:w-6" />
+            <SidebarMenuButton
+              asChild
+              isActive
+              className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
+            >
+              <div>
+                <FileText />
+                <div
+                  ref={setDraftSlot}
+                  className="min-w-0 flex-1 empty:before:text-muted-foreground empty:before:content-[attr(data-label)]"
+                  data-label={t("nav.newNote")}
+                />
+              </div>
+            </SidebarMenuButton>
+          </div>
+        </SidebarMenuItem>
+      )}
     </SidebarMenu>
   )
 }

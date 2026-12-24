@@ -33,6 +33,7 @@
     "sortAsc": "按最早编辑排序",
     "sortDesc": "按最近编辑排序",
     "moveNote": "移动「{{name}}」",
+    "draftName": "新笔记名称",
     "newChild": "在「{{name}}」下新建笔记",
     "noLoose": "所有笔记都已归入空间"
   },

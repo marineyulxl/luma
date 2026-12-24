@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -31,7 +32,7 @@ function useController(ownerId: string, showNavigation: () => void) {
   const { t } = useTranslation()
   const cache = useQueryClient()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const { isMobile, openMobile, setOpen, setOpenMobile } = useSidebar()
+  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
   const href = useRouterState({ select: (s) => s.location.href })
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const search = useSearch({ strict: false })
@@ -58,6 +59,24 @@ function useController(ownerId: string, showNavigation: () => void) {
   const activeId =
     search.note ??
     (search.draft === savedDraft?.draft ? savedDraft?.id : undefined)
+  const [draftSlot, setDraftSlot] = useState<HTMLDivElement | null>(null)
+  const [keepDraftRow, setKeepDraftRow] = useState(false)
+  const [relocated, setRelocated] = useState<{
+    href: string
+    location: Location
+  }>()
+  const { space, category, parent } = search
+  const draftLocation = useMemo(
+    () =>
+      relocated?.href === href
+        ? relocated.location
+        : {
+            space_id: space ?? null,
+            category_id: category ?? null,
+            parent_note_id: parent ?? null,
+          },
+    [href, space, category, parent, relocated],
+  )
   const busy = useRef(false)
   const [moving, setMoving] = useState(false)
   const spaces = useQuery({
@@ -74,6 +93,22 @@ function useController(ownerId: string, showNavigation: () => void) {
     [spaces.data, outline.data, t],
   )
   const active = activeId ? tree.notes.get(activeId) : undefined
+  const directoryDraft =
+    pathname === "/" && space && !search.note ? href : undefined
+  const parentKey = locationKey(draftLocation)
+  const draftParent =
+    directoryDraft &&
+    (!active || (keepDraftRow && locationKey(active) === parentKey))
+      ? parentKey
+      : undefined
+  const showDraftSidebar = useEffectEvent(() => {
+    if (isMobile) return
+    showNavigation()
+    if (!open) setOpen(true)
+  })
+  useEffect(() => {
+    if (directoryDraft) showDraftSidebar()
+  }, [directoryDraft])
   const reveal = useCallback(
     (to: Location) => {
       const path = tree
@@ -91,6 +126,10 @@ function useController(ownerId: string, showNavigation: () => void) {
   useEffect(() => {
     if (!isMobile && active) reveal(active)
   }, [active, isMobile, reveal])
+  useEffect(() => {
+    if (!draftParent || (isMobile && !openMobile)) return
+    reveal(draftLocation)
+  }, [draftParent, draftLocation, isMobile, openMobile, reveal])
   async function move(note: NoteNode, to: Location, undo = false) {
     if (busy.current || locationKey(note) === locationKey(to)) return
     busy.current = true
@@ -161,6 +200,14 @@ function useController(ownerId: string, showNavigation: () => void) {
     activeId,
     records: recordsView(pathname, search, active?.space_id),
     setSavedDraft,
+    draftLocation,
+    relocateDraft: (location: Location) => {
+      setRelocated({ href, location })
+    },
+    draftParent,
+    draftSlot,
+    setDraftSlot,
+    setKeepDraftRow,
     loading: spaces.isPending || outline.isPending,
     failed: spaces.isError || outline.isError,
     reload: () => cache.invalidateQueries({ queryKey: ["directory", ownerId] }),
