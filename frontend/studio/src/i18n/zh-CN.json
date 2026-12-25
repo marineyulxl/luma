@@ -121,7 +121,7 @@
   "note": {
     "untitled": "新建 note",
     "title": "标题",
-    "body": "写下此刻的想法……",
+    "body": "开始写作，输入 / 插入内容",
     "headingPlaceholder": "标题 {{level}}",
     "blockMenu": {
       "menu": "块操作",

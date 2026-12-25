@@ -121,7 +121,7 @@
   "note": {
     "untitled": "New note",
     "title": "Title",
-    "body": "Start writing…",
+    "body": "Start writing or type / to insert a block",
     "headingPlaceholder": "Heading {{level}}",
     "blockMenu": {
       "menu": "Block actions",

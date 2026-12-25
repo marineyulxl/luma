@@ -11,7 +11,7 @@ import { Markdown } from "@tiptap/markdown"
 import type { Editor, JSONContent } from "@tiptap/react"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { Check, CloudAlert, Loader2 } from "lucide-react"
+import { Check, CloudAlert, GripVertical, Loader2 } from "lucide-react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -30,6 +30,7 @@ import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
 import { type NoteSearch, noteOrigin } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
+import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { NoteBlockStyle } from "./block-menu/noteBlockActions"
 import { NoteCodeBlock } from "./code-block/NoteCodeBlock"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
@@ -39,6 +40,7 @@ import { EditorHeaderSlot } from "./EditorHeaderSlot"
 import { NoteSlashMenu } from "./slash-menu/NoteSlashMenu"
 import { NoteTableView } from "./table/NoteTableView"
 import { NoteToolbar } from "./toolbar/NoteToolbar"
+import "./NoteEditor.css"
 
 type NoteEditorProps = {
   ownerId: string
@@ -58,6 +60,7 @@ export default function NoteEditor({
   const locationRef = useRef(draftLocation)
   const firstLocation = useRef<Location | null>(null)
   const cache = useQueryClient()
+  const showBlocks = useRef<() => void>(null)
   const titleElement = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!note && !space && window.matchMedia("(pointer: fine)").matches)
@@ -78,6 +81,11 @@ export default function NoteEditor({
   const [title, setTitle] = useState("")
   const [linkOpen, setLinkOpen] = useState(false)
   const { chooser, insert: insertImages } = useNoteImageInsertion()
+  const openBlockMenu = () => showBlocks.current?.()
+  const insertExternal = (action: "image" | "link") => {
+    if (action === "image") chooser.current?.click()
+    else setLinkOpen(true)
+  }
   const editor: Editor | null = useEditor({
     // Suspense can delay the commit past Tiptap's cleanup of unmounted views.
     immediatelyRender: false,
@@ -94,12 +102,7 @@ export default function NoteEditor({
       }),
       NoteBlockStyle,
       NoteCodeBlock,
-      NoteSlashMenu.configure({
-        onAction: (action) => {
-          if (action === "image") chooser.current?.click()
-          else setLinkOpen(true)
-        },
-      }),
+      NoteSlashMenu.configure({ onAction: insertExternal }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Details.configure({
@@ -194,7 +197,7 @@ export default function NoteEditor({
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": t("note.body"),
+        "aria-label": t("workspace.paragraph"),
         class:
           "min-h-72 [&_.tableWrapper]:overflow-x-auto px-2 py-1 leading-7 outline-none [&_ul]:list-disc [&_ol]:list-decimal [&_li]:ms-6 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_hr]:my-3 [&_hr]:border-border [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:pointer-events-none [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:float-start [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:h-0 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:text-muted-foreground [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:content-[attr(data-placeholder)]",
       },
@@ -549,6 +552,17 @@ export default function NoteEditor({
               className="hidden whitespace-nowrap sm:inline"
             />
           )}
+          {editor && canEdit && (
+            <button
+              type="button"
+              className="note-touch-block"
+              aria-haspopup="menu"
+              aria-label={t("note.blockMenu.menu")}
+              onClick={openBlockMenu}
+            >
+              <GripVertical className="size-4" />
+            </button>
+          )}
           {active && <NoteMenu note={active} />}
         </div>
       </EditorHeaderSlot>
@@ -571,11 +585,14 @@ export default function NoteEditor({
       />
       <div>
         {editor && canEdit && (
-          <NoteToolbar
-            editor={editor}
-            image={() => chooser.current?.click()}
-            link={() => setLinkOpen(true)}
-          />
+          <>
+            <NoteToolbar editor={editor} showBlocks={openBlockMenu} />
+            <NoteBlockMenu
+              editor={editor}
+              ref={showBlocks}
+              external={insertExternal}
+            />
+          </>
         )}
         <EditorContent
           editor={editor}

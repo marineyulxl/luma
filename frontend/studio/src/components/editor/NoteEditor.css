@@ -1,0 +1,49 @@
+.note-editor {
+  gap: 18px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.note-editor [data-placeholder] {
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+.note-editor [data-placeholder][data-empty="true"]::before {
+  opacity: 0.62;
+}
+.note-editor .tiptap {
+  font-size: 16px;
+  line-height: 1.85;
+  caret-color: var(--studio-blue);
+}
+.note-editor .tiptap > p + p {
+  margin-top: 0.45em;
+}
+.note-editor .tiptap > :is(h1, h2, h3) {
+  margin: 1em 0 0.35em;
+  letter-spacing: -0.025em;
+}
+.note-editor .tiptap > :is(h4, h5, h6) {
+  font-weight: 600;
+  margin: 0.75em 0 0.25em;
+}
+.note-editor .tiptap > h4 {
+  font-size: 1.0625em;
+}
+.note-editor .tiptap > h6 {
+  color: var(--studio-subtle);
+}
+.note-editor .tiptap > :first-child {
+  margin-top: 0;
+}
+.note-editor .tiptap a {
+  color: var(--studio-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.note-editor .tiptap blockquote {
+  border-color: var(--studio-blue);
+  color: var(--studio-subtle);
+}
+.note-editor .tiptap input {
+  accent-color: var(--studio-blue);
+}

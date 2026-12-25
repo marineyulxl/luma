@@ -268,6 +268,7 @@ export function NoteBlockMenu({
           title={t("note.blockMenu.add")}
           aria-label={t("note.blockMenu.add")}
           aria-haspopup="menu"
+          aria-expanded={!!menu?.add}
           onClick={() => open(hover.current, true)}
         >
           <Plus />

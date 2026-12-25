@@ -4,6 +4,7 @@ import { TextSelection } from "@tiptap/pm/state"
 import { addColumn, addRow, TableMap } from "@tiptap/pm/tables"
 import type { EditorView } from "@tiptap/pm/view"
 import i18n from "i18next"
+import "./NoteTable.css"
 
 export class NoteTableView extends TableView {
   constructor(

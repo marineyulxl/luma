@@ -1,3 +1,18 @@
+.note-touch-block {
+  display: none;
+}
+@media (max-width: 700px), (hover: none) {
+  .note-touch-block {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+  }
+  .note-touch-block:hover {
+    background: var(--studio-hover);
+  }
+}
 .note-grip {
   display: flex;
   align-items: center;
@@ -39,16 +54,6 @@
   );
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--studio-selection) 68%, transparent);
-}
-.note-editor .tiptap > :is(h4, h5, h6) {
-  font-weight: 600;
-  margin: 0.75em 0 0.25em;
-}
-.note-editor .tiptap > h4 {
-  font-size: 1.0625em;
-}
-.note-editor .tiptap > h6 {
-  color: var(--studio-subtle);
 }
 .note-block-drop {
   border-radius: 3px;

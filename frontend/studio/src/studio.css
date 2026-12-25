@@ -422,8 +422,7 @@ body {
   }
   .studio[data-focus="true"] > [data-slot="sidebar"],
   .studio[data-focus="true"] .workspace .notes-pane,
-  .studio[data-focus="true"] .back-list,
-  .studio[data-focus="true"] .format-strip:not([data-in-table="true"]) {
+  .studio[data-focus="true"] .back-list {
     display: none;
   }
   .pane-divider {
@@ -635,12 +634,6 @@ body {
 }
 [data-studio-style="minimal"] .note-row .note-preview {
   -webkit-line-clamp: 1;
-}
-[data-studio-style="minimal"] .format-strip {
-  border-block: 1px solid var(--studio-line);
-  box-shadow: none;
-  border-radius: 0;
-  background: transparent;
 }
 [data-studio-style="minimal"] .workspace .studio-header {
   backdrop-filter: none;

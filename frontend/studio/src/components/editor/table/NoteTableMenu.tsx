@@ -6,21 +6,19 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { blockCommand } from "../noteCommands"
 
 export function NoteTableMenu({
   editor,
-  inTable,
+  onOpenChange,
 }: {
   editor: Editor
-  inTable: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -28,7 +26,6 @@ export function NoteTableMenu({
           size="icon"
           className="size-8"
           aria-label={t("note.table.label")}
-          aria-pressed={inTable}
           title={t("note.table.label")}
         >
           <Table2 aria-hidden />
@@ -36,46 +33,34 @@ export function NoteTableMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
+        onEscapeKeyDown={() => editor.commands.focus()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DropdownMenuItem
-          disabled={inTable}
-          onSelect={() =>
-            blockCommand("table").run(editor.chain().focus()).run()
-          }
+          onSelect={() => editor.chain().focus().addRowAfter().run()}
         >
-          {t("note.table.insert")}
+          {t("note.table.addRow")}
         </DropdownMenuItem>
-        {inTable && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => editor.chain().focus().addRowAfter().run()}
-            >
-              {t("note.table.addRow")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => editor.chain().focus().addColumnAfter().run()}
-            >
-              {t("note.table.addColumn")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => editor.chain().focus().deleteRow().run()}
-            >
-              {t("note.table.deleteRow")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => editor.chain().focus().deleteColumn().run()}
-            >
-              {t("note.table.deleteColumn")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => editor.chain().focus().deleteTable().run()}
-            >
-              {t("note.table.delete")}
-            </DropdownMenuItem>
-          </>
-        )}
+        <DropdownMenuItem
+          onSelect={() => editor.chain().focus().addColumnAfter().run()}
+        >
+          {t("note.table.addColumn")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => editor.chain().focus().deleteRow().run()}
+        >
+          {t("note.table.deleteRow")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => editor.chain().focus().deleteColumn().run()}
+        >
+          {t("note.table.deleteColumn")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => editor.chain().focus().deleteTable().run()}
+        >
+          {t("note.table.delete")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

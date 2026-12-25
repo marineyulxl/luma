@@ -132,9 +132,11 @@ export const NoteSlashMenu = Extension.create<{
           )
         },
         items: ({ query }) => {
-          const term = query.toLowerCase()
-          return commands.filter(({ key, search }) =>
-            `${i18n.t(key)} ${search}`.toLowerCase().includes(term),
+          const term = query.trim().toLowerCase()
+          return commands.filter(
+            (item) =>
+              ("hint" in item && item.hint === term) ||
+              `${i18n.t(item.key)} ${item.search}`.toLowerCase().includes(term),
           )
         },
         command: ({ editor, range, props }) => {
@@ -191,7 +193,14 @@ export const NoteSlashMenu = Extension.create<{
                 renderer?.updateProps({ selected })
                 return true
               }
-              if (event.key === "Enter") {
+              if (
+                event.key === "Enter" ||
+                (event.key === "Tab" &&
+                  !event.shiftKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.altKey)
+              ) {
                 const item = current.items[selected]
                 if (!item) return false
                 current.command(item)
