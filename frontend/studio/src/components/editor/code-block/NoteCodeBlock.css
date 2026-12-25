@@ -8,6 +8,9 @@
   --accent-foreground: var(--foreground);
   --border: var(--accent);
 }
+.note-code:focus-within:is(:hover, :not([data-pointer-left])) {
+  border-color: var(--ring);
+}
 .note-code[data-theme="dark"] {
   color-scheme: dark;
   --background: #282c34;

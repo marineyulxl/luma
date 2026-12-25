@@ -82,8 +82,16 @@ class CodeView implements NodeView {
   constructor(private props: NodeViewRendererProps) {
     this.node = props.node
     this.dom.className =
-      "note-code my-3.5 overflow-hidden whitespace-normal rounded-xl border bg-background text-foreground focus-within:border-ring"
+      "note-code my-3.5 overflow-hidden whitespace-normal rounded-xl border bg-background text-foreground"
     this.dom.contentEditable = "false"
+    // contenteditable can match :focus-visible even after a mouse click.
+    this.dom.onpointerleave = (event) => {
+      if (event.pointerType === "mouse" && this.dom.matches(":focus-within"))
+        this.dom.dataset.pointerLeft = ""
+    }
+    this.dom.addEventListener("focusout", () => {
+      delete this.dom.dataset.pointerLeft
+    })
     this.host.className = "note-code-host min-h-16 overflow-hidden"
     this.fallback.className =
       "block size-full min-h-16 resize-y bg-transparent p-3 font-mono text-sm whitespace-pre [&[wrap=soft]]:whitespace-pre-wrap [&[wrap=soft]]:wrap-anywhere"
