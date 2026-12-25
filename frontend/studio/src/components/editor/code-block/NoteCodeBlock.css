@@ -1,5 +1,6 @@
 /* Code can use the opposite color scheme to the surrounding Studio page. */
-.note-code {
+.note-code,
+.note-code-menu {
   color-scheme: light;
   --background: #f7f8fa;
   --foreground: #202735;
@@ -11,11 +12,21 @@
 .note-code:focus-within:is(:hover, :not([data-pointer-left])) {
   border-color: var(--ring);
 }
-.note-code[data-theme="dark"] {
+.note-code[data-theme="dark"],
+.note-code-menu[data-theme="dark"] {
   color-scheme: dark;
   --background: #282c34;
   --foreground: #e1e6ef;
   --muted-foreground: #a4afc0;
+}
+/* Radix portals render outside the block. Scope both shadcn and Studio tokens. */
+.note-code-menu {
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --studio-glass: var(--background);
+  --studio-paper: var(--background);
+  --studio-ink: var(--foreground);
+  --studio-selection: var(--accent);
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 641px) {
   .note-code:not(

@@ -555,6 +555,35 @@ async function openCodeMenu(block: Locator) {
   return menu
 }
 
+async function expectCodeMenuColors(block: Locator) {
+  const page = block.page()
+  const palette = await block.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { background: style.backgroundColor, text: style.color }
+  })
+  for (const name of ["代码语言", "更多代码操作"]) {
+    await block.getByRole("button", { name }).click()
+    const menu = page.getByRole("menu")
+    await expect(menu).toHaveCSS("background-color", palette.background)
+    await expect(menu).toHaveCSS("color", palette.text)
+    const selected = menu.locator('[aria-checked="true"]').first()
+    await selected.hover()
+    await expect(selected).toHaveCSS("color", palette.text)
+    await expect(selected).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    if (name === "更多代码操作") {
+      const highlight = await selected.evaluate(
+        (el) => getComputedStyle(el).backgroundColor,
+      )
+      const fold = menu.getByRole("menuitem", { name: "折叠代码块" })
+      await fold.hover()
+      await expect(fold).toHaveCSS("color", palette.text)
+      await expect(fold).toHaveCSS("background-color", highlight)
+    }
+    await page.keyboard.press("Escape")
+    await expect(menu).toBeHidden()
+  }
+}
+
 async function chooseCodeTheme(block: Locator, theme: "浅色" | "深色") {
   await block.getByRole("button", { name: `切换到${theme}代码主题` }).click()
   await expect(block).toHaveAttribute(
@@ -899,6 +928,7 @@ test("CodeMirror 长代码局部编辑、批量缩进和普通笔记主题隔离
   await page.keyboard.type("X")
   await expect(field.locator(".cm-line").first()).toHaveText("rXow0")
   await page.keyboard.press("Backspace")
+  await expectCodeMenuColors(block)
   await expect(page.locator("html")).toHaveAttribute("class", appTheme ?? "")
   await expect(page.locator(".cm-editor")).toHaveCSS(
     "background-color",
@@ -986,6 +1016,7 @@ test("深色窄屏粘贴 Markdown 围栏代码按语言高亮并保留缩进", a
     path: testInfo.outputPath("code-light.png"),
     animations: "disabled",
   })
+  await expectCodeMenuColors(body.locator(".note-code"))
 })
 
 test("待办、折叠、提示框、目录和笔记链接保存后可重开", async ({ page }) => {

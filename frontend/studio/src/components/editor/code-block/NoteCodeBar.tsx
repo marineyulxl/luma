@@ -156,10 +156,11 @@ export function NoteCodeBar({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={menu}
+          data-theme={resolved}
           side="bottom"
           align="end"
           collisionPadding={8}
-          className="z-[90] max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))]"
+          className="note-code-menu z-[90] max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))]"
           onCloseAutoFocus={closeMenu}
         >
           <DropdownMenuRadioGroup
@@ -223,8 +224,9 @@ export function NoteCodeBar({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={menu}
+          data-theme={resolved}
           align="end"
-          className="z-[90] min-w-44"
+          className="note-code-menu z-[90] min-w-44"
           onCloseAutoFocus={closeMenu}
         >
           <DropdownMenuCheckboxItem
