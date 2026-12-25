@@ -19,7 +19,6 @@ import {
 } from "lucide-react"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { NoteTableMenu } from "@/components/NoteTableMenu"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,8 +26,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { NoteBlockMenu } from "./NoteBlockMenu"
-import { blockCommand, headingCommands, listCommands } from "./noteCommands"
+import { NoteBlockMenu } from "../block-menu/NoteBlockMenu"
+import { blockCommand, headingCommands, listCommands } from "../noteCommands"
+import { NoteTableMenu } from "../table/NoteTableMenu"
 import "./NoteToolbar.css"
 
 export function NoteToolbar({

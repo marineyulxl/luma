@@ -16,7 +16,7 @@ import {
 } from "lucide-react"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { EditorHeaderContext } from "@/components/EditorHeaderSlot"
+import { EditorHeaderContext } from "@/components/editor/EditorHeaderSlot"
 import {
   NoteCount,
   NoteList,

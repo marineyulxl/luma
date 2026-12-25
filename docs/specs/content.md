@@ -87,16 +87,16 @@ Studio 支持主动新建、自动保存、从列表或目录重开并继续编�
 - [x] P003 在 `frontend/studio/src/` 接入位置选择、未归入空间筛选、拖动与撤销、目录树及子笔记。
 - [x] P004 在 `backend/tests/modules/content/` 和 `frontend/studio/tests/` 验证迁移、权限、冲突和保存联动。
 - [x] P005 在 `frontend/studio/src/routes/_layout.tsx` 按入口控制布局，在 `frontend/studio/src/routes/_layout/records.tsx` 展示目录直属笔记，并验证导航、重开和移动。
-- [x] P006 将编辑器拆至 `frontend/studio/src/components/NoteEditor.tsx`，验证按需加载、并行读取正文和同页复用，对比生产构建首次请求的脚本体积。
-- [x] P007 在 `frontend/studio/src/components/placement/NoteBranches.tsx` 与 `frontend/studio/src/components/NoteEditor.tsx` 接入目录草稿行、名称同步和首次保存衔接，补充浏览器回归。
-- [x] P008 移除 `frontend/studio/src/components/NoteEditor.tsx` 底部的子笔记区域，在 `frontend/studio/tests/note-save.spec.ts` 验证目录树和面包屑导航。
+- [x] P006 将编辑器拆至 `frontend/studio/src/components/editor/NoteEditor.tsx`，验证按需加载、并行读取正文和同页复用，对比生产构建首次请求的脚本体积。
+- [x] P007 在 `frontend/studio/src/components/placement/NoteBranches.tsx` 与 `frontend/studio/src/components/editor/NoteEditor.tsx` 接入目录草稿行、名称同步和首次保存衔接，补充浏览器回归。
+- [x] P008 移除 `frontend/studio/src/components/editor/NoteEditor.tsx` 底部的子笔记区域，在 `frontend/studio/tests/note-save.spec.ts` 验证目录树和面包屑导航。
 
 - [x] P009 在 `frontend/studio/src/components/placement/TreeMenu.tsx` 统一笔记管理菜单和列表操作。
 - [x] P010 在 `backend/app/modules/content/trash.py` 实现按账号隔离的移入、列表、恢复和永久删除，验证版本与关联清理。
 - [x] P011 在 `frontend/studio/src/routes/_layout/trash.tsx` 提供回收站，验证保存衔接、删除确认和恢复。
 
-- [x] B001 统一 `frontend/studio/src/components/noteCommands.ts` 的块命令与格式入口。
-- [x] B002 在 `frontend/studio/src/components/NoteBlockMenu.tsx` 实现手柄、块操作、转换和插入。
+- [x] B001 统一 `frontend/studio/src/components/editor/noteCommands.ts` 的块命令与格式入口。
+- [x] B002 在 `frontend/studio/src/components/editor/block-menu/NoteBlockMenu.tsx` 实现手柄、块操作、转换和插入。
 - [x] B003 在 `frontend/studio/tests/note-save.spec.ts` 验证目标定位、拖拽、剪贴板、撤销与重开。
 
 - [x] 接入按日期分组的分栏列表、可选摘要、标题搜索、专注写作与外观偏好。

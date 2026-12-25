@@ -35,6 +35,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { commands, type Item } from "../noteCommands"
 import {
   type Block,
   copyBlock,
@@ -47,7 +48,6 @@ import {
   textBlocks,
   valid,
 } from "./noteBlockActions"
-import { commands, type Item } from "./noteCommands"
 import "./NoteBlockMenu.css"
 
 const position = { placement: "left-start" as const }

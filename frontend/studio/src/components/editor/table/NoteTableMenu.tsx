@@ -1,7 +1,6 @@
 import type { Editor } from "@tiptap/react"
 import { Table2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { blockCommand } from "@/components/noteCommands"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -10,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { blockCommand } from "../noteCommands"
 
 export function NoteTableMenu({
   editor,

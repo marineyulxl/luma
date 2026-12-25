@@ -13,7 +13,7 @@ import {
   noteSearchSchema,
 } from "@/lib/noteNavigation"
 
-const NoteEditor = lazy(() => import("@/components/NoteEditor"))
+const NoteEditor = lazy(() => import("@/components/editor/NoteEditor"))
 
 export const Route = createFileRoute("/_layout/")({
   validateSearch: (search) => noteSearchSchema.parse(search),

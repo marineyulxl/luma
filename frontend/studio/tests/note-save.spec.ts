@@ -29,11 +29,14 @@ test("从默认入口浏览列表时不加载编辑器，打开笔记时并行�
   const gate = new Promise<void>((resolve) => {
     release = resolve
   })
-  await page.route("**/src/components/NoteEditor.tsx*", async (route) => {
-    requests++
-    await gate
-    await route.continue()
-  })
+  await page.route(
+    "**/src/components/editor/NoteEditor.tsx*",
+    async (route) => {
+      requests++
+      await gate
+      await route.continue()
+    },
+  )
   const link = page.getByRole("link", { name: title, exact: true })
   try {
     await page.goto("/")

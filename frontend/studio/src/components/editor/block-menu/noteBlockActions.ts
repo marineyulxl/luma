@@ -5,7 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import { type Editor, Extension } from "@tiptap/react"
 import i18n from "i18next"
 import { toast } from "sonner"
-import type { Item } from "./noteCommands"
+import type { Item } from "../noteCommands"
 
 export type Block = { pos: number; node: PMNode }
 export const maxIndent = 6

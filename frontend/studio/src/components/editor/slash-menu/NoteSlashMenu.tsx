@@ -8,7 +8,7 @@ import Suggestion, {
 } from "@tiptap/suggestion"
 import i18n from "i18next"
 import { Fragment } from "react"
-import { commands, type Item } from "./noteCommands"
+import { commands, type Item } from "../noteCommands"
 import "./NoteSlashMenu.css"
 
 type MenuProps = SuggestionProps<Item, Item> & {
