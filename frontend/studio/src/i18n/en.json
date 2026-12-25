@@ -178,8 +178,8 @@
       "delete": "Delete table"
     },
     "codeBlock": {
-      "theme": "Code theme",
-      "follow": "Follow app",
+      "switchLight": "Switch to light code theme",
+      "switchDark": "Switch to dark code theme",
       "more": "More code actions",
       "wrap": "Wrap code",
       "showLines": "Show line numbers",

@@ -555,18 +555,12 @@ async function openCodeMenu(block: Locator) {
   return menu
 }
 
-async function chooseCodeTheme(
-  block: Locator,
-  theme: string,
-  previous?: string,
-) {
-  const menu = await openCodeMenu(block)
-  if (previous)
-    await expect(
-      menu.getByRole("menuitemradio", { name: previous }),
-    ).toBeChecked()
-  await menu.getByRole("menuitemradio", { name: theme }).click()
-  await expect(menu).toBeHidden()
+async function chooseCodeTheme(block: Locator, theme: "浅色" | "深色") {
+  await block.getByRole("button", { name: `切换到${theme}代码主题` }).click()
+  await expect(block).toHaveAttribute(
+    "data-theme",
+    theme === "深色" ? "dark" : "light",
+  )
   await expect(block.locator(".cm-content")).toBeFocused()
 }
 
@@ -586,7 +580,20 @@ test("代码块按需加载，选择语言并在保存后恢复", async ({ page 
   await expect(language).toHaveText("纯文本")
   await expect(body.locator(".cm-content")).toBeVisible()
   expect(urls.some((url) => url.includes("lang-python"))).toBe(false)
+  await expect
+    .poll(() =>
+      language.evaluate((el) => {
+        const bar = el.parentElement
+        return (
+          bar &&
+          el.getBoundingClientRect().left >
+            bar.getBoundingClientRect().left + bar.clientWidth / 2
+        )
+      }),
+    )
+    .toBe(true)
   await language.click()
+  await expect(page.getByRole("menu")).toHaveAttribute("data-side", "bottom")
   await page.getByRole("menuitemradio", { name: "Python" }).click()
   await expect(body.locator(".cm-content")).toBeFocused()
   await expect(language).toHaveText("Python")
@@ -727,9 +734,7 @@ test("代码块组件加载失败时仍可编辑和保存", async ({ page }) => 
   )
   await page.keyboard.press("Enter")
   await failed
-  await (await openCodeMenu(body.locator(".note-code")))
-    .getByRole("menuitemradio", { name: "深色" })
-    .click()
+  await body.getByRole("button", { name: "切换到深色代码主题" }).click()
   await expect(body.locator("textarea")).toBeFocused()
   await page.keyboard.insertText("keep_me()")
   await expect(body.locator("textarea")).toHaveValue("keep_me()")
@@ -804,9 +809,9 @@ test("历史代码块保留语言与缩进，界面操作不写入笔记", async
   await expect(page.getByRole("menu")).toBeHidden()
   await expect(button("更多代码操作")).toBeFocused()
   await block.hover()
-  await chooseCodeTheme(block, "深色", "跟随灵脑")
+  await chooseCodeTheme(block, "深色")
   await expect(blocks.last()).toHaveAttribute("data-theme", "dark")
-  await chooseCodeTheme(block, "浅色", "深色")
+  await chooseCodeTheme(block, "浅色")
   await expect(blocks.last()).toHaveAttribute("data-theme", "light")
   const lines = (await openCodeMenu(block)).getByRole("menuitemcheckbox", {
     name: "显示行号",
@@ -849,15 +854,11 @@ test("历史代码块保留语言与缩进，界面操作不写入笔记", async
     .fill("旧代码块改名")
   await page.keyboard.press("ControlOrMeta+s")
   await expect.poll(() => writes).toEqual([content])
+  await chooseCodeTheme(block, "深色")
   await page.reload()
-  await block.hover()
-  await chooseCodeTheme(block, "跟随灵脑", "浅色")
-  await blocks.last().hover()
-  await expect(
-    (await openCodeMenu(blocks.last())).getByRole("menuitemradio", {
-      name: "跟随灵脑",
-    }),
-  ).toBeChecked()
+  await expect(blocks.last()).toHaveAttribute("data-theme", "dark")
+  await chooseCodeTheme(block, "浅色")
+  await expect(blocks.last()).toHaveAttribute("data-theme", "light")
 })
 
 test("CodeMirror 长代码局部编辑、批量缩进和普通笔记主题隔离", async ({

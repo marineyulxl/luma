@@ -6,6 +6,8 @@ import {
   Ellipsis,
   Maximize2,
   Minimize2,
+  Moon,
+  Sun,
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -16,14 +18,13 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard"
-import { type CodeTheme, useCodeTheme } from "./CodeThemeProvider"
+import { useCodeTheme } from "./CodeThemeProvider"
 import { codeLanguages, findLanguage } from "./noteCodeLanguages"
 import "./NoteCodeBlock.css"
 
@@ -54,7 +55,7 @@ export function NoteCodeBar({
   read: () => string
 }) {
   const { t } = useTranslation()
-  const { preference, resolved, change } = useCodeTheme()
+  const { resolved, change } = useCodeTheme()
   const [lines, setLines] = useState(true)
   const [full, setFull] = useState(false)
   const [copiedText, copy] = useCopyToClipboard()
@@ -62,11 +63,10 @@ export function NoteCodeBar({
   const [wrap, setWrap] = useState(false)
   const restoreFocus = useRef(false)
   const menu = useRef<HTMLDivElement>(null)
-  const themes: [CodeTheme, string][] = [
-    ["app", t("note.codeBlock.follow")],
-    ["light", t("theme.light")],
-    ["dark", t("theme.dark")],
-  ]
+  const dark = resolved === "dark"
+  const themeLabel = t(
+    dark ? "note.codeBlock.switchLight" : "note.codeBlock.switchDark",
+  )
   function resumeEditing() {
     restoreFocus.current = true
   }
@@ -145,7 +145,7 @@ export function NoteCodeBar({
           <Button
             variant="ghost"
             size="sm"
-            className="me-auto min-w-0 max-w-48 shrink gap-1 text-[13px] data-[state=open]:bg-accent"
+            className="ms-auto min-w-0 max-w-48 shrink gap-1 text-[13px] data-[state=open]:bg-accent"
             aria-label={t("note.format.codeLanguage")}
           >
             <span className="truncate">
@@ -156,8 +156,10 @@ export function NoteCodeBar({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={menu}
-          align="start"
-          className="z-[90] max-h-72"
+          side="bottom"
+          align="end"
+          collisionPadding={8}
+          className="z-[90] max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))]"
           onCloseAutoFocus={closeMenu}
         >
           <DropdownMenuRadioGroup
@@ -187,6 +189,19 @@ export function NoteCodeBar({
         variant="ghost"
         size="icon-sm"
         type="button"
+        aria-label={themeLabel}
+        title={themeLabel}
+        onClick={() => {
+          change(dark ? "light" : "dark")
+          focusCode()
+        }}
+      >
+        {dark ? <Sun /> : <Moon />}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        type="button"
         className="code-action"
         aria-label={copyLabel}
         title={copyLabel}
@@ -212,22 +227,6 @@ export function NoteCodeBar({
           className="z-[90] min-w-44"
           onCloseAutoFocus={closeMenu}
         >
-          <DropdownMenuLabel>{t("note.codeBlock.theme")}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={preference}>
-            {themes.map(([value, label]) => (
-              <DropdownMenuRadioItem
-                key={value}
-                value={value}
-                onSelect={() => {
-                  change(value)
-                  resumeEditing()
-                }}
-              >
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
           <DropdownMenuCheckboxItem
             checked={lines}
             onCheckedChange={setLines}

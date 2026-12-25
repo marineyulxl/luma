@@ -178,8 +178,8 @@
       "delete": "删除表格"
     },
     "codeBlock": {
-      "theme": "代码主题",
-      "follow": "跟随灵脑",
+      "switchLight": "切换到浅色代码主题",
+      "switchDark": "切换到深色代码主题",
       "more": "更多代码操作",
       "wrap": "自动换行",
       "showLines": "显示行号",
