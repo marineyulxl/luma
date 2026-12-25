@@ -177,6 +177,21 @@
       "deleteColumn": "删除列",
       "delete": "删除表格"
     },
+    "codeBlock": {
+      "theme": "代码主题",
+      "follow": "跟随灵脑",
+      "more": "更多代码操作",
+      "wrap": "自动换行",
+      "showLines": "显示行号",
+      "collapse": "折叠代码块",
+      "expand": "展开代码块",
+      "fullscreen": "全屏显示代码块",
+      "exit": "退出全屏模式",
+      "copy": "复制代码",
+      "copied": "已复制代码",
+      "failed": "复制失败，请手动复制",
+      "editor": "代码编辑器"
+    },
     "format": {
       "bold": "加粗",
       "italic": "斜体",

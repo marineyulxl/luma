@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { directoryCreator, loginForNoteTest } from "./utils/notes"
 
@@ -548,30 +548,421 @@ for (const theme of ["light", "dark"] as const) {
   })
 }
 
-test("代码块可选择语言并在保存后恢复", async ({ page }) => {
+async function openCodeMenu(block: Locator) {
+  await block.getByRole("button", { name: "更多代码操作" }).click()
+  const menu = block.page().getByRole("menu")
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+async function chooseCodeTheme(
+  block: Locator,
+  theme: string,
+  previous?: string,
+) {
+  const menu = await openCodeMenu(block)
+  if (previous)
+    await expect(
+      menu.getByRole("menuitemradio", { name: previous }),
+    ).toBeChecked()
+  await menu.getByRole("menuitemradio", { name: theme }).click()
+  await expect(menu).toBeHidden()
+  await expect(block.locator(".cm-content")).toBeFocused()
+}
+
+test("代码块按需加载，选择语言并在保存后恢复", async ({ page }) => {
+  const urls: string[] = []
+  page.on("request", (request) => urls.push(request.url()))
   await loginForNoteTest(page)
   await openNewNote(page)
   const body = page.locator(".tiptap")
   await body.click()
+  expect(urls.some((url) => url.includes("noteCodeMirror"))).toBe(false)
   await page.keyboard.insertText("/代码")
   const menu = page.getByRole("group", { name: "插入块", exact: true })
   await expect(menu.getByRole("button", { name: "代码块" })).toBeVisible()
   await page.keyboard.press("Enter")
-  const language = body.getByRole("combobox", { name: "代码语言" })
-  await expect(language).toHaveValue("")
-  await language.selectOption("python")
-  const saved = page.waitForResponse(
-    (response) =>
-      response.url() === `${api}/api/v1/contents` &&
-      response.request().method() === "POST" &&
-      response.status() === 201,
-  )
-  await body.locator("pre").click()
+  const language = body.getByRole("button", { name: "代码语言" })
+  await expect(language).toHaveText("纯文本")
+  await expect(body.locator(".cm-content")).toBeVisible()
+  expect(urls.some((url) => url.includes("lang-python"))).toBe(false)
+  await language.click()
+  await page.getByRole("menuitemradio", { name: "Python" }).click()
+  await expect(body.locator(".cm-content")).toBeFocused()
+  await expect(language).toHaveText("Python")
+  await body.locator(".cm-content").click()
   await page.keyboard.insertText("print(42)")
-  const { id } = await (await saved).json()
+  await expect(
+    body.locator(".cm-line span").filter({ hasText: /^42$/ }),
+  ).toHaveText("42")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(language).toHaveText("Python")
+  await expect(body.locator(".cm-content")).toHaveText("print(42)")
+  await expect(
+    body.locator(".cm-line span").filter({ hasText: /^42$/ }),
+  ).toHaveText("42")
+  await language.click()
+  await page.getByRole("menuitemradio", { name: "纯文本" }).click()
+  await expect(
+    body.locator(".cm-line span").filter({ hasText: /^42$/ }),
+  ).toHaveCount(0)
+  await expect(body.locator(".cm-content")).toHaveText("print(42)")
+})
+
+test("代码块界面延迟加载时保留连续输入、光标和撤销", async ({ page }) => {
+  await loginForNoteTest(page)
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    "**/src/components/editor/code-block/noteCodeMirror.ts*",
+    async (route) => {
+      await gate
+      await route.continue()
+    },
+  )
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.keyboard.insertText("/code")
+  await page.getByRole("button", { name: "代码块", exact: true }).click()
+  try {
+    await expect(body.locator("textarea")).toBeVisible()
+    await page.keyboard.insertText("abc")
+    await expect(body.locator("textarea")).toHaveValue("abc")
+    await page.keyboard.press("ArrowLeft")
+  } finally {
+    release()
+  }
+  await expect(body.locator(".cm-content")).toBeFocused()
+  await page.keyboard.insertText("!")
+  await expect(body.locator(".cm-content")).toHaveText("ab!c")
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(body.locator(".cm-content")).toHaveText("abc")
+  await page.keyboard.press("ControlOrMeta+Shift+z")
+  await expect(body.locator(".cm-content")).toHaveText("ab!c")
+})
+
+test("CodeMirror 与正文之间用键盘进出，自动补全括号并同步保存", async ({
+  page,
+}) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.keyboard.insertText("上文")
+  await page.keyboard.press("Enter")
+  await page.keyboard.insertText("/代码")
+  await page.keyboard.press("Enter")
+  const field = body.locator(".cm-content")
+  await expect(field).toBeFocused()
+  await page.keyboard.type("foo(")
+  await expect(field).toHaveText("foo()")
+  await page.keyboard.insertText("42")
+  await page.keyboard.press("End")
+  await page.keyboard.press("ControlOrMeta+Enter")
+  await expect(body).toBeFocused()
+  await page.keyboard.insertText("下文")
+  await page.keyboard.press("Home")
+  await page.keyboard.press("ArrowLeft")
+  await expect(field).toBeFocused()
+  await page.keyboard.insertText(";")
+  await expect(field).toHaveText("foo(42);")
+  await page.keyboard.press("Home")
+  await page.keyboard.press("ArrowLeft")
+  await expect(body).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(field).toBeFocused()
+  await page.keyboard.press("End")
+  await page.keyboard.press("ArrowDown")
+  await expect(body).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(field).toHaveText("foo(42);")
+  await expect(body.locator(":scope > p")).toHaveText(["上文", "下文"])
+})
+
+test("代码块组件加载失败时仍可编辑和保存", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.route(
+    "**/src/components/editor/code-block/noteCodeMirror.ts*",
+    (route) => route.abort(),
+  )
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.keyboard.insertText("/代码")
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().includes("noteCodeMirror.ts"),
+  )
+  await page.keyboard.press("Enter")
+  await failed
+  await (await openCodeMenu(body.locator(".note-code")))
+    .getByRole("menuitemradio", { name: "深色" })
+    .click()
+  await expect(body.locator("textarea")).toBeFocused()
+  await page.keyboard.insertText("keep_me()")
+  await expect(body.locator("textarea")).toHaveValue("keep_me()")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.unroute("**/src/components/editor/code-block/noteCodeMirror.ts*")
+  await page.reload()
+  await expect(body.getByRole("button", { name: "代码语言" })).toHaveText(
+    "纯文本",
+  )
+  await expect(body.locator(".cm-content")).toHaveText("keep_me()")
+})
+
+test("历史代码块保留语言与缩进，界面操作不写入笔记", async ({ page }) => {
+  const headers = await loginForNoteTest(page)
+  const source = "const x = 1\n  x + 2\n  x + 3\n  x + 4"
+  const code = (language: string, text: string) => ({
+    type: "codeBlock",
+    attrs: { language, indent: 1 },
+    content: [{ type: "text", text }],
+  })
+  const content = [code("js", source), code("custom-lang", "a < b && c > d")]
+  const res = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "历史代码块",
+      body: { type: "doc", content },
+    },
+  })
+  expect(res.ok()).toBeTruthy()
+  const { id } = await res.json()
+  const writes: unknown[] = []
+  page.on("request", (request) => {
+    if (
+      request.url() === `${api}/api/v1/contents/${id}` &&
+      request.method() === "PATCH"
+    )
+      writes.push(
+        request
+          .postDataJSON()
+          .body.content.filter(
+            (node: { type: string }) => node.type === "codeBlock",
+          ),
+      )
+  })
   await page.goto(`/?note=${id}`)
-  await expect(language).toHaveValue("python")
-  await expect(body.locator("pre code")).toHaveText("print(42)")
+  const blocks = page.locator(".note-code")
+  const block = blocks.first()
+  const button = (name: string) =>
+    block.getByRole("button", { name, exact: true })
+  await expect(block.getByRole("button", { name: "代码语言" })).toHaveText(
+    "JavaScript",
+  )
+  await expect(
+    block.locator(".cm-line span").filter({ hasText: /^const$/ }),
+  ).toHaveText("const")
+  await expect(
+    blocks.last().getByRole("button", { name: "代码语言" }),
+  ).toHaveText("custom-lang")
+  await expect(blocks.last().locator(".cm-content")).toHaveText(
+    "a < b && c > d",
+  )
+  await page.mouse.move(0, 0)
+  await expect(button("复制代码")).toHaveCSS("opacity", "0")
+  await block.hover()
+  await expect(button("复制代码")).toHaveCSS("opacity", "1")
+  await openCodeMenu(block)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect(button("更多代码操作")).toBeFocused()
+  await block.hover()
+  await chooseCodeTheme(block, "深色", "跟随灵脑")
+  await expect(blocks.last()).toHaveAttribute("data-theme", "dark")
+  await chooseCodeTheme(block, "浅色", "深色")
+  await expect(blocks.last()).toHaveAttribute("data-theme", "light")
+  const lines = (await openCodeMenu(block)).getByRole("menuitemcheckbox", {
+    name: "显示行号",
+  })
+  await expect(lines).toBeChecked()
+  await lines.click()
+  await expect(block.locator(".cm-lineNumbers")).toHaveCount(0)
+  await (await openCodeMenu(block))
+    .getByRole("menuitemcheckbox", { name: "自动换行" })
+    .click()
+  await expect(block.locator(".cm-content")).toHaveClass(/cm-lineWrapping/)
+  await (await openCodeMenu(block))
+    .getByRole("menuitem", { name: "折叠代码块" })
+    .click()
+  await expect(block.locator(".cm-content")).toBeHidden()
+  await button("展开代码块").click()
+  await expect(block.locator(".cm-content")).toBeFocused()
+  await (await openCodeMenu(block))
+    .getByRole("menuitem", { name: "全屏显示代码块" })
+    .click()
+  await expect(block.locator(".cm-content")).toBeFocused()
+  await openCodeMenu(block)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect(block).toHaveClass(/is-fullscreen/)
+  await expect
+    .poll(() => block.boundingBox())
+    .toMatchObject({ x: 0, y: 0, ...page.viewportSize() })
+  await page.keyboard.press("Escape")
+  await expect(block).not.toHaveClass(/is-fullscreen/)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await button("复制代码").click()
+  await expect(button("已复制代码")).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(source)
+  expect(writes).toHaveLength(0)
+  await page
+    .getByRole("textbox", { name: "标题", exact: true })
+    .fill("旧代码块改名")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect.poll(() => writes).toEqual([content])
+  await page.reload()
+  await block.hover()
+  await chooseCodeTheme(block, "跟随灵脑", "浅色")
+  await blocks.last().hover()
+  await expect(
+    (await openCodeMenu(blocks.last())).getByRole("menuitemradio", {
+      name: "跟随灵脑",
+    }),
+  ).toBeChecked()
+})
+
+test("CodeMirror 长代码局部编辑、批量缩进和普通笔记主题隔离", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const text = Array.from({ length: 600 }, (_, index) => `row${index}`).join(
+    "\n",
+  )
+  const res = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "长代码",
+      body: {
+        type: "doc",
+        content: [
+          {
+            type: "codeBlock",
+            attrs: { language: null },
+            content: [{ type: "text", text }],
+          },
+        ],
+      },
+    },
+  })
+  expect(res.ok()).toBeTruthy()
+  const { id } = await res.json()
+  await page.goto(`/?note=${id}`)
+  const field = page.locator(".cm-content")
+  const block = page.locator(".note-code")
+  await expect(field).toBeVisible()
+  const appTheme = await page.locator("html").getAttribute("class")
+  await field.locator(".cm-line").first().click()
+  await page.keyboard.press("Home")
+  await page.keyboard.press("ArrowRight")
+  await chooseCodeTheme(block, "深色")
+  await page.keyboard.type("X")
+  await expect(field.locator(".cm-line").first()).toHaveText("rXow0")
+  await page.keyboard.press("Backspace")
+  await expect(page.locator("html")).toHaveAttribute("class", appTheme ?? "")
+  await expect(page.locator(".cm-editor")).toHaveCSS(
+    "background-color",
+    "rgb(40, 44, 52)",
+  )
+  await chooseCodeTheme(block, "浅色")
+  await expect(page.locator(".cm-editor")).toHaveCSS(
+    "background-color",
+    "rgb(247, 248, 250)",
+  )
+  await field.locator(".cm-line").first().click()
+  await page.keyboard.press("Home")
+  await page.keyboard.press("Shift+ArrowDown")
+  await page.keyboard.press("Shift+ArrowDown")
+  await page.keyboard.press("Tab")
+  const changed = page.waitForRequest(
+    (req) =>
+      req.url() === `${api}/api/v1/contents/${id}` && req.method() === "PATCH",
+  )
+  await page.keyboard.press("ControlOrMeta+s")
+  const code = (await changed).postDataJSON().body.content[0]
+  expect(code.content[0].text).toBe(
+    `  row0\n  row1\n${text.slice(text.indexOf("row2"))}`,
+  )
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(field.locator(".cm-line").first()).toHaveJSProperty(
+    "textContent",
+    "row0",
+  )
+})
+
+test("深色窄屏粘贴 Markdown 围栏代码按语言高亮并保留缩进", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.addInitScript(() => localStorage.setItem("luma-ui-theme", "dark"))
+  await loginForNoteTest(page)
+  await page.goto(`/?draft=${crypto.randomUUID()}`)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await body.evaluate((element) => {
+    const data = new DataTransfer()
+    data.setData("text/plain", "```python\ndef hello():\n    return 123\n```")
+    element.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  await expect(body.locator(".note-code")).toHaveAttribute("data-theme", "dark")
+  await expect(body.locator(".note-code")).toHaveCSS(
+    "background-color",
+    "rgb(40, 44, 52)",
+  )
+  await expect(body.getByRole("button", { name: "复制代码" })).toBeInViewport({
+    ratio: 1,
+  })
+  await expect(
+    body.locator(".cm-line span").filter({ hasText: /^123$/ }),
+  ).toHaveText("123")
+  await expect(body.locator(".cm-line")).toHaveText([
+    "def hello():",
+    "    return 123",
+  ])
+  await body.locator(".note-code").screenshot({
+    path: testInfo.outputPath("code-dark.png"),
+    animations: "disabled",
+  })
+  await chooseCodeTheme(body.locator(".note-code"), "浅色")
+  await expect(body.locator(".note-code")).toHaveCSS(
+    "background-color",
+    "rgb(247, 248, 250)",
+  )
+  await expect(
+    body.getByRole("button", { name: "更多代码操作" }),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(body.locator(".note-code")).toHaveAttribute(
+    "data-theme",
+    "light",
+  )
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await body.locator(".note-code").screenshot({
+    path: testInfo.outputPath("code-light.png"),
+    animations: "disabled",
+  })
 })
 
 test("待办、折叠、提示框、目录和笔记链接保存后可重开", async ({ page }) => {
@@ -921,7 +1312,7 @@ test("深色英文块菜单可连续切换类型且表格作为整体操作", as
     ["Callout", "aside"],
     ["Toggle block", "summary"],
     ["Heading 6", "h6"],
-    ["Code block", "pre"],
+    ["Code block", ".cm-content"],
     ["Paragraph", "p"],
   ] as const) {
     await body.locator(":scope > *").nth(1).hover()

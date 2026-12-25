@@ -177,6 +177,21 @@
       "deleteColumn": "Delete column",
       "delete": "Delete table"
     },
+    "codeBlock": {
+      "theme": "Code theme",
+      "follow": "Follow app",
+      "more": "More code actions",
+      "wrap": "Wrap code",
+      "showLines": "Show line numbers",
+      "collapse": "Collapse code block",
+      "expand": "Expand code block",
+      "fullscreen": "Enter fullscreen",
+      "exit": "Exit fullscreen",
+      "copy": "Copy code",
+      "copied": "Code copied",
+      "failed": "Copy failed. Copy the code manually.",
+      "editor": "Code editor"
+    },
     "format": {
       "bold": "Bold",
       "italic": "Italic",

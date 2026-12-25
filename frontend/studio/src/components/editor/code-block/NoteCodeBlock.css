@@ -1,0 +1,53 @@
+/* Code can use the opposite color scheme to the surrounding Studio page. */
+.note-code {
+  color-scheme: light;
+  --background: #f7f8fa;
+  --foreground: #202735;
+  --muted-foreground: #667182;
+  --accent: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --accent-foreground: var(--foreground);
+  --border: var(--accent);
+}
+.note-code[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #282c34;
+  --foreground: #e1e6ef;
+  --muted-foreground: #a4afc0;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 641px) {
+  .note-code:not(
+      :hover,
+      :focus-within,
+      .is-collapsed,
+      :has([data-state="open"])
+    )
+    .code-action {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.note-code.is-collapsed .note-code-host {
+  display: none;
+}
+.note-code.is-collapsed .note-code-bar {
+  border-bottom: 0;
+}
+.note-code.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  /* biome-ignore lint/complexity/noImportantStyles: Override inline block indentation only in fullscreen. */
+  margin: 0 !important;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+}
+.note-code.is-fullscreen .note-code-host {
+  flex: 1;
+  min-height: 0;
+}
+body:has(.note-code.is-fullscreen),
+.studio-stage:has(.note-code.is-fullscreen) {
+  overflow: hidden;
+}

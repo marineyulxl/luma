@@ -32,6 +32,7 @@ import { type NoteSearch, noteOrigin } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
 import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { NoteBlockStyle } from "./block-menu/noteBlockActions"
+import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
 import { NoteCodeBlock } from "./code-block/NoteCodeBlock"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
@@ -594,16 +595,18 @@ export default function NoteEditor({
             />
           </>
         )}
-        <EditorContent
-          editor={editor}
-          data-empty={empty}
-          style={
-            {
-              "--note-placeholder": JSON.stringify(t("note.body")),
-            } as CSSProperties
-          }
-          className="relative data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
-        />
+        <CodeThemeProvider ownerId={ownerId} key={ownerId}>
+          <EditorContent
+            editor={editor}
+            data-empty={empty}
+            style={
+              {
+                "--note-placeholder": JSON.stringify(t("note.body")),
+              } as CSSProperties
+            }
+            className="relative data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:pointer-events-none data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:float-start data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:h-0 data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:text-muted-foreground data-[empty=true]:[&_.tiptap>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:before:content-[var(--note-placeholder)]"
+          />
+        </CodeThemeProvider>
       </div>
     </section>
   )
