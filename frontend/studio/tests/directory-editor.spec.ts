@@ -222,15 +222,15 @@ for (const mobile of [false, true]) {
       main.getByRole("button", { name: "选择图标" }).locator("img"),
     ).toHaveJSProperty("naturalWidth", 8)
     await openSidebar()
-    if (mobile)
-      await page.getByRole("button", { name: space, exact: true }).click()
     const updatedMenu = createMenu(updated)
     const image = updatedMenu.locator("..").locator("img")
     await expect(image).toHaveJSProperty("naturalWidth", 8)
 
     await page.reload()
     await openSidebar()
-    await page.getByRole("button", { name: space, exact: true }).click()
+    await expect(
+      page.getByRole("button", { name: space, exact: true }),
+    ).toHaveAttribute("aria-expanded", "true")
     await expect(image).toHaveJSProperty("naturalWidth", 8)
 
     await spaceMenu.click()

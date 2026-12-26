@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { ChevronRight, FolderPlus, Plus, SquarePen } from "lucide-react"
-import { type ReactNode, useMemo, useRef, useState } from "react"
+import { type ReactNode, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { CategoryDetail, SpaceDetail } from "@/client"
 import { NoteBranches } from "@/components/placement/NoteBranches"
@@ -34,33 +34,6 @@ type TreeProps = {
   toggle: (id: string) => void
 }
 
-function CreateItems({
-  destination,
-  onNavigate,
-  onAdd,
-}: {
-  destination: { space: string; category?: string }
-  onNavigate: () => void
-  onAdd: () => void
-}) {
-  const { t } = useTranslation()
-  const [draft] = useState(() => crypto.randomUUID())
-  return (
-    <>
-      <DropdownMenuItem asChild className={itemStyle}>
-        <Link to="/" search={{ draft, ...destination }} onClick={onNavigate}>
-          <SquarePen />
-          {t("nav.newNote")}
-        </Link>
-      </DropdownMenuItem>
-      <DropdownMenuItem className={itemStyle} onSelect={onAdd}>
-        <FolderPlus />
-        {t("spaces.newCategory")}
-      </DropdownMenuItem>
-    </>
-  )
-}
-
 function directoryLocation(node: SpaceDetail | CategoryDetail) {
   return {
     space_id: "space_id" in node ? node.space_id : node.id,
@@ -87,6 +60,7 @@ function DirectoryRow({
   const { t } = useTranslation()
   const {
     drag,
+    directoryOrder,
     activeId,
     draftParent,
     startCategory,
@@ -105,13 +79,23 @@ function DirectoryRow({
     creation.parentId === categoryId
   const menu = useRef<HTMLButtonElement>(null)
   const { isMobile, setOpenMobile } = useSidebar()
-  const menuAction = useRef<"navigate" | "create" | null>(null)
+  const navigate = useNavigate()
+  const menuAction = useRef<"note" | "category" | null>(null)
   function handleMenuClose(event: Event) {
-    if (!menuAction.current) return
+    const action = menuAction.current
+    if (!action) return
     event.preventDefault()
-    // Let the menu release its pointer lock before closing the mobile sheet.
-    if (isMobile && menuAction.current === "navigate") setOpenMobile(false)
     menuAction.current = null
+    // Mount the inline input after the menu releases focus, even in a scrolled tree.
+    if (action === "category") {
+      startCategory(spaceId, categoryId)
+      return
+    }
+    if (isMobile) setOpenMobile(false)
+    void navigate({
+      to: "/",
+      search: { ...destination, draft: crypto.randomUUID() },
+    })
   }
 
   const { space, category } = useSearch({ strict: false })
@@ -121,7 +105,11 @@ function DirectoryRow({
   const createLabel = t("spaces.createIn", { name: directory.name })
   const label = (
     <>
-      <DirectoryIcon icon={directory.icon} ownerId={ownerId} />
+      <DirectoryIcon
+        icon={directory.icon}
+        ownerId={ownerId}
+        className="directory-grip"
+      />
       <span className="truncate">{directory.name}</span>
     </>
   )
@@ -143,7 +131,11 @@ function DirectoryRow({
             "space_id" in directory ? () => setTarget(directory) : undefined
           }
         >
-          <div {...drag.dropProps(location)} {...directoryRowProps(depth)}>
+          <div
+            {...drag.dropProps(location)}
+            {...directoryOrder.dropProps(location)}
+            {...directoryRowProps(depth)}
+          >
             {onToggle ? (
               <Button
                 type="button"
@@ -176,6 +168,7 @@ function DirectoryRow({
               <Link
                 to="/records"
                 search={destination}
+                {...directoryOrder.draggable(directory)}
                 onClick={() => {
                   if (isMobile) setOpenMobile(false)
                 }}
@@ -203,16 +196,24 @@ function DirectoryRow({
                 sideOffset={4}
                 onCloseAutoFocus={handleMenuClose}
               >
-                <CreateItems
-                  destination={destination}
-                  onNavigate={() => {
-                    menuAction.current = "navigate"
+                <DropdownMenuItem
+                  className={itemStyle}
+                  onSelect={() => {
+                    menuAction.current = "note"
                   }}
-                  onAdd={() => {
-                    menuAction.current = "create"
-                    startCategory(spaceId, categoryId)
+                >
+                  <SquarePen />
+                  {t("nav.newNote")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={itemStyle}
+                  onSelect={() => {
+                    menuAction.current = "category"
                   }}
-                />
+                >
+                  <FolderPlus />
+                  {t("spaces.newCategory")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

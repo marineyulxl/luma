@@ -31,6 +31,8 @@ import {
   outlineKey,
 } from "./outline"
 import type { Removal } from "./RemovalDialog"
+import { useDirectoryExpansion } from "./useDirectoryExpansion"
+import { useDirectoryOrder } from "./useDirectoryOrder"
 import { useNoteDrag } from "./useNoteDrag"
 import "./placement.css"
 
@@ -47,7 +49,6 @@ type EditorSnapshot = { note: Pick<NoteNode, "id" | "version"> | null }
 function useController(ownerId: string, showNavigation: () => void) {
   const { t } = useTranslation()
   const cache = useQueryClient()
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
   const href = useRouterState({ select: (s) => s.location.href })
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -68,9 +69,6 @@ function useController(ownerId: string, showNavigation: () => void) {
     if (creation && (href !== creation.href || (isMobile && !openMobile)))
       setCreation(undefined)
   }, [href, isMobile, openMobile, creation])
-  useEffect(() => {
-    if (isMobile && !openMobile) setExpanded(new Set())
-  }, [isMobile, openMobile])
   const [target, setTarget] = useState<NoteNode | CategoryDetail>()
   const [removal, setRemoval] = useState<Removal>()
   const flushNote = useRef<(() => Promise<EditorSnapshot | undefined>) | null>(
@@ -87,6 +85,10 @@ function useController(ownerId: string, showNavigation: () => void) {
   const activeId =
     search.note ??
     (search.draft === savedDraft?.draft ? savedDraft?.id : undefined)
+  const { expanded, setExpanded, revealed } = useDirectoryExpansion(
+    ownerId,
+    activeId,
+  )
   const [draftSlot, setDraftSlot] = useState<HTMLDivElement | null>(null)
   const [keepDraftRow, setKeepDraftRow] = useState(false)
   const [relocated, setRelocated] = useState<{
@@ -149,11 +151,15 @@ function useController(ownerId: string, showNavigation: () => void) {
         path.every((id) => prev.has(id)) ? prev : new Set([...prev, ...path]),
       )
     },
-    [tree],
+    [tree, setExpanded],
   )
   useEffect(() => {
-    if (!isMobile && active) reveal(active)
-  }, [active, isMobile, reveal])
+    if (!activeId) revealed.current = undefined
+    if (isMobile || !active || !spaces.data || revealed.current === active.id)
+      return
+    revealed.current = active.id
+    reveal(active)
+  }, [activeId, active, isMobile, reveal, revealed, spaces.data])
   useEffect(() => {
     if (!draftParent || (isMobile && !openMobile)) return
     reveal(draftLocation)
@@ -232,6 +238,7 @@ function useController(ownerId: string, showNavigation: () => void) {
     }
   }
   const drag = useNoteDrag(tree, move)
+  const directoryOrder = useDirectoryOrder(ownerId, tree, reveal)
   return {
     ownerId,
     startSpace,
@@ -264,6 +271,7 @@ function useController(ownerId: string, showNavigation: () => void) {
     move,
     moving,
     drag,
+    directoryOrder,
     target,
     setTarget,
     oldest,
@@ -308,7 +316,7 @@ export function PlacementProvider({
   children: ReactNode
 }) {
   const state = useController(ownerId, showNavigation)
-  const { ghost } = state.drag
+  const ghost = state.drag.ghost ?? state.directoryOrder.ghost
   const { t } = useTranslation()
   return (
     <Placement value={state}>
@@ -318,7 +326,9 @@ export function PlacementProvider({
           className="placement-ghost"
           style={{ left: ghost.x + 10, top: ghost.y + 10 }}
         >
-          {ghost.note.title || t("note.untitled")}
+          {"title" in ghost.item
+            ? ghost.item.title || t("note.untitled")
+            : ghost.item.name}
         </div>
       )}
     </Placement>

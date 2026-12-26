@@ -118,11 +118,11 @@ body {
   font-weight: 500;
 }
 @media (hover: hover) {
-  .directory-row:not([data-note-over="true"]):hover {
+  .directory-row:not([data-note-over="true"], [data-insert]):hover {
     background: var(--studio-hover);
   }
 }
-.directory-row:not([data-note-over="true"]):has(
+.directory-row:not([data-note-over="true"], [data-insert]):has(
   > [data-sidebar="menu-button"][data-active="true"]
 ) {
   background: var(--directory-selected);

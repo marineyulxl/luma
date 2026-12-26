@@ -1809,7 +1809,9 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole("link", { name: "全部记录", exact: true }).click()
   await expect(row("走访提纲")).toContainText("未归入空间")
-  await page.getByRole("button", { name: "工作手记", exact: true }).click()
+  await expect(
+    page.getByRole("button", { name: "工作手记", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true")
   await expect(
     page.getByRole("link", { name: "打开笔记「研究日志」" }),
   ).toBeVisible()

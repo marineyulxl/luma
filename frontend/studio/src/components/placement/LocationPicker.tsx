@@ -13,11 +13,8 @@ import {
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
-import { OrganizationService } from "@/client"
 import { DirectoryIcon } from "@/components/Sidebar/DirectoryIcon"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { getApiErrorMessage } from "@/utils"
 import {
   type Destination,
   type Location,
@@ -276,8 +273,7 @@ export function LocationButton(props: Options & { disabled: boolean }) {
   )
 }
 export function MoveDialog() {
-  const { target, setTarget, move, startSpace, tree, reload, reveal } =
-    usePlacement()
+  const { target, setTarget, move, startSpace, directoryOrder } = usePlacement()
   const { t } = useTranslation()
   if (!target) return null
   function close() {
@@ -287,27 +283,7 @@ export function MoveDialog() {
   const choose = async (loc: Location) => {
     close()
     if ("location_version" in target) return move(target, loc)
-    if (target.parent_id === loc.category_id) return
-    const siblings = tree
-      .children(loc)
-      .flatMap((n) =>
-        !n.note && n.location.category_id ? [n.location.category_id] : [],
-      )
-    try {
-      await OrganizationService.categoriesUpdate({
-        path: { category_id: target.id },
-        body: {
-          parent_id: loc.category_id,
-          expected_updated_at: target.updated_at,
-          expected_target_order: siblings,
-        },
-      })
-      reveal(loc)
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, t("placement.failed")))
-    } finally {
-      await reload()
-    }
+    directoryOrder.moveCategory(target, loc)
   }
 
   return (
