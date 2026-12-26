@@ -1,5 +1,6 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { expect, test } from "@playwright/test"
-import { directoryCreator } from "./utils/notes"
+import { directoryCreator, loginForNoteTest } from "./utils/notes"
 
 test("中文正文命中片段、路径、高亮与方向键打开", async ({ page }) => {
   const create = await directoryCreator(page)
@@ -104,4 +105,72 @@ test("历史预览和恢复保留恢复前正文，刷新可重开", async ({ pa
   await open()
   await dialog.getByRole("button", { name: /^版本 2 / }).click()
   await expect(dialog.getByRole("article")).toContainText("改写后的正文")
+})
+
+test("批量导入 Markdown 目录并导出单篇", async ({ page }, info) => {
+  await loginForNoteTest(page)
+  const dir = info.outputPath("我的文稿")
+  await mkdir(`${dir}/研究/草稿`, { recursive: true })
+  await writeFile(
+    `${dir}/研究/草稿/笔记.md`,
+    "# 导入的标题\n\n这是一段**加粗**正文\n\n- 示例列表\n",
+  )
+  await writeFile(`${dir}/研究/第二篇.markdown`, "第二篇内容")
+  await writeFile(`${dir}/其他.txt`, "ignore")
+  await page.goto("/records")
+  await page.getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: "导入 Markdown" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.locator("input[webkitdirectory]").setInputFiles(dir)
+  await dialog.getByRole("button", { name: "导入 2 篇" }).click()
+  await expect(dialog.getByText("已导入", { exact: true })).toHaveCount(2)
+  await dialog.getByRole("button", { name: "完成" }).click()
+  const link = page
+    .locator(".notes-pane")
+    .getByRole("link", { name: "导入的标题", exact: true })
+  await expect(link).toContainText("我的文稿 / 研究 / 草稿")
+  await link.click()
+  await expect(page.locator(".tiptap strong")).toHaveText("加粗")
+  await page
+    .locator(".studio-header")
+    .getByRole("button", { name: "导入的标题的更多操作" })
+    .click()
+  const download = page.waitForEvent("download")
+  await page.getByRole("menuitem", { name: "导出 Markdown" }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe("导入的标题.md")
+  const result = await readFile(await file.path(), "utf8")
+  expect(result).toContain("**加粗**")
+  expect(result).toContain("示例列表")
+})
+
+test("窄屏 Markdown 部分失败后只重试失败项", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto("/records")
+  await page.getByRole("button", { name: "展开或收起目录" }).click()
+  await page.getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: "导入 Markdown" }).click()
+  const dialog = page.getByRole("dialog", { name: "导入 Markdown" })
+  const attempts: string[] = []
+  await page.route("**/api/v1/imports/markdown", async (route) => {
+    const file = route.request().postDataJSON().path
+    attempts.push(file)
+    if (attempts.length === 2) await route.abort("failed")
+    else await route.continue()
+  })
+  await dialog.locator('input[accept=".md,.markdown"]').setInputFiles(
+    ["英语.md", "历史.md"].map((name) => ({
+      name,
+      mimeType: "text/markdown",
+      buffer: Buffer.from("## 一段文字\n\n- [ ] 未完成"),
+    })),
+  )
+  await dialog.getByRole("button", { name: "导入 2 篇" }).click()
+  await dialog.getByRole("button", { name: "重试失败项" }).click()
+  await expect(dialog.getByText("已导入", { exact: true })).toHaveCount(2)
+  expect(attempts).toEqual(["英语.md", "历史.md", "历史.md"])
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true)
 })

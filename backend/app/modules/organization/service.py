@@ -285,7 +285,9 @@ def reorder_spaces(db: Session, owner: UUID, body: OrderRequest) -> None:
     commit(db)
 
 
-def create_space(db: Session, owner: UUID, body: SpaceCreate) -> tuple[Space, bool]:
+def create_space(
+    db: Session, owner: UUID, body: SpaceCreate, *, persist: bool = True
+) -> tuple[Space, bool]:
     """创建空间并返回空间和新建标记。相同请求重试时返回已有空间及 False。"""
 
     lock_owner(db, owner)
@@ -317,13 +319,21 @@ def create_space(db: Session, owner: UUID, body: SpaceCreate) -> tuple[Space, bo
     )
     set_icon(db, row, body.icon)
     db.add(row)
-    commit(db)
-    db.refresh(row)
+    if persist:
+        commit(db)
+        db.refresh(row)
+    else:
+        db.flush()
     return row, True
 
 
 def create_category(
-    db: Session, owner: UUID, space_id: UUID, body: CategoryCreate
+    db: Session,
+    owner: UUID,
+    space_id: UUID,
+    body: CategoryCreate,
+    *,
+    persist: bool = True,
 ) -> tuple[Category, bool]:
     """创建分类并返回分类和新建标记。相同请求重试时返回已有分类及 False。"""
 
@@ -367,8 +377,11 @@ def create_category(
     )
     set_icon(db, row, body.icon)
     db.add(row)
-    commit(db)
-    db.refresh(row)
+    if persist:
+        commit(db)
+        db.refresh(row)
+    else:
+        db.flush()
     return row, True
 
 

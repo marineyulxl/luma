@@ -9,6 +9,19 @@ from app.core.schemas import ApiModel, Page
 from app.modules.content.schemas import Document
 
 
+class MarkdownImport(ApiModel):
+    batch_id: UUID
+    path: str = Field(min_length=1, max_length=2048)
+    source: str = Field(max_length=2000000)
+    title: str = Field(max_length=1024)
+    body: Document
+
+
+class MarkdownResult(ApiModel):
+    content_id: UUID
+    skipped: bool
+
+
 class SourceDetail(ApiModel):
     id: UUID
     kind: Literal["manual", "file", "url", "chatgpt", "other"]

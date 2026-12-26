@@ -24,7 +24,7 @@ def test_openapi_contract_valid_and_export_in_sync():
         for method, operation in path.items()
         if method in {"get", "post", "patch", "put", "delete"}
     ]
-    assert len(operations) == 98
+    assert len(operations) == 99
     implemented = set()
     assert {
         op["operationId"]

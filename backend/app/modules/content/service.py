@@ -105,7 +105,9 @@ def detail(
     )
 
 
-def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
+def create(
+    db: Session, owner: UUID, body: ContentCreate, *, commit: bool = True
+) -> ContentDetail:
     if body.attachment_ids:
         raise ApiError(422, "unsupported", "请将图片插入正文，暂不支持独立附件关联")
     payload = body.model_dump(mode="json")
@@ -163,7 +165,8 @@ def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
                 )
             )
         history.snapshot(db, row, stored, now)
-        db.commit()
+        if commit:
+            db.commit()
         return detail(db, owner, row.id)
     except Exception:
         db.rollback()

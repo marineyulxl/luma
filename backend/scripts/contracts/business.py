@@ -33,6 +33,8 @@ BUSINESS_MODELS: tuple[type[BaseModel], ...] = (
     organization_schemas.TagCreate,
     content_schemas.RevisionInfo,
     content_schemas.RevisionDetail,
+    ingestion_schemas.MarkdownImport,
+    ingestion_schemas.MarkdownResult,
     organization_schemas.TagPatch,
     organization_schemas.TagDetail,
     organization_schemas.TagPage,
@@ -482,6 +484,15 @@ def extend_business_contract(contract: dict[str, Any]) -> None:
             request,
         )
         action["parameters"][1]["schema"] = {"type": "integer"}
+    add(
+        "post",
+        "/api/v1/imports/markdown",
+        "import_markdown",
+        "imports",
+        "按文件导入 Markdown 与来源",
+        "MarkdownResult",
+        "MarkdownImport",
+    )
     add(
         "get",
         "/api/v1/content-types",

@@ -432,6 +432,7 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 | POST | /api/v1/import-previews | import_previews_create | ImportPreviewRequest | 202 ImportPreviewDetail；200 ImportPreviewDetail |
 | GET | /api/v1/import-previews/{preview_id} | import_previews_detail | 无请求体 | 200 ImportPreviewDetail |
 | GET | /api/v1/import-previews/{preview_id}/items | import_candidates_list | 无请求体，查询 limit、cursor | 200 ImportCandidatePage |
+| POST | /api/v1/imports/markdown | import_markdown | MarkdownImport | 200 MarkdownResult |
 | POST | /api/v1/imports | imports_create | ImportCreate | 202 ImportJobDetail；200 ImportJobDetail |
 | GET | /api/v1/imports | imports_list | 无请求体，查询 limit、cursor | 200 ImportJobPage |
 | GET | /api/v1/imports/{job_id} | imports_detail | 无请求体 | 200 ImportJobDetail |

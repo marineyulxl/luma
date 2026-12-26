@@ -199,6 +199,37 @@ def test_revision_lifecycle(
     assert versions()[:2] == [13, 12]
 
 
+def test_markdown_directory_and_retry(client, superuser_token_headers):
+    h = superuser_token_headers
+    url = "/api/v1/imports/markdown"
+    root = uuid4().hex
+    data = {
+        "batch_id": str(uuid4()),
+        "path": root + "/技术/原理/笔记.md",
+        "source": "# 中文",
+        "title": "中文",
+        "body": {"content": []},
+    }
+    r = client.post(url, headers=h, json=data)
+    assert r.status_code == 200, r.text
+    note = client.get(f"{base}/{r.json()['content_id']}", headers=h).json()
+    assert note["category_id"] and note["space_id"]
+    assert client.post(url, headers=h, json=data).json() == {
+        **r.json(),
+        "skipped": True,
+    }
+    assert (
+        client.post(url, headers=h, json={**data, "path": "../bad.md"}).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            url, headers=h, json={**data, "path": root + "/技术/原理/第二篇.md"}
+        ).status_code
+        == 200
+    )
+
+
 def test_idle_snapshot_after_close_and_dedup(
     client, superuser_token_headers, database_engine, monkeypatch
 ):

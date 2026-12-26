@@ -704,6 +704,43 @@ export type ItemsPublic = {
 export type JsonValue = unknown;
 
 /**
+ * MarkdownImport
+ */
+export type MarkdownImport = {
+    /**
+     * Batch Id
+     */
+    batch_id: string;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Title
+     */
+    title: string;
+    body: Document_Input;
+};
+
+/**
+ * MarkdownResult
+ */
+export type MarkdownResult = {
+    /**
+     * Content Id
+     */
+    content_id: string;
+    /**
+     * Skipped
+     */
+    skipped: boolean;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -2429,6 +2466,31 @@ export type setNoteTagResponses = {
 };
 
 export type setNoteTagResponse = setNoteTagResponses[keyof setNoteTagResponses];
+
+export type importMarkdownData = {
+    body: MarkdownImport;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/markdown';
+};
+
+export type importMarkdownErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type importMarkdownError = importMarkdownErrors[keyof importMarkdownErrors];
+
+export type importMarkdownResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkdownResult;
+};
+
+export type importMarkdownResponse = importMarkdownResponses[keyof importMarkdownResponses];
 
 export type attachmentsUploadData = {
     body: Body_attachments_upload;

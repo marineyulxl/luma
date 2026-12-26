@@ -1,5 +1,5 @@
 import { Files, Network, PanelLeft, Search, SquarePen } from "lucide-react"
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Appearance, useStudioStyle } from "@/components/Common/Appearance"
 import { SettingsWindow } from "@/components/UserSettings/SettingsWindow"
@@ -18,11 +18,16 @@ import { LanguageSwitch } from "./LanguageSwitch"
 import { Main } from "./Main"
 import { User } from "./User"
 
+const MarkdownImportDialog = lazy(
+  () => import("@/components/MarkdownImportDialog"),
+)
+
 export function AppSidebar({ onSearch }: { onSearch: () => void }) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { isMobile, open, toggleSidebar, setOpenMobile } = useSidebar()
   const preference = useStudioStyle(user?.id)
+  const [importing, setImporting] = useState(false)
   const [settings, setSettings] = useState(false)
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -130,7 +135,11 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
         </SidebarContent>
         <SidebarFooter className="gap-1.5 px-3 pb-3">
           <div className="flex items-center gap-1 border-y py-2 group-data-[collapsible=icon]:flex-col [&>ul]:min-w-0 [&>ul]:flex-1">
-            <User user={user} openSettings={() => setSettings(true)} />
+            <User
+              openImport={() => setImporting(true)}
+              user={user}
+              openSettings={() => setSettings(true)}
+            />
           </div>
           <div className="flex items-center justify-between gap-2 px-0 pt-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
             <LanguageSwitch />
@@ -138,6 +147,11 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
           </div>
         </SidebarFooter>
       </Sidebar>
+      {importing && (
+        <Suspense fallback={null}>
+          <MarkdownImportDialog close={() => setImporting(false)} />
+        </Suspense>
+      )}
       {settings && (
         <SettingsWindow
           preference={preference}

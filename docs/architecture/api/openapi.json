@@ -4940,6 +4940,115 @@
         ]
       }
     },
+    "/api/v1/imports/markdown": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "operationId": "import_markdown",
+        "summary": "按文件导入 Markdown 与来源",
+        "x-implementation-status": "planned",
+        "x-authentication-required": true,
+        "responses": {
+          "404": {
+            "description": "资源不存在或对调用者不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突、状态冲突或幂等载荷不同",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入不符合契约",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务处理失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkdownResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求来源校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkdownImport"
+              }
+            }
+          }
+        },
+        "x-delivery-stage": "Beta",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ]
+      }
+    },
     "/api/v1/content-types": {
       "get": {
         "tags": [
@@ -12995,6 +13104,64 @@
           "body"
         ],
         "title": "RevisionDetail",
+        "type": "object"
+      },
+      "MarkdownImport": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "path": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 2000000,
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1024,
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/Document"
+          }
+        },
+        "required": [
+          "batch_id",
+          "path",
+          "source",
+          "title",
+          "body"
+        ],
+        "title": "MarkdownImport",
+        "type": "object"
+      },
+      "MarkdownResult": {
+        "additionalProperties": false,
+        "properties": {
+          "content_id": {
+            "format": "uuid",
+            "title": "Content Id",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "content_id",
+          "skipped"
+        ],
+        "title": "MarkdownResult",
         "type": "object"
       },
       "TagPatch": {

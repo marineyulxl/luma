@@ -1,6 +1,13 @@
 import * as ContextMenu from "@radix-ui/react-context-menu"
 import { useNavigate } from "@tanstack/react-router"
-import { Ellipsis, FolderInput, History, Pencil, Trash2 } from "lucide-react"
+import {
+  Download,
+  Ellipsis,
+  FolderInput,
+  History,
+  Pencil,
+  Trash2,
+} from "lucide-react"
 import { type ReactElement, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { NoteNode } from "@/client"
@@ -20,7 +27,7 @@ export const menuStyle =
 export const itemStyle =
   "flex min-h-10 md:pointer-fine:min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
 
-type NoteActions = { history: () => void }
+type NoteActions = { history: () => void; exportMarkdown: () => void }
 
 export function TreeMenu({
   actions,
@@ -83,6 +90,15 @@ export function TreeMenu({
           >
             <History />
             {t("library.history")}
+          </Item>
+          <Item
+            className={itemStyle}
+            onSelect={() => {
+              afterClose.current = actions.exportMarkdown
+            }}
+          >
+            <Download />
+            {t("library.export")}
           </Item>
         </>
       )}

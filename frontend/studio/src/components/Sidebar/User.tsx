@@ -63,8 +63,10 @@ type SidebarUser = Pick<
 export function User({
   user,
   openSettings,
+  openImport,
 }: {
   openSettings: () => void
+  openImport: () => void
   user: SidebarUser | null | undefined
 }) {
   const { t } = useTranslation()
@@ -142,9 +144,14 @@ export function User({
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>
+            <DropdownMenuItem
+              onSelect={() => {
+                handleMenuClick()
+                openImport()
+              }}
+            >
               <Import />
-              {t("nav.import")}
+              {t("library.import")}
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <RouterLink to="/trash" onClick={handleMenuClick}>

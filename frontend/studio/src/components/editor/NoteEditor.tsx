@@ -40,6 +40,7 @@ import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
 import { useNoteImageInsertion } from "./content/useNoteImageInsertion"
 import { EditorHeaderSlot } from "./EditorHeaderSlot"
+import { exportMarkdown } from "./exportMarkdown"
 import { NoteHistory } from "./NoteHistory"
 import { NoteSlashMenu } from "./slash-menu/NoteSlashMenu"
 import { NoteTableView } from "./table/NoteTableView"
@@ -633,6 +634,14 @@ export default function NoteEditor({
               note={active}
               actions={{
                 history: () => void showHistory(),
+                exportMarkdown: () =>
+                  void exportMarkdown(
+                    editor,
+                    titleElement.current?.textContent ?? title,
+                    placement.tree.label(location),
+                    active.id,
+                    t,
+                  ),
               }}
             />
           )}
