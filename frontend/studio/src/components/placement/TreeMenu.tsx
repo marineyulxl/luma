@@ -1,6 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu"
 import { useNavigate } from "@tanstack/react-router"
-import { Ellipsis, FolderInput, Pencil, Trash2 } from "lucide-react"
+import { Ellipsis, FolderInput, History, Pencil, Trash2 } from "lucide-react"
 import { type ReactElement, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { NoteNode } from "@/client"
@@ -20,7 +20,10 @@ export const menuStyle =
 export const itemStyle =
   "flex min-h-10 md:pointer-fine:min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
 
+type NoteActions = { history: () => void }
+
 export function TreeMenu({
+  actions,
   children,
   buttonClass,
   name,
@@ -28,6 +31,7 @@ export function TreeMenu({
   onMove,
   onDelete,
 }: {
+  actions?: NoteActions
   children?: ReactElement
   buttonClass?: string
   name: string
@@ -68,6 +72,19 @@ export function TreeMenu({
           <FolderInput />
           {t("placement.move")}
         </Item>
+      )}
+      {actions && (
+        <>
+          <Item
+            className={itemStyle}
+            onSelect={() => {
+              afterClose.current = actions.history
+            }}
+          >
+            <History />
+            {t("library.history")}
+          </Item>
+        </>
       )}
       <Separator className="my-1 h-px bg-border" />
       <Item
@@ -126,12 +143,14 @@ export function TreeMenu({
 }
 
 export function NoteMenu({
+  actions,
   note,
   children,
   buttonClass,
   disabled = false,
   onRename,
 }: {
+  actions?: NoteActions
   note: NoteNode
   children?: ReactElement
   buttonClass?: string
@@ -145,6 +164,7 @@ export function NoteMenu({
   if (disabled) return children
   return (
     <TreeMenu
+      actions={actions}
       buttonClass={buttonClass}
       name={note.title || t("note.untitled")}
       onMove={() => setTarget(note)}

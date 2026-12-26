@@ -341,6 +341,7 @@
     "count_one": "{{count}} note"
   },
   "library": {
+    "confirmRestore": "Confirm restore",
     "filter": "Filter by tag",
     "all": "All tags",
     "manage": "Manage tags",
@@ -354,6 +355,15 @@
     "delete": "Delete tag",
     "confirm": "Remove “{{name}}” from all notes and delete the tag? Your notes will be kept.",
     "navigate": "↑ ↓ Navigate   Enter Open   Esc Close",
+    "history": "Version history",
+    "restore": "Restore version",
+    "restoreHelp": "Your current title and text will be saved first. Tags and location stay unchanged.",
+    "historyHelp": "Changes are captured on the first save, every 10 minutes of editing and after 2 minutes of inactivity.",
+    "current": "Current version",
+    "restored": "Version restored",
+    "diff": "The note has changed. Reopen version history.",
+    "version": "Version {{number}}",
+    "busy": "Saving changes. Try again shortly.",
     "unavailable": "Could not load. Try again."
   }
 }

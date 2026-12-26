@@ -9,7 +9,7 @@ from app.api.schemas import ApiError
 from app.core.time import get_datetime_utc
 from app.modules.attachments.models import Attachment, ContentAttachment
 from app.modules.attachments.service import IMAGE_MEDIA_TYPES
-from app.modules.content import placement
+from app.modules.content import history, placement
 from app.modules.content.models import Content, ContentBody
 from app.modules.content.schemas import ContentCreate, ContentDetail, Document, NoteSave
 from app.modules.organization import tags
@@ -162,6 +162,7 @@ def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
                     created_at=now, owner_id=owner, content_id=row.id, tag_id=tag_id
                 )
             )
+        history.snapshot(db, row, stored, now)
         db.commit()
         return detail(db, owner, row.id)
     except Exception:
@@ -169,7 +170,14 @@ def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
         raise
 
 
-def update(db: Session, owner: UUID, content_id: UUID, body: NoteSave) -> ContentDetail:
+def update(
+    db: Session,
+    owner: UUID,
+    content_id: UUID,
+    body: NoteSave,
+    *,
+    restoring: bool = False,
+) -> ContentDetail:
     try:
         lock_owner(db, owner)
         row = db.exec(
@@ -190,16 +198,26 @@ def update(db: Session, owner: UUID, content_id: UUID, body: NoteSave) -> Conten
                 ContentBody.content_id == content_id, ContentBody.owner_id == owner
             )
         ).one()
+        now = get_datetime_utc()
+        if restoring or (
+            stored.history_due is not None and stored.updated_at + history.IDLE <= now
+        ):
+            history.snapshot(db, row, stored, now)
+            db.flush()
         sync_body_images(db, owner, row.id, body.body)
+        if not restoring:
+            history.schedule(stored, now)
         row.title = body.title
         row.version += 1
-        row.updated_at = get_datetime_utc()
+        row.updated_at = now
         stored.body_json = {**body.body.model_dump(exclude_unset=True), "type": "doc"}
 
         stored.plain_text = plain_text(stored.body_json)
         stored.updated_at = row.updated_at
         db.add(row)
         db.add(stored)
+        if restoring or (stored.history_due is not None and stored.history_due <= now):
+            history.snapshot(db, row, stored, now)
         db.commit()
         return detail(db, owner, content_id)
     except Exception:

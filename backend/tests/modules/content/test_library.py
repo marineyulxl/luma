@@ -1,9 +1,14 @@
+from datetime import timedelta
 from importlib import import_module
 from uuid import uuid4
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import text
+from sqlmodel import Session
+
+from app.core.time import get_datetime_utc
+from app.modules.content import history, service
 
 base = "/api/v1/contents"
 
@@ -131,3 +136,99 @@ def test_search_tags(client, superuser_token_headers, normal_user_token_headers)
         == 204
     )
     assert client.get(f"{base}/{note['id']}", headers=h).json()["tag_ids"] == []
+
+
+def test_revision_lifecycle(
+    client,
+    superuser_token_headers,
+    normal_user_token_headers,
+    database_engine,
+    monkeypatch,
+):
+    h = superuser_token_headers
+    now = get_datetime_utc()
+    monkeypatch.setattr(service, "get_datetime_utc", lambda: now)
+    note = client.post(
+        base, json={"title": "初稿", "request_id": str(uuid4())}, headers=h
+    ).json()
+    path = f"{base}/{note['id']}"
+    url = path + "/history"
+
+    def versions():
+        return [r["version"] for r in client.get(url, headers=h).json()]
+
+    def tick():
+        with Session(database_engine) as session:
+            history.collect_due(session, now)
+
+    assert versions() == [1]
+    for v in range(1, 11):
+        now += timedelta(minutes=1)
+        r = client.patch(
+            path,
+            json={"title": str(v), "body": note["body"], "expected_version": v},
+            headers=h,
+        )
+        assert r.status_code == 200
+        tick()
+    assert versions() == [11, 1]
+    now += timedelta(minutes=2)
+    tick()
+    assert versions()[0] == 11
+    assert client.get(url + "/1", headers=normal_user_token_headers).status_code == 404
+    assert (
+        client.post(
+            url + "/1/restore", headers=h, json={"expected_version": 1}
+        ).status_code
+        == 409
+    )
+    r = client.patch(
+        path,
+        json={"title": "当前", "body": note["body"], "expected_version": 11},
+        headers=h,
+    )
+    assert r.status_code == 200
+    result = client.post(
+        url + "/1/restore", headers=h, json={"expected_version": 12}
+    ).json()
+    assert result["title"] == "初稿" and result["version"] == 13
+    assert versions()[:2] == [13, 12]
+    assert client.get(url + "/12", headers=h).json()["title"] == "当前"
+    now += timedelta(minutes=3)
+    tick()
+    assert versions()[:2] == [13, 12]
+
+
+def test_idle_snapshot_after_close_and_dedup(
+    client, superuser_token_headers, database_engine, monkeypatch
+):
+    h = superuser_token_headers
+    now = get_datetime_utc()
+    monkeypatch.setattr(service, "get_datetime_utc", lambda: now)
+    note = client.post(
+        base, json={"request_id": str(uuid4()), "title": "new"}, headers=h
+    ).json()
+    path = f"{base}/{note['id']}"
+
+    def tick(seconds):
+        with Session(database_engine) as session:
+            history.collect_due(session, now + timedelta(seconds=seconds))
+        return [r["version"] for r in client.get(path + "/history", headers=h).json()]
+
+    for version in (1, 2):
+        response = client.patch(
+            path,
+            headers=h,
+            json={"expected_version": version, "title": "idle", "body": note["body"]},
+        )
+        assert response.status_code == 200
+        assert tick(119) == ([1] if version == 1 else [2, 1])
+        assert tick(120) == [2, 1]
+        assert tick(130) == [2, 1]
+        now += timedelta(seconds=140)
+    assert (
+        client.delete(path, params={"expected_version": 3}, headers=h).status_code
+        == 204
+    )
+    assert client.get(path + "/history", headers=h).status_code == 404
+    assert client.get(path + "/history/1", headers=h).status_code == 404

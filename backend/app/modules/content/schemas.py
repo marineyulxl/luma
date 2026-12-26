@@ -213,6 +213,16 @@ class ContentListItem(ContentSummary):
     preview: str | None = Field(default=None, max_length=311)
 
 
+class RevisionInfo(ApiModel):
+    version: int
+    title: str
+    created_at: AwareDatetime
+
+
+class RevisionDetail(RevisionInfo):
+    body: Document
+
+
 class ContentPage(ApiModel):
     items: list[ContentListItem]
     next_cursor: str | None

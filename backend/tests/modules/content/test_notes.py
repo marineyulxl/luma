@@ -6,7 +6,7 @@ from PIL import Image
 from app.core.config import settings
 
 
-def test_note_image_reference_is_private_and_removed_with_block(
+def test_note_image_reference_is_private_and_retained_for_history(
     client, superuser_token_headers, normal_user_token_headers, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(settings, "ATTACHMENT_STORAGE_DIR", tmp_path)
@@ -74,8 +74,14 @@ def test_note_image_reference_is_private_and_removed_with_block(
     assert updated.json()["attachment_ids"] == []
     assert (
         client.delete(attachment_url, headers=superuser_token_headers).status_code
-        == 204
+        == 409
     )
+    restored = client.post(
+        f"/api/v1/contents/{note['id']}/history/1/restore",
+        headers=superuser_token_headers,
+        json={"expected_version": 2},
+    )
+    assert restored.json()["attachment_ids"] == [attachment_id]
 
 
 def test_save_reopen(client, superuser_token_headers, normal_user_token_headers):

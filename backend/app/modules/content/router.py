@@ -5,8 +5,8 @@ from sqlmodel import col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.schemas import ApiError
-from app.modules.content import placement, service, trash
-from app.modules.content.models import Content, ContentBody
+from app.modules.content import history, placement, service, trash
+from app.modules.content.models import Content, ContentBody, NoteRevision
 from app.modules.content.schemas import (
     ContentCreate,
     ContentDetail,
@@ -14,10 +14,13 @@ from app.modules.content.schemas import (
     ContentPage,
     ContentRestoreResult,
     ContentSummary,
+    Document,
     NoteMove,
     NoteNode,
     NoteOutline,
     NoteSave,
+    RevisionDetail,
+    RevisionInfo,
     TrashPage,
     VersionRequest,
 )
@@ -190,3 +193,64 @@ def purge(
     expected_version: int = Query(ge=1),
 ) -> None:
     trash.purge(db, user.id, content_id, expected_version)
+
+
+@router.get("/contents/{content_id}/history")
+def history_list(
+    db: SessionDep,
+    user: CurrentUser,
+    content_id: UUID,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> list[RevisionInfo]:
+    from app.modules.organization.tags import require_note
+
+    require_note(db, user.id, content_id)
+    rows = db.exec(
+        select(NoteRevision.version, NoteRevision.title, NoteRevision.created_at)
+        .where(NoteRevision.owner_id == user.id, NoteRevision.content_id == content_id)
+        .order_by(col(NoteRevision.version).desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [RevisionInfo(version=v, title=t, created_at=stamp) for v, t, stamp in rows]
+
+
+@router.get(
+    "/contents/{content_id}/history/{version}", response_model_exclude_unset=True
+)
+def history_detail(
+    db: SessionDep, user: CurrentUser, content_id: UUID, version: int
+) -> RevisionDetail:
+    row = history.revision(db, user.id, content_id, version)
+    return RevisionDetail(
+        version=row.version,
+        title=row.title,
+        created_at=row.created_at,
+        body=Document.model_validate(row.body_json),
+    )
+
+
+@router.post(
+    "/contents/{content_id}/history/{version}/restore",
+    response_model_exclude_unset=True,
+)
+def restore_revision(
+    db: SessionDep,
+    user: CurrentUser,
+    content_id: UUID,
+    version: int,
+    body: VersionRequest,
+) -> ContentDetail:
+    row = history.revision(db, user.id, content_id, version)
+    return service.update(
+        db,
+        user.id,
+        content_id,
+        NoteSave(
+            title=row.title,
+            body=Document.model_validate(row.body_json),
+            expected_version=body.expected_version,
+        ),
+        restoring=True,
+    )

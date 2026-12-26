@@ -73,3 +73,35 @@ test("标签新建、改色、筛选和解除", async ({ page }) => {
   await assigned.click()
   await expect(assigned).toHaveAttribute("aria-pressed", "false")
 })
+
+test("历史预览和恢复保留恢复前正文，刷新可重开", async ({ page }) => {
+  const create = await directoryCreator(page)
+  const id = await create("contents", {
+    title: "时间线",
+    body: {
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "原始正文" }] },
+      ],
+    },
+  })
+  await page.goto(`/?note=${id}`)
+  const body = page.getByRole("textbox", { name: "正文" })
+  await expect(body).toHaveText("原始正文")
+  await body.fill("改写后的正文")
+  const open = async () => {
+    await page.getByRole("button", { name: "时间线的更多操作" }).click()
+    await page.getByRole("menuitem", { name: "历史版本" }).click()
+  }
+  await open()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("article")).toContainText("原始正文")
+  await dialog.getByRole("button", { name: "恢复此版本" }).click()
+  await dialog.getByRole("button", { name: "确认恢复" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(body).toHaveText("原始正文")
+  await page.reload()
+  await expect(body).toHaveText("原始正文")
+  await open()
+  await dialog.getByRole("button", { name: /^版本 2 / }).click()
+  await expect(dialog.getByRole("article")).toContainText("改写后的正文")
+})

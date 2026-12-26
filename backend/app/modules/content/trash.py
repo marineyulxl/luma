@@ -151,7 +151,9 @@ def purge(db: Session, owner: UUID, note_id: UUID, version: int) -> None:
             .where(
                 ContentAttachment.owner_id == owner,
                 ContentAttachment.content_id == note_id,
-                ContentAttachment.role == service.BODY_IMAGE_ROLE,
+                col(ContentAttachment.role).in_(
+                    [service.BODY_IMAGE_ROLE, "history_image"]
+                ),
             )
             .order_by(col(ContentAttachment.attachment_id))
         ).all()
@@ -174,6 +176,6 @@ def purge(db: Session, owner: UUID, note_id: UUID, version: int) -> None:
         )
         db.delete(note)
         db.flush()
-        paths = _unused_images(db, owner, list(images))
+        paths = _unused_images(db, owner, sorted(set(images)))
     for path in paths:
         remove_image_file(path)

@@ -849,6 +849,43 @@ export type PrivateUserCreate = {
 };
 
 /**
+ * RevisionDetail
+ */
+export type RevisionDetail = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    body: Document_Output;
+};
+
+/**
+ * RevisionInfo
+ */
+export type RevisionInfo = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * SpaceCreate
  */
 export type SpaceCreate = {
@@ -2891,3 +2928,112 @@ export type contentRestoreResponses = {
 };
 
 export type contentRestoreResponse = contentRestoreResponses[keyof contentRestoreResponses];
+
+export type contentHistoryListData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: {
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/contents/{content_id}/history';
+};
+
+export type contentHistoryListErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentHistoryListError = contentHistoryListErrors[keyof contentHistoryListErrors];
+
+export type contentHistoryListResponses = {
+    /**
+     * Response Content-History List
+     *
+     * Successful Response
+     */
+    200: Array<RevisionInfo>;
+};
+
+export type contentHistoryListResponse = contentHistoryListResponses[keyof contentHistoryListResponses];
+
+export type contentHistoryDetailData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+        /**
+         * Version
+         */
+        version: number;
+    };
+    query?: never;
+    url: '/api/v1/contents/{content_id}/history/{version}';
+};
+
+export type contentHistoryDetailErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentHistoryDetailError = contentHistoryDetailErrors[keyof contentHistoryDetailErrors];
+
+export type contentHistoryDetailResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevisionDetail;
+};
+
+export type contentHistoryDetailResponse = contentHistoryDetailResponses[keyof contentHistoryDetailResponses];
+
+export type contentRestoreRevisionData = {
+    body: VersionRequest;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+        /**
+         * Version
+         */
+        version: number;
+    };
+    query?: never;
+    url: '/api/v1/contents/{content_id}/history/{version}/restore';
+};
+
+export type contentRestoreRevisionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type contentRestoreRevisionError = contentRestoreRevisionErrors[keyof contentRestoreRevisionErrors];
+
+export type contentRestoreRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContentDetail;
+};
+
+export type contentRestoreRevisionResponse = contentRestoreRevisionResponses[keyof contentRestoreRevisionResponses];

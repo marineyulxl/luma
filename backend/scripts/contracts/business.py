@@ -31,6 +31,8 @@ BUSINESS_MODELS: tuple[type[BaseModel], ...] = (
     organization_schemas.CategoryDetail,
     organization_schemas.CategoryPage,
     organization_schemas.TagCreate,
+    content_schemas.RevisionInfo,
+    content_schemas.RevisionDetail,
     organization_schemas.TagPatch,
     organization_schemas.TagDetail,
     organization_schemas.TagPage,
@@ -446,6 +448,40 @@ def extend_business_contract(contract: dict[str, Any]) -> None:
             "type": "array",
             "items": {"type": "string", "format": "uuid"},
         }
+    revisions = add(
+        "get",
+        "/api/v1/contents/{content_id}/history",
+        "history_list",
+        "contents",
+        "按版本倒序读取笔记历史",
+        "RevisionInfo",
+        parameters=[query("limit", "integer"), query("offset", "integer")],
+    )
+    revisions["responses"]["200"]["content"]["application/json"]["schema"] = {
+        "type": "array",
+        "items": {"$ref": "#/components/schemas/RevisionInfo"},
+    }
+    for method, suffix, op_id, description, output, request in (
+        ("get", "", "history_detail", "预览当前账号的历史快照", "RevisionDetail", None),
+        (
+            "post",
+            "/restore",
+            "restore_revision",
+            "校验版本并恢复历史正文和标题",
+            "ContentDetail",
+            "VersionRequest",
+        ),
+    ):
+        action = add(
+            method,
+            "/api/v1/contents/{content_id}/history/{version}" + suffix,
+            op_id,
+            "contents",
+            description,
+            output,
+            request,
+        )
+        action["parameters"][1]["schema"] = {"type": "integer"}
     add(
         "get",
         "/api/v1/content-types",

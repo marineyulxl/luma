@@ -361,6 +361,9 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 | POST | /api/v1/contents | contents_create | ContentCreate | 201 ContentDetail；200 ContentDetail |
 | GET | /api/v1/contents/{content_id}/tags | note_tags | 无请求体 | 200 UUID 列表 |
 | PUT | /api/v1/contents/{content_id}/tags/{tag_id} | set_note_tag | 查询 assigned | 200 UUID 列表 |
+| GET | /api/v1/contents/{content_id}/history | history_list | 查询 offset、limit | 200 RevisionInfo 列表 |
+| GET | /api/v1/contents/{content_id}/history/{version} | history_detail | 无请求体 | 200 RevisionDetail |
+| POST | /api/v1/contents/{content_id}/history/{version}/restore | restore_revision | VersionRequest | 200 ContentDetail |
 | GET | /api/v1/contents | contents_list | 无请求体，查询 limit、cursor、space_id、category_id、tag_id、q、content_type、updated_after、updated_before、unclassified、sort | 200 ContentPage |
 | GET | /api/v1/contents/{content_id} | contents_detail | 无请求体 | 200 ContentDetail |
 | PATCH | /api/v1/contents/{content_id} | contents_update | ContentPatch | 200 ContentDetail |

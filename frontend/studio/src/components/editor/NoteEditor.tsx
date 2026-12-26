@@ -14,6 +14,7 @@ import StarterKit from "@tiptap/starter-kit"
 import { Check, CloudAlert, GripVertical, Loader2 } from "lucide-react"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 import {
   type ContentDetail,
   ContentService,
@@ -39,6 +40,7 @@ import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
 import { useNoteImageInsertion } from "./content/useNoteImageInsertion"
 import { EditorHeaderSlot } from "./EditorHeaderSlot"
+import { NoteHistory } from "./NoteHistory"
 import { NoteSlashMenu } from "./slash-menu/NoteSlashMenu"
 import { NoteTableView } from "./table/NoteTableView"
 import { NoteToolbar } from "./toolbar/NoteToolbar"
@@ -81,6 +83,7 @@ export default function NoteEditor({
   const [saveFeedback, setSaveFeedback] = useState(0)
   const saveNow = useRef<(manual?: boolean) => Promise<void>>(async () => {})
   const [title, setTitle] = useState("")
+  const [historyVersion, setHistoryVersion] = useState<number>()
   const [linkOpen, setLinkOpen] = useState(false)
   const { chooser, insert: insertImages } = useNoteImageInsertion()
   const openBlockMenu = () => showBlocks.current?.()
@@ -436,6 +439,44 @@ export default function NoteEditor({
       ? latest
       : base
   }
+  async function showHistory() {
+    if (!(await flushChanges()) || !persisted.current) {
+      toast.error(t("library.busy"))
+      return
+    }
+    setHistoryVersion(persisted.current.version)
+  }
+  async function restore(version: number) {
+    const previous = persisted.current
+    if (
+      !editor ||
+      !previous ||
+      previous.version !== historyVersion ||
+      readChanges() ||
+      pending.current
+    )
+      throw new Error(t("library.diff"))
+    const { data } = await ContentService.restoreRevision({
+      path: { content_id: previous.id, version },
+      body: { expected_version: previous.version },
+    })
+    cache.setQueryData(["note", ownerId, data.id], data)
+    void placement.refreshCollections()
+    void cache.invalidateQueries({ queryKey: ["history", ownerId, data.id] })
+    if (editor.isDestroyed) return
+    if (previous !== persisted.current || readChanges())
+      throw new Error(t("library.diff"))
+    editor.commands.setContent(data.body as JSONContent, { emitUpdate: false })
+    changeTitle(data.title)
+    persisted.current = data
+    lastSaved.current = JSON.stringify({
+      title: data.title,
+      body: editor.getJSON(),
+    })
+    setUpdatedAt(data.updated_at)
+    setSaveState("saved")
+    setHistoryVersion(undefined)
+  }
   const active = currentNote()
   const location = active ?? draftLocation
   async function chooseLocation(to: Location) {
@@ -474,6 +515,15 @@ export default function NoteEditor({
             void insertImages(editor, files, editor.state.selection.from)
         }}
       />
+      {historyVersion && active && (
+        <NoteHistory
+          owner={ownerId}
+          id={active.id}
+          current={historyVersion}
+          restore={restore}
+          close={() => setHistoryVersion(undefined)}
+        />
+      )}
       {linkOpen && editor && (
         <NoteLinkDialog
           onClose={() => {
@@ -578,7 +628,14 @@ export default function NoteEditor({
               <GripVertical className="size-4" />
             </button>
           )}
-          {active && <NoteMenu note={active} />}
+          {active && editor && (
+            <NoteMenu
+              note={active}
+              actions={{
+                history: () => void showHistory(),
+              }}
+            />
+          )}
         </div>
       </EditorHeaderSlot>
       {/* biome-ignore lint/a11y/useSemanticElements: The note title is edited as document text. */}
