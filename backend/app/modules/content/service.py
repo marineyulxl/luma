@@ -12,6 +12,8 @@ from app.modules.attachments.service import IMAGE_MEDIA_TYPES
 from app.modules.content import placement
 from app.modules.content.models import Content, ContentBody
 from app.modules.content.schemas import ContentCreate, ContentDetail, Document, NoteSave
+from app.modules.organization import tags
+from app.modules.organization.models import ContentTag
 from app.modules.organization.service import lock_owner
 
 # Attachments inserted into the editable document have their own role; future
@@ -98,16 +100,14 @@ def detail(
         ),
         display_name=row.title or "未命名笔记",
         body=document,
-        tag_ids=[],
+        tag_ids=tags.note_tags(db, owner, row.id),
         attachment_ids=sorted(document.image_ids()),
     )
 
 
 def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
-    if body.tag_ids or body.attachment_ids:
-        raise ApiError(
-            422, "unsupported", "请将图片插入正文，暂不支持独立标签或附件关联"
-        )
+    if body.attachment_ids:
+        raise ApiError(422, "unsupported", "请将图片插入正文，暂不支持独立附件关联")
     payload = body.model_dump(mode="json")
     # Preserve hashes created before nested notes were introduced.
     if body.parent_note_id is None:
@@ -146,16 +146,22 @@ def create(db: Session, owner: UUID, body: ContentCreate) -> ContentDetail:
 
         sync_body_images(db, owner, row.id, body.body)
         document = {**body.body.model_dump(exclude_unset=True), "type": "doc"}
-        db.add(
-            ContentBody(
-                schema_version=1,
-                updated_at=now,
-                owner_id=owner,
-                content_id=row.id,
-                body_json=document,
-                plain_text=plain_text(document),
-            )
+        stored = ContentBody(
+            schema_version=1,
+            updated_at=now,
+            owner_id=owner,
+            content_id=row.id,
+            body_json=document,
+            plain_text=plain_text(document),
         )
+        db.add(stored)
+        for tag_id in body.tag_ids:
+            tags.owned(db, owner, tag_id)
+            db.add(
+                ContentTag(
+                    created_at=now, owner_id=owner, content_id=row.id, tag_id=tag_id
+                )
+            )
         db.commit()
         return detail(db, owner, row.id)
     except Exception:

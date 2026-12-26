@@ -150,11 +150,19 @@ class CategoryPage(Page[CategoryDetail]):
     pass
 
 
+TagColor = Annotated[str, StringConstraints(pattern=r"^#[a-fA-F0-9]{6}$")]
+
+
+class TagCreate(NamedCreate):
+    color: TagColor = "#2563eb"
+
+
 class TagPatch(NamedPatch):
-    pass
+    color: TagColor = "#2563eb"
 
 
 class TagDetail(ApiModel):
+    color: TagColor
     id: UUID
     name: str
     updated_at: AwareDatetime

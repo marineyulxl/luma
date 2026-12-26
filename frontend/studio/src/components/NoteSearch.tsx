@@ -3,13 +3,16 @@ import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { NoteList, useNoteSummaries } from "./NoteList"
+import { useTagFilter } from "./NoteTags"
 
 export function NoteSearch({ close }: { close: () => void }) {
   const { t } = useTranslation()
   const [value, setValue] = useState("")
   const term = useDeferredValue(value.trim())
+  const { filter, tag } = useTagFilter()
   const query = useNoteSummaries({
     term: term || undefined,
+    tag,
     preview: true,
   })
   return (
@@ -61,11 +64,14 @@ export function NoteSearch({ close }: { close: () => void }) {
           <X className="size-4" />
         </button>
         <div className="max-h-[min(56dvh,28rem)] overflow-y-auto p-2">
-          {!term && <h3 className="note-group">{t("workspace.recent")}</h3>}
+          {!term && !tag && (
+            <h3 className="note-group">{t("workspace.recent")}</h3>
+          )}
           <NoteList query={query} term={term} onSelect={close} search />
         </div>
         <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground">
           <span>{t("library.navigate")}</span>
+          {filter}
         </div>
       </DialogContent>
     </Dialog>

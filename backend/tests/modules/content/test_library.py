@@ -54,3 +54,80 @@ def test_library_migration(database_engine):
             == "迁移"
         )
         migration.downgrade()
+
+
+def test_search_tags(client, superuser_token_headers, normal_user_token_headers):
+    h = superuser_token_headers
+    other = normal_user_token_headers
+    url = "/api/v1/tags"
+    name = uuid4().hex
+    payload = {"name": name, "request_id": str(uuid4()), "color": "#123abc"}
+    tag = client.post(url, json=payload, headers=h).json()
+    assert tag["color"] == "#123abc"
+    assert client.post(url, json=payload, headers=h).json() == tag
+    assert (
+        client.post(
+            url,
+            json={**payload, "name": name.upper(), "request_id": str(uuid4())},
+            headers=h,
+        ).status_code
+        == 409
+    )
+    note = client.post(
+        base,
+        json={
+            "title": "标题",
+            "request_id": str(uuid4()),
+            "tag_ids": [tag["id"]],
+            "body": {
+                "content": [
+                    {
+                        "type": "paragraph",
+                        "content": [
+                            {"type": "text", "text": "甲" * 280 + "全"},
+                            {
+                                "type": "text",
+                                "text": "文AI%_",
+                                "marks": [{"type": "bold"}],
+                            },
+                        ],
+                    }
+                ]
+            },
+        },
+        headers=h,
+    ).json()
+    query = {"q": "全文ai%_", "tag_id": tag["id"], "include_preview": "true"}
+    items = client.get(base, params=query, headers=h).json()["items"]
+    assert len(items) == 1 and "全文AI%_" in items[0]["preview"]
+    assert not client.get(base, params=query, headers=other).json()["items"]
+    endpoint = f"{base}/{note['id']}/tags/{tag['id']}"
+    assert (
+        client.put(endpoint, params={"assigned": True}, headers=other).status_code
+        == 404
+    )
+    assert client.put(endpoint, params={"assigned": False}, headers=h).json() == []
+    assert not client.get(base, params=query, headers=h).json()["items"]
+    assert client.put(endpoint, params={"assigned": True}, headers=h).json() == [
+        tag["id"]
+    ]
+    edit = f"{url}/{tag['id']}"
+    changed = client.patch(
+        edit,
+        json={"color": "#abcdef", "expected_updated_at": tag["updated_at"]},
+        headers=h,
+    ).json()
+    assert changed["color"] == "#abcdef" and changed["name"] == name
+    assert (
+        client.delete(
+            edit, params={"expected_updated_at": tag["updated_at"]}, headers=h
+        ).status_code
+        == 409
+    )
+    assert (
+        client.delete(
+            edit, params={"expected_updated_at": changed["updated_at"]}, headers=h
+        ).status_code
+        == 204
+    )
+    assert client.get(f"{base}/{note['id']}", headers=h).json()["tag_ids"] == []

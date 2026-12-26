@@ -21,6 +21,7 @@ export function useNoteSummaries({
   category,
   title,
   term,
+  tag,
   preview = false,
   unassigned,
   oldest,
@@ -30,6 +31,7 @@ export function useNoteSummaries({
   category?: string
   title?: string
   term?: string
+  tag?: string
   preview?: boolean
   oldest?: boolean
   unassigned?: boolean
@@ -44,6 +46,7 @@ export function useNoteSummaries({
       category,
       title,
       term,
+      tag,
       preview,
       unassigned,
       oldest,
@@ -60,6 +63,7 @@ export function useNoteSummaries({
             category_id: category,
             title,
             q: term,
+            tag_id: tag,
             include_preview: preview || undefined,
             offset: pageParam,
             limit: 30,

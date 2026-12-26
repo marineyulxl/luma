@@ -4107,7 +4107,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NamedCreate"
+                "$ref": "#/components/schemas/TagCreate"
               }
             }
           }
@@ -4339,6 +4339,241 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          }
+        ],
+        "x-delivery-stage": "Beta",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contents/{content_id}/tags": {
+      "get": {
+        "tags": [
+          "organization"
+        ],
+        "operationId": "note_tags",
+        "summary": "获取笔记标签编号",
+        "x-implementation-status": "planned",
+        "x-authentication-required": true,
+        "responses": {
+          "404": {
+            "description": "资源不存在或对调用者不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突、状态冲突或幂等载荷不同",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入不符合契约",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务处理失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-delivery-stage": "Beta",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contents/{content_id}/tags/{tag_id}": {
+      "put": {
+        "tags": [
+          "organization"
+        ],
+        "operationId": "set_note_tag",
+        "summary": "设置单个标签关联",
+        "x-implementation-status": "planned",
+        "x-authentication-required": true,
+        "responses": {
+          "404": {
+            "description": "资源不存在或对调用者不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突、状态冲突或幂等载荷不同",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入不符合契约",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务处理失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求来源校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "assigned",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -12327,6 +12562,32 @@
         "title": "CategoryPage",
         "type": "object"
       },
+      "TagCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "color": {
+            "default": "#2563eb",
+            "pattern": "^#[a-fA-F0-9]{6}$",
+            "title": "Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "name"
+        ],
+        "title": "TagCreate",
+        "type": "object"
+      },
       "TagPatch": {
         "additionalProperties": false,
         "properties": {
@@ -12339,6 +12600,12 @@
             "format": "date-time",
             "title": "Expected Updated At",
             "type": "string"
+          },
+          "color": {
+            "default": "#2563eb",
+            "pattern": "^#[a-fA-F0-9]{6}$",
+            "title": "Color",
+            "type": "string"
           }
         },
         "required": [
@@ -12350,6 +12617,11 @@
       "TagDetail": {
         "additionalProperties": false,
         "properties": {
+          "color": {
+            "pattern": "^#[a-fA-F0-9]{6}$",
+            "title": "Color",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -12366,6 +12638,7 @@
           }
         },
         "required": [
+          "color",
           "id",
           "name",
           "updated_at"

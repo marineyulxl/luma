@@ -21,6 +21,7 @@ from app.modules.content.schemas import (
     TrashPage,
     VersionRequest,
 )
+from app.modules.organization.models import ContentTag
 
 router = APIRouter(tags=["content"])
 
@@ -60,6 +61,7 @@ def list_notes(
     include_preview: bool = False,
     title: str | None = Query(None, max_length=255),
     q: str | None = Query(None, max_length=255),
+    tag_id: UUID | None = None,
 ) -> ContentPage:
     if unassigned and (space_id or category_id):
         raise ApiError(422, "invalid_location", "未归入空间不能同时指定目录")
@@ -79,6 +81,10 @@ def list_notes(
         )
     if title and title.strip():
         stmt = stmt.where(col(Content.title).icontains(title.strip(), autoescape=True))
+    if tag_id:
+        stmt = stmt.join(ContentTag, col(ContentTag.content_id) == Content.id).where(
+            ContentTag.owner_id == user.id, ContentTag.tag_id == tag_id
+        )
     term = (q or "").strip()
     if term:
         stmt = stmt.join(ContentBody, col(ContentBody.content_id) == Content.id).where(

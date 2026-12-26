@@ -963,6 +963,78 @@ export type SpacePatch = {
 };
 
 /**
+ * TagCreate
+ */
+export type TagCreate = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Color
+     */
+    color?: string;
+};
+
+/**
+ * TagDetail
+ */
+export type TagDetail = {
+    /**
+     * Color
+     */
+    color: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * TagPage
+ */
+export type TagPage = {
+    /**
+     * Items
+     */
+    items: Array<TagDetail>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * TagPatch
+ */
+export type TagPatch = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: string;
+    /**
+     * Color
+     */
+    color?: string;
+};
+
+/**
  * Token
  */
 export type Token = {
@@ -2120,6 +2192,207 @@ export type categoriesUpdateResponses = {
 
 export type categoriesUpdateResponse = categoriesUpdateResponses[keyof categoriesUpdateResponses];
 
+export type tagsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Cursor
+         */
+        cursor?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/tags';
+};
+
+export type tagsListErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type tagsListError = tagsListErrors[keyof tagsListErrors];
+
+export type tagsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: TagPage;
+};
+
+export type tagsListResponse = tagsListResponses[keyof tagsListResponses];
+
+export type tagsCreateData = {
+    body: TagCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tags';
+};
+
+export type tagsCreateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type tagsCreateError = tagsCreateErrors[keyof tagsCreateErrors];
+
+export type tagsCreateResponses = {
+    /**
+     * Successful Response
+     */
+    201: TagDetail;
+};
+
+export type tagsCreateResponse = tagsCreateResponses[keyof tagsCreateResponses];
+
+export type tagsDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Tag Id
+         */
+        tag_id: string;
+    };
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
+    url: '/api/v1/tags/{tag_id}';
+};
+
+export type tagsDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type tagsDeleteError = tagsDeleteErrors[keyof tagsDeleteErrors];
+
+export type tagsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type tagsDeleteResponse = tagsDeleteResponses[keyof tagsDeleteResponses];
+
+export type tagsUpdateData = {
+    body: TagPatch;
+    path: {
+        /**
+         * Tag Id
+         */
+        tag_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tags/{tag_id}';
+};
+
+export type tagsUpdateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type tagsUpdateError = tagsUpdateErrors[keyof tagsUpdateErrors];
+
+export type tagsUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: TagDetail;
+};
+
+export type tagsUpdateResponse = tagsUpdateResponses[keyof tagsUpdateResponses];
+
+export type noteTagsData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/contents/{content_id}/tags';
+};
+
+export type noteTagsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type noteTagsError = noteTagsErrors[keyof noteTagsErrors];
+
+export type noteTagsResponses = {
+    /**
+     * Response Note Tags
+     *
+     * Successful Response
+     */
+    200: Array<string>;
+};
+
+export type noteTagsResponse = noteTagsResponses[keyof noteTagsResponses];
+
+export type setNoteTagData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+        /**
+         * Tag Id
+         */
+        tag_id: string;
+    };
+    query: {
+        /**
+         * Assigned
+         */
+        assigned: boolean;
+    };
+    url: '/api/v1/contents/{content_id}/tags/{tag_id}';
+};
+
+export type setNoteTagErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type setNoteTagError = setNoteTagErrors[keyof setNoteTagErrors];
+
+export type setNoteTagResponses = {
+    /**
+     * Response Set Note Tag
+     *
+     * Successful Response
+     */
+    200: Array<string>;
+};
+
+export type setNoteTagResponse = setNoteTagResponses[keyof setNoteTagResponses];
+
 export type attachmentsUploadData = {
     body: Body_attachments_upload;
     path?: never;
@@ -2298,6 +2571,10 @@ export type contentListNotesData = {
          * Q
          */
         q?: string | null;
+        /**
+         * Tag Id
+         */
+        tag_id?: string | null;
     };
     url: '/api/v1/contents';
 };

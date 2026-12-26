@@ -124,7 +124,7 @@
 | PATCH | /api/v1/categories/{category_id} | categories_update | CategoryPatch | 200 CategoryDetail |
 | DELETE | /api/v1/categories/{category_id} | categories_delete | 无请求体，查询 expected_updated_at | 204 无响应体 |
 | GET | /api/v1/tags | tags_list | 无请求体，查询 limit、cursor、q | 200 TagPage |
-| POST | /api/v1/tags | tags_create | NamedCreate | 201 TagDetail；200 TagDetail |
+| POST | /api/v1/tags | tags_create | TagCreate | 201 TagDetail；200 TagDetail |
 | PATCH | /api/v1/tags/{tag_id} | tags_update | TagPatch | 200 TagDetail |
 | DELETE | /api/v1/tags/{tag_id} | tags_delete | 无请求体，查询 expected_updated_at | 204 无响应体 |
 | GET | /api/v1/content-types | content_types_list | 无请求体 | 200 ContentTypeOptions |
@@ -133,7 +133,7 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 
 空间排序提交 expected_order（读取时的完整顺序）和 ordered_ids（期望完整顺序），两者必须是同一组无重复 ID。事务内锁定空间集合并比对当前顺序，存在并发新增、删除或顺序变化时返回 409 order_conflict，避免依赖集合最大更新时间导致误判。成功返回 204，随后按需重新读取空间列表。
 
-删除空间或分类时，含正常或回收站记录、含子分类均返回 409，用户先显式处理归属。标签删除只解除标签连接并保留记录，受影响记录递增版本以防旧标签写回。分类平铺分页返回 parent_id，客户端取完所需页后组树，不能把不完整分页当完整树。内容类型为四个固定值，label_key 由前端翻译。无类型显示为未设置。
+删除空间或分类时，含正常或回收站记录、含子分类均返回 409，用户先显式处理归属。标签增删关联使用独立接口。标签删除只解除关联，保留笔记和正文版本。分类平铺分页返回 parent_id，客户端取完所需页后组树，不能把不完整分页当完整树。内容类型为四个固定值，label_key 由前端翻译。无类型显示为未设置。
 
 ### 目录管理待实现变更
 
@@ -359,6 +359,8 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 | 方法 | 路径 | operationId | 请求 | 成功响应 |
 | --- | --- | --- | --- | --- |
 | POST | /api/v1/contents | contents_create | ContentCreate | 201 ContentDetail；200 ContentDetail |
+| GET | /api/v1/contents/{content_id}/tags | note_tags | 无请求体 | 200 UUID 列表 |
+| PUT | /api/v1/contents/{content_id}/tags/{tag_id} | set_note_tag | 查询 assigned | 200 UUID 列表 |
 | GET | /api/v1/contents | contents_list | 无请求体，查询 limit、cursor、space_id、category_id、tag_id、q、content_type、updated_after、updated_before、unclassified、sort | 200 ContentPage |
 | GET | /api/v1/contents/{content_id} | contents_detail | 无请求体 | 200 ContentDetail |
 | PATCH | /api/v1/contents/{content_id} | contents_update | ContentPatch | 200 ContentDetail |

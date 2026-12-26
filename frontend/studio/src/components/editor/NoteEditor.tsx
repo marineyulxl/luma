@@ -21,6 +21,7 @@ import {
   type NoteOutline,
 } from "@/client"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
+import { NoteTags } from "@/components/NoteTags"
 import { DraftNameInput } from "@/components/placement/DraftNameInput"
 import { LocationButton } from "@/components/placement/LocationPicker"
 import { type Location, outlineKey } from "@/components/placement/outline"
@@ -597,6 +598,7 @@ export default function NoteEditor({
         }}
         className="min-h-10 w-full break-words px-2 py-1 text-3xl font-semibold outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:float-start data-[empty=true]:before:h-0 data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
       />
+      {active && <NoteTags id={active.id} key={active.id} />}
       <div>
         {editor && canEdit && (
           <>

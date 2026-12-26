@@ -25,6 +25,7 @@ import {
   useNoteSummaries,
 } from "@/components/NoteList"
 import { NoteSearch } from "@/components/NoteSearch"
+import { useTagFilter } from "@/components/NoteTags"
 import { PaneDivider } from "@/components/PaneDivider"
 import { MoveDialog } from "@/components/placement/LocationPicker"
 import {
@@ -190,14 +191,16 @@ function Workspace({
   const all = path === "/records" && !directory
   const unassigned = records === "unassigned" || undefined
   const listTitle = t(unassigned ? "placement.loose" : "nav.records")
+  const { tag, filter } = useTagFilter()
   const notes = useNoteSummaries({
+    tag,
     preview: true,
     unassigned,
     oldest,
     enabled: !!records,
   })
   const hasNotes = !!notes.data?.pages[0]?.items.length
-  const split = !!records && (editor || hasNotes || !!unassigned)
+  const split = !!records && (editor || hasNotes || !!unassigned || !!tag)
   const compose = () =>
     void navigate({
       to: "/",
@@ -267,6 +270,7 @@ function Workspace({
               )}
               {all && (
                 <div className="ms-auto flex items-center gap-1">
+                  {filter}
                   <NoteOrderButton />
                   <Button
                     className="mobile-search"
@@ -295,7 +299,8 @@ function Workspace({
         {split && (
           <aside className="notes-pane" aria-label={t("records.list")}>
             <div className="notes-toolbar">
-              <h1 className="me-auto">{listTitle}</h1>
+              <h1 className="me-auto truncate">{listTitle}</h1>
+              {filter}
               <NoteOrderButton />
               <Button
                 variant="ghost"

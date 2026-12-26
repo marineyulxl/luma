@@ -30,6 +30,7 @@ BUSINESS_MODELS: tuple[type[BaseModel], ...] = (
     organization_schemas.CategoryPatch,
     organization_schemas.CategoryDetail,
     organization_schemas.CategoryPage,
+    organization_schemas.TagCreate,
     organization_schemas.TagPatch,
     organization_schemas.TagDetail,
     organization_schemas.TagPage,
@@ -394,7 +395,7 @@ def extend_business_contract(contract: dict[str, Any]) -> None:
         "organization",
         "创建标签",
         "TagDetail",
-        "NamedCreate",
+        "TagCreate",
         status=201,
     )
     add(
@@ -416,6 +417,35 @@ def extend_business_contract(contract: dict[str, Any]) -> None:
         status=204,
         parameters=updated,
     )
+    for method, path, operation, summary, parameters in (
+        (
+            "get",
+            "/api/v1/contents/{content_id}/tags",
+            "note_tags",
+            "获取笔记标签编号",
+            [],
+        ),
+        (
+            "put",
+            "/api/v1/contents/{content_id}/tags/{tag_id}",
+            "set_note_tag",
+            "设置单个标签关联",
+            [query("assigned", "boolean", True)],
+        ),
+    ):
+        tags_op = add(
+            method,
+            path,
+            operation,
+            "organization",
+            summary,
+            "TagDetail",
+            parameters=parameters,
+        )
+        tags_op["responses"]["200"]["content"]["application/json"]["schema"] = {
+            "type": "array",
+            "items": {"type": "string", "format": "uuid"},
+        }
     add(
         "get",
         "/api/v1/content-types",

@@ -7,6 +7,7 @@ from app.modules.attachments import router as attachments
 from app.modules.content import router as content
 from app.modules.items import router as items
 from app.modules.organization import router as organization
+from app.modules.organization import tags
 from app.modules.system import router as system
 
 api_router = APIRouter()
@@ -15,6 +16,7 @@ api_router.include_router(accounts.router)
 api_router.include_router(system.router)
 api_router.include_router(items.router)
 api_router.include_router(organization.router)
+api_router.include_router(tags.router)
 api_router.include_router(attachments.router)
 
 if settings.FASTAPI_ENV == "development":
