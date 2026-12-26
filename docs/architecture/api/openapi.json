@@ -10978,7 +10978,7 @@
           "preview": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "maxLength": 311,
                 "type": "string"
               },
               {

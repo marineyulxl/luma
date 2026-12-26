@@ -7,8 +7,11 @@ import { NoteList, useNoteSummaries } from "./NoteList"
 export function NoteSearch({ close }: { close: () => void }) {
   const { t } = useTranslation()
   const [value, setValue] = useState("")
-  const title = useDeferredValue(value.trim())
-  const query = useNoteSummaries({ title: title || undefined, preview: true })
+  const term = useDeferredValue(value.trim())
+  const query = useNoteSummaries({
+    term: term || undefined,
+    preview: true,
+  })
   return (
     <Dialog
       open
@@ -45,7 +48,7 @@ export function NoteSearch({ close }: { close: () => void }) {
                 ?.querySelector<HTMLAnchorElement>(".note-row")
               event.preventDefault()
               if (event.key === "ArrowDown") first?.focus()
-              else if (value.trim() === title) first?.click()
+              else if (value.trim() === term) first?.click()
             }}
           />
         </label>
@@ -58,8 +61,11 @@ export function NoteSearch({ close }: { close: () => void }) {
           <X className="size-4" />
         </button>
         <div className="max-h-[min(56dvh,28rem)] overflow-y-auto p-2">
-          {!title && <h3 className="note-group">{t("workspace.recent")}</h3>}
-          <NoteList query={query} onSelect={close} search />
+          {!term && <h3 className="note-group">{t("workspace.recent")}</h3>}
+          <NoteList query={query} term={term} onSelect={close} search />
+        </div>
+        <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground">
+          <span>{t("library.navigate")}</span>
         </div>
       </DialogContent>
     </Dialog>

@@ -20,6 +20,7 @@ export function useNoteSummaries({
   space,
   category,
   title,
+  term,
   preview = false,
   unassigned,
   oldest,
@@ -28,6 +29,7 @@ export function useNoteSummaries({
   space?: string
   category?: string
   title?: string
+  term?: string
   preview?: boolean
   oldest?: boolean
   unassigned?: boolean
@@ -41,6 +43,7 @@ export function useNoteSummaries({
       space,
       category,
       title,
+      term,
       preview,
       unassigned,
       oldest,
@@ -56,6 +59,7 @@ export function useNoteSummaries({
             oldest_first: oldest || undefined,
             category_id: category,
             title,
+            q: term,
             include_preview: preview || undefined,
             offset: pageParam,
             limit: 30,
@@ -114,6 +118,36 @@ export function NoteCount({
   )
 }
 
+function Highlight({ text, term }: { text: string; term?: string }) {
+  if (!term) return text
+  const lower = text.toLowerCase()
+  const target = term.toLowerCase()
+  const parts = []
+  let start = 0
+  for (
+    let i = lower.indexOf(target);
+    i >= 0;
+    i = lower.indexOf(target, start)
+  ) {
+    parts.push(
+      text.slice(start, i),
+      <mark
+        key={i}
+        className="rounded-sm bg-amber-200/70 text-inherit dark:bg-amber-500/35"
+      >
+        {text.slice(i, i + term.length)}
+      </mark>,
+    )
+    start = i + term.length
+  }
+  return (
+    <>
+      {parts}
+      {text.slice(start)}
+    </>
+  )
+}
+
 export function NoteList({
   query,
   space,
@@ -122,6 +156,7 @@ export function NoteList({
   unassigned,
   onSelect,
   search = false,
+  term,
 }: {
   query: Notes
   space?: string
@@ -130,6 +165,7 @@ export function NoteList({
   unassigned?: boolean
   onSelect?: () => void
   search?: boolean
+  term?: string
 }) {
   const { t, i18n } = useTranslation()
   const { tree, drag } = usePlacement()
@@ -218,7 +254,9 @@ export function NoteList({
                     {(search || space) && (
                       <FileText className="size-4 shrink-0 text-muted-foreground" />
                     )}
-                    <strong className="min-w-0 flex-1 truncate">{name}</strong>
+                    <strong className="min-w-0 flex-1 truncate">
+                      <Highlight text={name} term={term} />
+                    </strong>
                     <time dateTime={note.updated_at}>
                       {edited >= yesterday
                         ? time.format(edited)
@@ -226,9 +264,11 @@ export function NoteList({
                     </time>
                   </span>
                   {note.preview && (
-                    <span className="note-preview">{note.preview}</span>
+                    <span className="note-preview">
+                      <Highlight text={note.preview} term={term} />
+                    </span>
                   )}
-                  {records && (
+                  {(records || search) && (
                     <span className="note-location">
                       {note.space_id ? <FolderOpen /> : <FolderMinus />}
                       <span className="truncate">

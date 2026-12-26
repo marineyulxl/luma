@@ -313,7 +313,7 @@ body {
   padding: 0;
 }
 .note-search .note-row .note-preview {
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
 }
 .note-search .note-row:focus-visible {
   outline: none;

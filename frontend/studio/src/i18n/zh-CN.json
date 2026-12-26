@@ -325,7 +325,7 @@
     "mode": "颜色模式",
     "closeSearch": "关闭搜索",
     "noResults": "没有找到匹配的笔记",
-    "resultSearch": "按标题搜索笔记",
+    "resultSearch": "搜索笔记标题和正文",
     "textStyle": "文本样式",
     "paragraph": "正文",
     "more": "更多格式",
@@ -335,9 +335,12 @@
     "count": "{{count}} 篇笔记",
     "countMore": "{{count}}+ 篇笔记",
     "newInFolder": "在此新建笔记",
-    "searchHint": "搜索笔记标题…",
+    "searchHint": "搜索笔记标题和正文…",
     "listTitle": "笔记",
     "discard": "最新修改尚未保存，放弃修改并离开？",
     "count_one": "{{count}} 篇笔记"
+  },
+  "library": {
+    "navigate": "↑ ↓ 选择　Enter 打开　Esc 关闭"
   }
 }

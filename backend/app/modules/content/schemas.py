@@ -210,7 +210,7 @@ class ContentDetail(ContentSummary):
 
 
 class ContentListItem(ContentSummary):
-    preview: str | None = Field(default=None, max_length=120)
+    preview: str | None = Field(default=None, max_length=311)
 
 
 class ContentPage(ApiModel):

@@ -325,7 +325,7 @@
     "mode": "Color mode",
     "closeSearch": "Close search",
     "noResults": "No matching notes",
-    "resultSearch": "Search by note title",
+    "resultSearch": "Search titles and text",
     "textStyle": "Text style",
     "paragraph": "Body",
     "more": "More formatting",
@@ -335,9 +335,12 @@
     "count": "{{count}} notes",
     "countMore": "{{count}}+ notes",
     "newInFolder": "New note here",
-    "searchHint": "Search note titles…",
+    "searchHint": "Search titles and text…",
     "listTitle": "Notes",
     "discard": "Your latest changes haven’t been saved. Discard them and leave?",
     "count_one": "{{count}} note"
+  },
+  "library": {
+    "navigate": "↑ ↓ Navigate   Enter Open   Esc Close"
   }
 }

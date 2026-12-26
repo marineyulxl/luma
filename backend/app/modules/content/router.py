@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from sqlmodel import col, func, select
+from sqlmodel import col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.schemas import ApiError
@@ -59,6 +59,7 @@ def list_notes(
     limit: int = Query(30, ge=1, le=100),
     include_preview: bool = False,
     title: str | None = Query(None, max_length=255),
+    q: str | None = Query(None, max_length=255),
 ) -> ContentPage:
     if unassigned and (space_id or category_id):
         raise ApiError(422, "invalid_location", "未归入空间不能同时指定目录")
@@ -78,6 +79,15 @@ def list_notes(
         )
     if title and title.strip():
         stmt = stmt.where(col(Content.title).icontains(title.strip(), autoescape=True))
+    term = (q or "").strip()
+    if term:
+        stmt = stmt.join(ContentBody, col(ContentBody.content_id) == Content.id).where(
+            ContentBody.owner_id == user.id,
+            or_(
+                col(Content.title).icontains(term, autoescape=True),
+                col(ContentBody.plain_text).icontains(term, autoescape=True),
+            ),
+        )
     rows = db.exec(
         stmt.order_by(
             col(Content.updated_at).asc()
@@ -98,10 +108,21 @@ def list_notes(
         for row in rows[:limit]
     ]
     if include_preview and items:
+        start = (
+            func.greatest(
+                1,
+                func.strpos(func.lower(ContentBody.plain_text), func.lower(term)) - 28,
+            )
+            if term
+            else 1
+        )
         previews = dict(
             db.exec(
                 select(
-                    ContentBody.content_id, func.left(ContentBody.plain_text, 120)
+                    ContentBody.content_id,
+                    func.substr(
+                        ContentBody.plain_text, start, max(120, len(term) + 56)
+                    ),
                 ).where(
                     ContentBody.owner_id == user.id,
                     col(ContentBody.content_id).in_([item.id for item in items]),
