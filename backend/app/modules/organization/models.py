@@ -185,10 +185,20 @@ class Category(SQLModel, table=True):
 
 
 class Tag(SQLModel, table=True):
+    color: str = Field(
+        default="#2563eb",
+        sa_column=Column(
+            Text, nullable=False, server_default="#2563eb", comment="标签颜色"
+        ),
+    )
+    create_request_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True, comment="首次创建请求")
+    )
     __tablename__ = "tags"
     __table_args__ = (
         UniqueConstraint("owner_id", "id"),
         UniqueConstraint("owner_id", "name_key"),
+        UniqueConstraint("owner_id", "create_request_id", name="uq_tag_request"),
         {"comment": "标签表"},
     )
     id: UUID = Field(

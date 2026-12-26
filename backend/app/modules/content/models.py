@@ -138,6 +138,16 @@ class Content(SQLModel, table=True):
 
 
 class ContentBody(SQLModel, table=True):
+    history_due: datetime | None = Field(
+        default=None,
+        sa_column=Column(
+            DateTime(timezone=True), index=True, comment="下次历史快照时间"
+        ),
+    )
+    history_start: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), comment="当前编辑周期起点"),
+    )
     __tablename__ = "content_bodies"
     __table_args__ = (
         UniqueConstraint("owner_id", "content_id"),
@@ -182,6 +192,37 @@ class ContentBody(SQLModel, table=True):
             server_default=func.now(),
             comment="更新时间",
         )
+    )
+
+
+class NoteRevision(SQLModel, table=True):
+    __tablename__ = "note_revisions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["owner_id", "content_id"],
+            ["contents.owner_id", "contents.id"],
+            ondelete="CASCADE",
+        ),
+        {"comment": "笔记历史版本"},
+    )
+    owner_id: UUID = Field(
+        sa_column=Column(
+            Uuid,
+            ForeignKey("user.id", ondelete="RESTRICT"),
+            nullable=False,
+            comment="所有者ID",
+        )
+    )
+    content_id: UUID = Field(sa_column=Column(Uuid, primary_key=True, comment="记录ID"))
+    version: int = Field(
+        sa_column=Column(BigInteger, primary_key=True, comment="保存版本")
+    )
+    title: str = Field(sa_column=Column(Text, nullable=False, comment="当时标题"))
+    body_json: dict[str, Any] = Field(
+        sa_column=Column(JSONB, nullable=False, comment="结构化正文")
+    )
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False, comment="快照时间")
     )
 
 

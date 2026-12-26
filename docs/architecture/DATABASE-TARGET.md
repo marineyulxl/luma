@@ -72,7 +72,8 @@ erDiagram
 | categories（目录分类表） | id uuid PK、owner_id uuid、space_id uuid、parent_id uuid 可空、name text、name_key text、sort_order integer 默认 0 | 父分类必须同所有者同空间，使用复合外键。根分类与同父分类分别建立唯一索引。禁止自引用，移动事务检查循环。 |
 | contents（记录主表） | id uuid PK、owner_id uuid、create_request_id uuid、create_request_hash text、title text 默认空、content_type text 可空、space_id uuid 可空、category_id uuid 可空、learning_state text 可空、lifecycle_status text 默认 active、version bigint 默认 1、deleted_at timestamptz 可空 | lifecycle_status 仅 active/archived，version 大于 0；内容类型使用稳定代码校验；learning_state 为已取消能力的遗留字段。category_id 有值时 space_id 必填，且复合外键保证分类属于该空间。 |
 | content_bodies（记录正文表） | content_id uuid PK、owner_id uuid、body_json jsonb、plain_text text、schema_version integer 默认 1、updated_at timestamptz | 与内容一对一，删除内容时级联删除。JSON 顶层为 object 且 type=doc；节点白名单、非空正文和导出支持情况在服务端校验。plain_text 从 JSON 同步生成。 |
-| tags（标签表） | id uuid PK、owner_id uuid、name text、name_key text | UNIQUE(owner_id,name_key)，规范化避免重复标签。 |
+| note_revisions（历史快照） | owner_id uuid、content_id uuid、version bigint、title text、body_json jsonb、created_at timestamptz | PK(content_id,version)，关联同账号笔记，永久删除级联。content_bodies.history_start 和 history_due 记录周期起点和下一次到期时间。 |
+| tags（标签表） | id uuid PK、owner_id uuid、name text、name_key text、color text、create_request_id uuid 可空 | 规范化名称与首次请求编号分别在账号内唯一。 |
 | content_tags（记录与标签关联表） | owner_id uuid、content_id uuid、tag_id uuid、created_at timestamptz | PK(content_id,tag_id)，两端同所有者。连接行随任意一端永久删除而级联删除。 |
 | content_relations（记录关系表） | id uuid PK、owner_id uuid、from_content_id uuid、to_content_id uuid、relation_type text、note text 默认空 | 禁止自关联，关系类型 CHECK。related_to 对称关系将较小 UUID 作为 from，唯一约束阻止反向重复。其他有向关系保留方向。 |
 | content_sources（记录来源引用表） | id uuid PK、owner_id uuid、content_id uuid、source_version_id uuid、normalized_document_id uuid 可空 | 引用原始来源版本与可选解析结果；原始元数据保存在 sources/source_versions。 |

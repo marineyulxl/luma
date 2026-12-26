@@ -7,14 +7,16 @@
 | 范围 | 表 |
 | --- | --- |
 | 模板与认证 | user、item、auth_session |
-| 记录 | contents、content_bodies、content_relations、content_sources、index_jobs |
+| 记录 | contents、content_bodies、note_revisions、content_relations、content_sources、index_jobs |
 | 目录 | spaces、categories、tags、content_tags |
 | 附件 | attachments、content_attachments |
 | 来源与导入 | sources、source_versions、raw_assets、import_jobs、import_items、conversations、conversation_messages、ingestion_runs、normalized_documents |
 
-共 23 张表。业务模型按领域维护在 app/modules/*/models.py，原字段类型、约束、索引与中文备注已保留。完整业务字段设计见 [数据库目标](DATABASE-TARGET.md)，其中旧账号和会话部分不代表当前实现。
+共 24 张表。业务模型按领域维护在 app/modules/*/models.py，原字段类型、约束、索引与中文备注已保留。完整业务字段设计见 [数据库目标](DATABASE-TARGET.md)，其中旧账号和会话部分不代表当前实现。
 
 ## 迁移
+
+迁移 `a91f8e32d512` 接在 `f6c9a82db134` 后。标签增加颜色和账号内唯一创建请求编号。新增历史表和正文调度时间，按已有笔记当前状态建立基线，沿用附件引用表保护历史图片。重建正文检索文本时合并相邻行内文本，不改结构化正文。回退将删除历史快照、历史图片引用、标签颜色和调度字段，不还原旧纯文本分隔方式。
 
 2026-12-22 的迁移 `f6c9a82db134` 在 `contents` 增加可空的 `parent_note_id`、默认值为 1 的正整数 `location_version`，以及按所有者和父笔记查询的索引。同账号复合外键限制父级，检查约束禁止自身引用。服务层在账号锁内校验目录和祖先关系。存量记录保留原空间及分类，初始父级为空。回退会丢失新增层级和位置版本，原有正文表及附件关联表不受影响。升级与回退在临时 schema 验证，本机开发库只执行升级。
 

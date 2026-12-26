@@ -60,7 +60,14 @@ def sync_body_images(
 
 
 def plain_text(node: dict[str, Any]) -> str:
-    return str(node.get("text", "")) + "\n".join(
+    if node.get("type") == "hardBreak":
+        return "\n"
+    sep = (
+        ""
+        if node.get("type") in {"paragraph", "heading", "detailsSummary", "codeBlock"}
+        else "\n"
+    )
+    return str(node.get("text") or "") + sep.join(
         plain_text(child) for child in node.get("content", [])
     )
 

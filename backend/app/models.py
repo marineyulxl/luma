@@ -10,6 +10,7 @@ from app.modules.content.models import (  # noqa: F401
     ContentRelation,
     ContentSource,
     IndexJob,
+    NoteRevision,
 )
 from app.modules.ingestion.models import (  # noqa: F401
     Conversation,
