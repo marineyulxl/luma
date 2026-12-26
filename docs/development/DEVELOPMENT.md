@@ -39,7 +39,11 @@ initial_data.py 根据 FIRST_SUPERUSER 和 FIRST_SUPERUSER_PASSWORD 创建首次
 bun run --filter frontend build
 ```
 
-Studio 输出到 backend/app/frontend。后端测试只允许本地 development 配置，使用随机 luma_test_* schema 和独立连接；HTTP 的 get_db 同步覆盖为隔离连接。测试结束只删除此次创建的 schema，不删除 public 下的业务数据。邮件发送在测试中 mock。
+Studio 输出到 backend/app/frontend。本机日常开发连接 `luma`，后端和 Studio 测试共用独立数据库 `luma_test`。新环境先由本机 PostgreSQL 管理员执行一次 `createdb -O luma_app -T template0 luma_test`，按实际开发角色调整所有者。开发角色无需建库权限，测试库无需预先执行迁移。
+
+测试入口在 development 下沿用本机 DATABASE_URL 的主机、端口和凭据，只在测试进程中将库名固定为 `luma_test`。连接失败或实际库名不符时中止。每轮使用独立的 `luma_test_<uuid>` schema 与 search_path，HTTP 的 get_db 同步覆盖，邮件发送在测试中模拟。退出时只清理本轮 schema。强制终止进程时可能在测试库留下临时 schema。
+
+Docker 测试脚本与 CI 叠加 `compose.test.yml`，使用独立的 `luma-test` 项目及数据卷。容器内仅专用测试配置允许通过服务名 `db` 访问 `luma_test`。
 
 在 backend 目录运行完整后端回归：
 

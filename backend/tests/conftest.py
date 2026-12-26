@@ -8,13 +8,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.api.deps import get_db
 from app.core.config import settings
-from app.main import app
 from app.modules.accounts.service import initialize_superuser
-from tests.database import temporary_schema_engine
+from tests.database import configure_test_database, temporary_schema_engine
 from tests.helpers import get_superuser_token_headers
 from tests.modules.accounts.factories import authentication_token_from_email
+
+configure_test_database()
 
 
 @pytest.fixture(scope="session")
@@ -32,6 +32,9 @@ def db(database_engine: Engine) -> Generator[Session]:
 
 @pytest.fixture(scope="module")
 def client(database_engine: Engine, db: Session) -> Generator[TestClient]:
+    from app.api.deps import get_db
+    from app.main import app
+
     def isolated_session() -> Generator[Session]:
         with Session(database_engine) as session:
             yield session

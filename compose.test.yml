@@ -1,0 +1,13 @@
+# 仅叠加到测试任务，独立项目名隔离数据卷和服务。
+services:
+  db:
+    environment:
+      POSTGRES_DB: luma_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d luma_test"]
+  backend:
+    volumes:
+      - ./backend/tests:/app/backend/tests:ro
+    environment:
+      LUMA_TEST_COMPOSE: "1"
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Variable not set}@db:5432/luma_test

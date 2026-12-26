@@ -2,6 +2,8 @@
 
 # Exit in case of error
 set -e
+export COMPOSE_FILE=compose.yml:compose.override.yml:compose.test.yml
+export COMPOSE_PROJECT_NAME=luma-test
 
 docker-compose down -v --remove-orphans # Remove possibly previous broken stacks left hanging after an error
 

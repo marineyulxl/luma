@@ -16,7 +16,7 @@ import uvicorn
 from sqlmodel import Session
 
 from app.core.config import settings
-from tests.database import temporary_schema_engine
+from tests.database import configure_test_database, temporary_schema_engine
 
 
 def available_port() -> int:
@@ -37,6 +37,7 @@ def wait_for(url: str) -> None:
 
 
 def main() -> int:
+    configure_test_database()
     backend_port, studio_port = available_port(), available_port()
     while studio_port == backend_port:
         studio_port = available_port()
@@ -85,6 +86,9 @@ def main() -> int:
             ):
                 thread.start()
                 wait_for(f"{api_url}/api/v1/utils/health-check/")
+                creation_flags = 0
+                if sys.platform == "win32":
+                    creation_flags = subprocess.CREATE_NO_WINDOW
                 vite = subprocess.Popen(
                     [
                         "node",
@@ -99,9 +103,7 @@ def main() -> int:
                     env=environment,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
-                    creationflags=subprocess.CREATE_NO_WINDOW
-                    if sys.platform == "win32"
-                    else 0,
+                    creationflags=creation_flags,
                 )
                 wait_for(settings.FRONTEND_HOST + "/login")
                 return subprocess.run(

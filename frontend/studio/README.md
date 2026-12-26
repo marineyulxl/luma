@@ -83,7 +83,7 @@ VITE_API_URL=https://my-domain.example.com
 
 ## Playwright 端到端测试
 
-本机开发时，在 backend 目录运行以下命令，自动启动隔离测试服务、生成临时 PostgreSQL schema，结束后清理：
+本机开发时，在 backend 目录运行以下命令，自动启动隔离测试服务、在独立的 `luma_test` 库生成临时 PostgreSQL schema，结束后清理：
 
 ```powershell
 uv run python -m scripts.run_studio_tests
@@ -94,6 +94,9 @@ uv run python -m scripts.run_studio_tests
 独立的 Compose 测试环境可使用以下启动命令（在仓库根目录运行）：
 
 ```bash
+export COMPOSE_FILE=compose.yml:compose.override.yml:compose.test.yml
+export COMPOSE_PROJECT_NAME=luma-test
+docker compose build backend
 docker compose run --rm backend bash scripts/prestart.sh
 docker compose up -d --wait backend
 ```
@@ -110,12 +113,13 @@ bunx playwright test
 bunx playwright test --ui
 ```
 
-直接运行 Playwright 时须提供独立测试环境的 PLAYWRIGHT_BASE_URL 和 VITE_API_URL，账号创建和清理会写入测试数据。日常业务数据库使用上述临时 schema 方式验证。
+直接运行 Playwright 时须提供独立测试环境的 PLAYWRIGHT_BASE_URL 和 VITE_API_URL，账号创建和清理会写入测试数据。确认该环境使用 `luma_test`，勿指向日常服务。
 
 结束后，如需删除测试专用 Compose 服务及数据卷，回到根目录执行：
 
 ```bash
-docker compose down -v
+docker compose -p luma-test down -v
+unset COMPOSE_FILE COMPOSE_PROJECT_NAME
 ```
 
 `-v` 会删除数据卷，仅用于确认可丢弃的测试数据环境。

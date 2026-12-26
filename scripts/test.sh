@@ -2,6 +2,8 @@
 
 # Exit in case of error
 set -e
+export COMPOSE_FILE=compose.yml:compose.override.yml:compose.test.yml
+export COMPOSE_PROJECT_NAME=luma-test
 set -x
 
 docker compose build

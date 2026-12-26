@@ -73,6 +73,7 @@ jobs:
       working-directory: backend
     - run: bun ci
       working-directory: frontend/studio
+    - run: bash scripts/ci-test-env.sh
     - run: bash scripts/generate-client.sh
     - run: docker compose build
     - run: docker compose down -v --remove-orphans

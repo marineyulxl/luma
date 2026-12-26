@@ -32,6 +32,8 @@ prototypes/                   静态交互原型
 
 ## 技术与运行
 
+开发数据库为 `luma`。后端与 Studio 的本机测试入口通过 `backend/tests/database.py` 统一使用独立的 `luma_test`，每轮在该库内分配随机 schema。测试引擎在 DDL 前核验实际库名，建表前另核验当前 schema。详见[开发指南](../development/DEVELOPMENT.md#构建与测试)。
+
 Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、React Hook Form 与 Zod。后端使用 FastAPI、Pydantic、SQLModel、PostgreSQL、psycopg 和 Alembic。Bun 和 uv 管理工作区与根目录锁文件。
 
 开发时 Studio 和后端分别运行；Studio 生产构建输出到 backend/app/frontend，由 FastAPI 托管。Compose 配置保留在根目录。已用已有镜像挂载当前代码完成本机容器启动、迁移与健康检查；完整镜像重建因 Docker Hub 超时未完成，未完成生产部署验证。日常运行使用本机前后端和本机 PostgreSQL。启动见 [开发指南](../development/DEVELOPMENT.md)。

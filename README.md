@@ -73,7 +73,7 @@ bun run dev
 
 Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>。首次管理员使用 `.env` 中的 `FIRST_SUPERUSER` 和 `FIRST_SUPERUSER_PASSWORD` 登录，其他账号由管理员创建。邮件恢复接口的本地调试见开发说明。
 
-生产构建在根目录运行 `bun run --filter frontend build`。后端测试在当前本地开发库的新建临时 schema 中运行，结束后只清理该 schema，不清理业务表。完整步骤见[开发指南](docs/development/DEVELOPMENT.md)。
+生产构建在根目录运行 `bun run --filter frontend build`。后端与 Studio 测试使用独立的 `luma_test` 数据库，本地每次运行都创建并清理专属临时 schema。完整步骤见[开发指南](docs/development/DEVELOPMENT.md)。
 
 ## 文档入口
 

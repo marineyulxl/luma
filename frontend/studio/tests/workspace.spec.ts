@@ -55,14 +55,20 @@ test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async
   await expect(main.getByRole("heading", { name: "全部记录" })).toBeVisible()
   await expect(main.locator(".note-placeholder")).toBeVisible()
   await capture("start")
+  // 同批重跑共用一个测试库会话，避免与上一轮保存的笔记重名。
+  const suffix =
+    testInfo.repeatEachIndex || testInfo.retry
+      ? ` (${testInfo.repeatEachIndex}-${testInfo.retry})`
+      : ""
+  const study = `设计一间书房${suffix}`
+  const walk = `周末的散步路线${suffix}`
+  const journal = `关于日常的记录${suffix}`
+  const reading = `阅读清单${suffix}`
   for (const [name, text] of [
-    ["设计一间书房", "留一整面墙给书，窗边放一把能坐上整个下午的椅子。"],
-    ["阅读清单", "重读《看不见的城市》，再找找关于建筑与记忆的书。"],
-    ["周末的散步路线", "沿着老街走到码头，经过花店和邮局，再从河堤回家。"],
-    [
-      "关于日常的记录",
-      "清晨，阳光从百叶窗的缝隙里透进来，桌面上的光影慢慢移向书架。",
-    ],
+    [study, "留一整面墙给书，窗边放一把能坐上整个下午的椅子。"],
+    [reading, "重读《看不见的城市》，再找找关于建筑与记忆的书。"],
+    [walk, "沿着老街走到码头，经过花店和邮局，再从河堤回家。"],
+    [journal, "清晨，阳光从百叶窗的缝隙里透进来，桌面上的光影慢慢移向书架。"],
   ]) {
     await create.click()
     await expect(index).toHaveCount(0)
@@ -74,14 +80,14 @@ test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async
     ).toBeVisible()
   }
   await page.getByRole("link", { name: "全部记录", exact: true }).click()
-  const first = index.getByRole("link", { name: "关于日常的记录", exact: true })
+  const first = index.getByRole("link", { name: journal, exact: true })
   const second = index.getByRole("link", {
-    name: "周末的散步路线",
+    name: walk,
     exact: true,
   })
   await expect(first).toContainText("百叶窗")
   await first.click()
-  await expect(title).toHaveText("关于日常的记录")
+  await expect(title).toHaveText(journal)
   await expect(first).toHaveAttribute("data-selected", "true")
   await expect(index).toBeVisible()
   await capture("open")
@@ -120,7 +126,7 @@ test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async
     "minimal",
   )
   await page.reload()
-  await expect(title).toHaveText("关于日常的记录")
+  await expect(title).toHaveText(journal)
   await expect(page.locator("html")).toHaveAttribute(
     "data-studio-style",
     "minimal",
@@ -136,10 +142,10 @@ test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async
   await expect(page.getByText("邮箱", { exact: true })).toBeVisible()
   await page.keyboard.press("Escape")
   await first.press("ArrowDown")
-  await expect(title).toHaveText("周末的散步路线")
+  await expect(title).toHaveText(walk)
   await body.fill("午后从东岸出发。")
   await first.click()
-  await expect(title).toHaveText("关于日常的记录")
+  await expect(title).toHaveText(journal)
   await second.click()
   await expect(body).toHaveText("午后从东岸出发。")
   const divider = page.getByRole("separator", { name: "调整笔记列表宽度" })
@@ -164,20 +170,20 @@ test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async
   await page.setViewportSize({ width: 1024, height: 780 })
   await expect(index).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
-  await index.getByRole("link", { name: "设计一间书房" }).click()
-  await expect(title).toHaveText("设计一间书房")
+  await index.getByRole("link", { name: study }).click()
+  await expect(title).toHaveText(study)
   await page.keyboard.press("ControlOrMeta+k")
   const dialog = page.getByRole("dialog")
   const search = dialog.getByRole("searchbox")
-  await search.fill("书房")
-  await expect(dialog.getByRole("link", { name: "阅读清单" })).toHaveCount(0)
-  await expect(dialog.getByRole("link", { name: "设计一间书房" })).toBeVisible()
+  await search.fill(`书房${suffix}`)
+  await expect(dialog.getByRole("link", { name: reading })).toHaveCount(0)
+  await expect(dialog.getByRole("link", { name: study })).toBeVisible()
   await capture("search")
   await search.press("Enter")
-  await expect(title).toHaveText("设计一间书房")
+  await expect(title).toHaveText(study)
   await expect(index).toHaveCount(0)
   await page.goto("/")
-  await expect(title).toHaveText("设计一间书房")
+  await expect(title).toHaveText(study)
   await expect(index).toHaveCount(0)
   await page.getByTestId("theme-button").click()
   await page.getByTestId("dark-mode").click()

@@ -25,6 +25,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.3.2
         with:
           version: "latest-known"
+      - run: bash scripts/ci-test-env.sh
       - run: docker compose down -v --remove-orphans
       - run: docker compose up -d --wait db mailpit
       - name: Migrate DB

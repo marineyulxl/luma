@@ -78,25 +78,23 @@ $ uv run bash scripts/test.sh
 
 也可以直接运行 `uv run pytest -q`。用例放在 `backend/tests`，接口和服务测试按业务放在 `tests/modules`。
 
-数据库测试使用本地开发库内随机创建的临时 schema；HTTP 请求也通过隔离连接执行。结束时仅清理本次测试 schema，不删除 `public` 下的真实业务数据。邮件发送在测试中模拟。
+数据库测试固定使用独立库 `luma_test`，首次[创建测试库](../docs/development/DEVELOPMENT.md#构建与测试)后即可运行。每轮自动创建并清理独立 schema，HTTP 请求也通过隔离连接执行。邮件发送在测试中模拟。
 
 仓库保留 GitHub Actions 测试配置；远程是否运行成功，以对应工作流结果为准。
 
 ### 容器内测试入口
 
-模板保留以下入口：
+在仓库根目录使用专用测试项目，并确认测试端口可用。
 
 ```bash
-docker compose exec backend bash scripts/tests-start.sh
+export COMPOSE_FILE=compose.yml:compose.override.yml:compose.test.yml
+export COMPOSE_PROJECT_NAME=luma-test
+docker compose build backend
+docker compose up -d --wait db
+docker compose run --rm backend bash scripts/tests-start.sh
 ```
 
-该脚本调用测试脚本并转发 pytest 参数。例如在首次失败时停止：
-
-```bash
-docker compose exec backend bash scripts/tests-start.sh -x
-```
-
-当前测试隔离只接受本地 `development` 连接，不能据此认定容器内的数据库连接已适配。容器运行前应核对该限制和测试目标，不直接对正式数据环境执行。
+仅在测试专用 Docker 配置中允许通过 `db` 服务名连接 `luma_test`。切回日常开发前，在当前终端执行 `unset COMPOSE_FILE COMPOSE_PROJECT_NAME`。
 
 ### 测试覆盖率
 
