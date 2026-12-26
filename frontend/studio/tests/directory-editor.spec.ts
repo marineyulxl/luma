@@ -1,12 +1,85 @@
 import { expect, test } from "@playwright/test"
 
 import { firstSuperuser, firstSuperuserPassword } from "./config"
+import { directoryCreator } from "./utils/notes"
 import { logInUser } from "./utils/user"
 
 const icon = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNsYGhgwAaYsIoOWgkAzQgBEJwaof4AAAAASUVORK5CYII=",
   "base64",
 )
+
+test("目录详情随主题切换，子分类和直属笔记分区展示", async ({
+  page,
+}, testInfo) => {
+  const create = await directoryCreator(page)
+  const space = await create("spaces", { name: "设计手册" })
+  const categories = `spaces/${space}/categories`
+  const category = await create(categories, { name: "产品设计" })
+  for (const name of ["交互模式", "设计系统", "用户研究"]) {
+    await create(categories, { name, parent_id: category })
+  }
+  for (const [title, text] of [
+    [
+      "界面中的留白",
+      "用间距表达信息的亲疏关系，让读者一眼看出哪些内容属于同一组。",
+    ],
+    [
+      "深色主题的配色",
+      "先确定阅读区的底色，再逐层调整文字、分隔线和控件的对比度。",
+    ],
+    ["导航与信息层级", "从常用路径入手，减少在不同页面间反复切换的次数。"],
+  ]) {
+    await create("contents", {
+      space_id: space,
+      category_id: category,
+      title,
+      body: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+      },
+    })
+  }
+  await page.goto("/records")
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  await sidebar.getByRole("button", { name: "设计手册", exact: true }).click()
+  await sidebar.getByRole("link", { name: "产品设计", exact: true }).click()
+  await page.mouse.move(0, 0)
+  const main = page.getByRole("main")
+  const folders = main.getByRole("region", { name: "子分类" })
+  const notes = main.getByRole("region", { name: "记录列表" })
+  await expect(folders.getByRole("link")).toHaveCount(3)
+  await expect(notes.getByRole("link")).toHaveCount(3)
+  await expect(notes).toContainText("阅读区的底色")
+  const compose = main.getByRole("link", { name: "新建笔记", exact: true })
+  const capture = async (name: string) => {
+    if (process.env.LUMA_VISUAL_CHECK)
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}.png`),
+        animations: "disabled",
+      })
+  }
+  await expect(compose).toHaveCSS("background-color", "rgb(15, 23, 42)")
+  await capture("folders-light")
+  await page.getByTestId("theme-button").click()
+  await page.getByTestId("dark-mode").click()
+  await expect(compose).toHaveCSS("background-color", "rgb(226, 232, 240)")
+  await expect(compose).toHaveCSS("color", "rgb(15, 23, 42)")
+  await capture("folders-dark")
+  await page.getByRole("button", { name: "EN", exact: true }).click()
+  const english = main.getByRole("link", { name: "New note", exact: true })
+  await expect(english).toHaveCSS("color", "rgb(15, 23, 42)")
+  await page.getByRole("button", { name: "中文", exact: true }).click()
+  await page.mouse.move(0, 0)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(compose).toBeInViewport({ ratio: 1 })
+  await capture("folders-mobile")
+  await folders.getByRole("link", { name: "用户研究" }).click()
+  await expect(folders).toHaveCount(0)
+  await expect(notes.getByRole("status")).toContainText("「用户研究」")
+  await expect(notes.getByRole("link")).toHaveCount(0)
+  await capture("folders-empty")
+})
 
 for (const mobile of [false, true]) {
   test(`${mobile ? "移动端" : "桌面端"}从侧栏编辑目录名称和图标`, async ({

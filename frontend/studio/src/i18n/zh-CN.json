@@ -62,7 +62,7 @@
     "childCategories": "子分类",
     "breadcrumbs": "目录路径",
     "lastEdited": "上次编辑 {{date}}",
-    "noCategories": "暂无子分类",
+    "emptyHint": "在这里新建的笔记会自动保存到「{{name}}」。",
     "rename": "重命名",
     "createIn": "在「{{name}}」下新建",
     "menu": "{{name}}的更多操作",

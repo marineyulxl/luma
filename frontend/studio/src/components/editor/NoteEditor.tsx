@@ -352,14 +352,30 @@ export default function NoteEditor({
     if (readChanges()) await saveNow.current()
     return !readChanges()
   }
-  const { flushNote } = placement
+  function changeTitle(next: string) {
+    if (titleElement.current) titleElement.current.textContent = next
+    setTitle(next)
+  }
+  const { flushNote, editorTitle } = placement
   useEffect(() => {
+    if (canEdit && persisted.current) {
+      editorTitle.current = {
+        id: persisted.current.id,
+        title,
+        rename: async (next) => {
+          changeTitle(next)
+          // The editor owns retries and keeps the live title on save failure.
+          await flushChanges()
+        },
+      }
+    }
     flushNote.current = async () => {
       if (!editor || !canEdit || editor.isDestroyed || !(await flushChanges()))
         return
       return { note: persisted.current }
     }
     return () => {
+      editorTitle.current = null
       flushNote.current = null
     }
   })
@@ -440,10 +456,7 @@ export default function NoteEditor({
         <DraftNameInput
           slot={draftSlot}
           title={title}
-          onRename={(next) => {
-            if (titleElement.current) titleElement.current.textContent = next
-            setTitle(next)
-          }}
+          onRename={changeTitle}
           onConfirm={() => editor?.commands.focus("start")}
         />
       )}

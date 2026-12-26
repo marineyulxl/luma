@@ -22,7 +22,7 @@ import {
 import { directoryKeys, listSpaces } from "@/components/Sidebar/directoryApi"
 import { useSidebar } from "@/components/ui/sidebar"
 import { recordsView } from "@/lib/noteNavigation"
-import { getApiErrorMessage } from "@/utils"
+import { getApiErrorCode, getApiErrorMessage } from "@/utils"
 import {
   buildOutline,
   type Location,
@@ -36,6 +36,7 @@ import "./placement.css"
 
 export type DirectoryCreation = { href: string } & (
   | { kind: "space"; choose?: (location: Location) => void }
+  | { kind: "note"; current: NoteNode }
   | { kind: "rename"; current: SpaceDetail | CategoryDetail }
   | { kind: "category"; spaceId: string; parentId?: string }
 )
@@ -75,6 +76,11 @@ function useController(ownerId: string, showNavigation: () => void) {
   const flushNote = useRef<(() => Promise<EditorSnapshot | undefined>) | null>(
     null,
   )
+  const editorTitle = useRef<{
+    id: string
+    title: string
+    rename: (title: string) => Promise<void>
+  } | null>(null)
   const [renameId, setRenameId] = useState<string>()
   const [oldest, setOldest] = useState(false)
   const [savedDraft, setSavedDraft] = useState<{ draft: string; id: string }>()
@@ -152,6 +158,32 @@ function useController(ownerId: string, showNavigation: () => void) {
     if (!draftParent || (isMobile && !openMobile)) return
     reveal(draftLocation)
   }, [draftParent, draftLocation, isMobile, openMobile, reveal])
+  async function renameNote(note: NoteNode, title: string) {
+    if (note.id === activeId) {
+      const live = editorTitle.current
+      if (live?.id !== note.id) throw new Error("Editor not ready")
+      return live.rename(title)
+    }
+
+    // NoteSave requires a body. Keep the version from when renaming began.
+    const path = { content_id: note.id }
+    const { data: original } = await ContentService.read({ path })
+    try {
+      const { data } = await ContentService.update({
+        path,
+        body: { title, body: original.body, expected_version: note.version },
+      })
+      cache.setQueryData(["note", ownerId, note.id], data)
+    } catch (error) {
+      if (getApiErrorCode(error) === "version_conflict")
+        void cache.invalidateQueries({ queryKey: outlineKey(ownerId) })
+      throw error
+    }
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: outlineKey(ownerId) }),
+      cache.invalidateQueries({ queryKey: ["notes", ownerId] }),
+    ])
+  }
   async function move(note: NoteNode, to: Location, undo = false) {
     if (busy.current || locationKey(note) === locationKey(to)) return
     busy.current = true
@@ -204,6 +236,14 @@ function useController(ownerId: string, showNavigation: () => void) {
     ownerId,
     startSpace,
     startCategory,
+    editorTitle,
+    renameNote,
+    startNoteRename: (note: NoteNode) => {
+      const live = editorTitle.current
+      const current =
+        live?.id === note.id ? { ...note, title: live.title } : note
+      setCreation({ kind: "note", current, href })
+    },
     startRename: (current: SpaceDetail | CategoryDetail) =>
       setCreation({ kind: "rename", current, href }),
     removal,

@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
+import { FileText } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import { directoryRowProps } from "@/components/placement/NoteBranches"
 import { unassigned } from "@/components/placement/outline"
 import {
   type DirectoryCreation,
@@ -13,7 +13,17 @@ import { getApiErrorCode, getApiErrorMessage } from "@/utils"
 import { DirectoryIcon } from "./DirectoryIcon"
 import { type DirectoryEditorTarget, saveDirectory } from "./directoryApi"
 
-function saveTarget(target: DirectoryCreation): DirectoryEditorTarget {
+export function directoryRowProps(depth: number) {
+  return {
+    className:
+      "directory-row group/directory-row -mx-1 flex items-center rounded-lg",
+    style: { paddingInlineStart: `min(${Math.min(depth, 5) * 14}px, 30%)` },
+  }
+}
+
+function saveTarget(
+  target: Exclude<DirectoryCreation, { kind: "note" }>,
+): DirectoryEditorTarget {
   if (target.kind !== "rename") return target
   const { current } = target
   return "space_id" in current
@@ -31,32 +41,37 @@ export function DirectoryEditor({
   depth?: number
 }) {
   const { t } = useTranslation()
-  const { ownerId } = usePlacement()
+  const { ownerId, renameNote } = usePlacement()
   const cache = useQueryClient()
   const router = useRouter()
+  const note = target.kind === "note" ? target.current : undefined
   const label = t(
-    target.kind === "rename"
+    note || target.kind === "rename"
       ? "spaces.rename"
       : target.kind === "space"
         ? "spaces.newSpace"
         : "spaces.newCategory",
   )
   const current = target.kind === "rename" ? target.current : undefined
-  const [name, setName] = useState(current?.name ?? label)
+  const initial = note?.title ?? current?.name
+  const [name, setName] = useState(initial ?? label)
   const [requestId] = useState(() => crypto.randomUUID())
   const input = useRef<HTMLInputElement>(null)
   const errorId = useId()
   const submitting = useRef(false)
   const save = useMutation({
-    mutationFn: async () =>
-      (
+    mutationFn: async () => {
+      if (target.kind === "note") return renameNote(target.current, name.trim())
+      return (
         await saveDirectory(saveTarget(target), {
           name: name.trim(),
           icon: current?.icon ?? null,
           request_id: requestId,
         })
-      ).data,
+      ).data
+    },
     onSuccess: async (result) => {
+      if (!result) return
       await cache.invalidateQueries({ queryKey: ["directory", ownerId] })
       if (target.kind === "space" && target.href === router.state.location.href)
         target.choose?.({ ...unassigned, space_id: result.id })
@@ -73,7 +88,8 @@ export function DirectoryEditor({
   }
   function finish(restore: boolean) {
     if (submitting.current) return
-    if (!name.trim() || current?.name === name.trim()) return onClose(restore)
+    if ((!note && !name.trim()) || initial === name || initial === name.trim())
+      return onClose(restore)
     submitting.current = true
     save.mutate(undefined, { onSuccess: () => onClose(restore) })
   }
@@ -116,13 +132,17 @@ export function DirectoryEditor({
       }}
     >
       <div className="flex h-10 items-center gap-1.5 ps-9 pe-1 md:h-8 md:pointer-fine:ps-7">
-        <DirectoryIcon icon={current?.icon ?? null} ownerId={ownerId} />
+        {note ? (
+          <FileText />
+        ) : (
+          <DirectoryIcon icon={current?.icon ?? null} ownerId={ownerId} />
+        )}
         <input
           ref={input}
           aria-label={t("spaces.name")}
           className="tree-name"
           value={name}
-          placeholder={label}
+          placeholder={note ? t("note.untitled") : label}
           autoComplete="off"
           aria-invalid={save.isError}
           aria-describedby={save.isError ? errorId : undefined}

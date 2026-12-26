@@ -4,10 +4,7 @@ import { ChevronRight, FolderPlus, Plus, SquarePen } from "lucide-react"
 import { type ReactNode, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { CategoryDetail, SpaceDetail } from "@/client"
-import {
-  directoryRowProps,
-  NoteBranches,
-} from "@/components/placement/NoteBranches"
+import { NoteBranches } from "@/components/placement/NoteBranches"
 import { locationKey } from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 import { itemStyle, menuStyle, TreeMenu } from "@/components/placement/TreeMenu"
@@ -27,7 +24,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
-import { DirectoryEditor } from "./DirectoryEditor"
+import { DirectoryEditor, directoryRowProps } from "./DirectoryEditor"
 import { DirectoryIcon } from "./DirectoryIcon"
 import { directoryKeys, listCategories, listSpaces } from "./directoryApi"
 

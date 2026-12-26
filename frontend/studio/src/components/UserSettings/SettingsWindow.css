@@ -102,7 +102,6 @@
 }
 [data-preview="minimal"] i::before {
   border-radius: 1px;
-  background: #79b49c66;
   height: 9px;
 }
 [data-preview="minimal"] i::after {
@@ -140,7 +139,7 @@
   box-shadow: 0 1px 4px #0002;
 }
 .swatch {
-  background: linear-gradient(120deg, #4269be, #499477);
+  background: linear-gradient(120deg, #3263ad, #9cbfff);
   border-radius: 50%;
   width: 24px;
   height: 24px;

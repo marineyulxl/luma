@@ -130,11 +130,13 @@ export function NoteMenu({
   children,
   buttonClass,
   disabled = false,
+  onRename,
 }: {
   note: NoteNode
   children?: ReactElement
   buttonClass?: string
   disabled?: boolean
+  onRename?: () => void
 }) {
   const { t } = useTranslation()
   const { setTarget, setRenameId, activeId, setRemoval } = usePlacement()
@@ -147,12 +149,15 @@ export function NoteMenu({
       name={note.title || t("note.untitled")}
       onMove={() => setTarget(note)}
       onDelete={() => setRemoval({ kind: "note", item: note })}
-      onRename={async () => {
-        if (isMobile) setOpenMobile(false)
-        if (activeId !== note.id)
-          await navigate({ to: "/", search: { note: note.id } })
-        setRenameId(note.id)
-      }}
+      onRename={
+        onRename ??
+        (async () => {
+          if (isMobile) setOpenMobile(false)
+          if (activeId !== note.id)
+            await navigate({ to: "/", search: { note: note.id } })
+          setRenameId(note.id)
+        })
+      }
     >
       {children}
     </TreeMenu>

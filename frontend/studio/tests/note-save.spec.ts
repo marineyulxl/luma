@@ -2033,6 +2033,110 @@ test("位置冲突后显示最新目录，保留输入，重选后可从未归�
   ).toContainText("还在输入")
 })
 
+test("目录行内重命名子笔记可取消、处理冲突和清空标题，不切换正文", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const space_id = await create("spaces", { name: "名称测试" })
+  const parent = await create("contents", { title: "编辑中的笔记", space_id })
+  const child = await create("contents", {
+    title: "子笔记原名",
+    space_id,
+    parent_note_id: parent,
+    body: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "保留子笔记正文" }],
+        },
+      ],
+    },
+  })
+  await page.goto(`/?note=${parent}`)
+  const sidebar = page.locator('[data-sidebar="sidebar"]')
+  const field = sidebar
+    .getByRole("form", { name: "重命名" })
+    .getByRole("textbox")
+  const link = (name: string) =>
+    sidebar.getByRole("link", { name: `打开笔记「${name}」` })
+  const rename = async (name: string) => {
+    await link(name).click({ button: "right" })
+    await page.getByRole("menuitem", { name: "重命名" }).click()
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue(name)
+  }
+  await sidebar
+    .getByRole("button", { name: "编辑中的笔记", exact: true })
+    .click()
+  const body = page.locator(".tiptap")
+  await body.fill("继续写父笔记")
+  await rename("子笔记原名")
+  await field.fill("放弃改名")
+  await field.press("Escape")
+  await rename("子笔记原名")
+  await page.route(`**/api/v1/contents/${child}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue()
+    return route.fulfill({ status: 409, json: { code: "version_conflict" } })
+  })
+  await field.fill("冲突草稿")
+  await field.press("Enter")
+  await expect(sidebar.getByRole("alert")).toBeVisible()
+  await expect(field).toHaveValue("冲突草稿")
+  await field.press("Escape")
+  await page.unroute(`**/api/v1/contents/${child}`)
+  await rename("子笔记原名")
+  await field.fill("子笔记新名")
+  await field.blur()
+  await expect(link("子笔记新名")).toBeVisible()
+  await expect(body).toHaveText("继续写父笔记")
+  await expect(page).toHaveURL(new RegExp(parent))
+  await rename("子笔记新名")
+  await field.fill("")
+  await field.press("Enter")
+  await link("新建 note").click()
+  await expect(page).toHaveURL(new RegExp(child))
+  await expect(body).toHaveText("保留子笔记正文")
+  await page.reload()
+  await expect(body).toHaveText("保留子笔记正文")
+  await expect(
+    page.getByRole("textbox", { name: "标题", exact: true }),
+  ).toBeEmpty()
+})
+
+test("手机长按笔记在目录抽屉内改名", async ({ page }) => {
+  const create = await directoryCreator(page)
+  const space = await create("spaces", { name: "手机随记" })
+  await create("contents", { title: "车站", space_id: space })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/records?space=${space}`)
+  await page.getByRole("button", { name: "展开或收起目录" }).click()
+  await page.getByRole("button", { name: "手机随记", exact: true }).click()
+  const link = page
+    .locator('[data-sidebar="sidebar"]')
+    .getByText("车站", { exact: true })
+  await link.dispatchEvent("pointerdown", {
+    pointerType: "touch",
+    button: 0,
+    isPrimary: true,
+  })
+  const item = page.getByRole("menuitem", { name: "重命名" })
+  await expect(item).toBeVisible()
+  await link.dispatchEvent("pointerup", { pointerType: "touch" })
+  await item.click()
+  const field = page.getByRole("form", { name: "重命名" }).getByRole("textbox")
+  await expect(field).toBeFocused()
+  await field.fill("北站")
+  await field.press("Enter")
+  await expect(
+    page.getByRole("link", { name: "打开笔记「北站」" }),
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "北站" }),
+  ).toBeVisible()
+})
+
 test("管理菜单可重命名笔记，分类只能移到同空间的非后代目录", async ({
   page,
 }) => {
@@ -2052,14 +2156,21 @@ test("管理菜单可重命名笔记，分类只能移到同空间的非后代�
   })
   await page.goto(`/?note=${note}`)
   const sidebar = page.locator('[data-sidebar="sidebar"]')
+  const title = page.getByRole("textbox", { name: "标题", exact: true })
+  await expect(title).toHaveText("草图")
+  await page.locator(".tiptap").fill("改名前的正文")
   await sidebar
     .getByRole("link", { name: "打开笔记「草图」" })
     .click({ button: "right" })
   await page.getByRole("menuitem", { name: "重命名" }).click()
-  const title = page.getByRole("textbox", { name: "标题", exact: true })
-  await expect(title).toBeFocused()
-  await title.fill("产品草图")
-  await page.keyboard.press("ControlOrMeta+s")
+  const field = sidebar
+    .getByRole("form", { name: "重命名" })
+    .getByRole("textbox")
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue("草图")
+  await field.fill("产品草图")
+  await field.press("Enter")
+  await expect(title).toHaveText("产品草图")
   await expect(
     sidebar.getByRole("link", { name: "打开笔记「产品草图」" }),
   ).toBeVisible()
@@ -2077,6 +2188,8 @@ test("管理菜单可重命名笔记，分类只能移到同空间的非后代�
     page.getByRole("navigation", { name: "目录路径" }),
   ).toContainText("归类")
   await page.reload()
+  await expect(title).toHaveText("产品草图")
+  await expect(page.locator(".tiptap")).toHaveText("改名前的正文")
   await expect(
     page.getByRole("navigation", { name: "目录路径" }),
   ).toContainText("归类")

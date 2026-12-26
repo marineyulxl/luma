@@ -87,10 +87,24 @@ export function NoteOrderButton() {
   )
 }
 
-export function NoteCount({ query }: { query: Notes }) {
+export function NoteCount({
+  query,
+  compact = false,
+}: {
+  query: Notes
+  compact?: boolean
+}) {
   const { t } = useTranslation()
   if (!query.data) return null
   const count = query.data.pages.reduce((n, page) => n + page.items.length, 0)
+  if (compact) {
+    return (
+      <span className="directory-count">
+        {count}
+        {query.hasNextPage && "+"}
+      </span>
+    )
+  }
   return (
     <span className="notes-count">
       {t(query.hasNextPage ? "workspace.countMore" : "workspace.count", {
@@ -201,7 +215,7 @@ export function NoteList({
                   }}
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    {search && (
+                    {(search || space) && (
                       <FileText className="size-4 shrink-0 text-muted-foreground" />
                     )}
                     <strong className="min-w-0 flex-1 truncate">{name}</strong>

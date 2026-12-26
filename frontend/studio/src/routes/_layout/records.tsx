@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router"
 import { isAxiosError } from "axios"
+import { ChevronRight, FileText, SquarePen } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -179,20 +180,13 @@ function DirectoryDetails({
     (item) => item.parent_id === (category ?? null),
   )
 
+  const empty = notes.isSuccess && !notes.data.pages[0].items.length
+
   return (
-    <section className="directory-detail mx-auto w-full max-w-3xl space-y-7 p-5 md:p-8">
+    <section className="directory-detail mx-auto w-full max-w-4xl space-y-9 px-5 py-6 md:px-10 md:py-10">
       <title>{`${current.name} | ${t("brand.name")}`}</title>
       <header className="space-y-3">
-        {selected && (
-          <Link
-            to="/records"
-            search={{ space }}
-            className="text-sm text-muted-foreground hover:underline"
-          >
-            {currentSpace.name}
-          </Link>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-3">
           <fieldset disabled={updateIcon.isPending}>
             <DirectoryIconPopover
               portalContainer={iconLayer}
@@ -204,7 +198,7 @@ function DirectoryDetails({
           </fieldset>
           <h1
             aria-label={current.name}
-            className="me-auto min-w-0 flex-1 text-2xl font-semibold"
+            className="me-auto min-w-0 flex-1 text-xl font-semibold md:text-[28px]"
           >
             {editingTitle ? (
               // biome-ignore lint/a11y/useSemanticElements: The title is a plain-text editing host.
@@ -241,20 +235,22 @@ function DirectoryDetails({
             ) : (
               <button
                 type="button"
+                title={current.name}
                 disabled={updateIcon.isPending}
-                className="block max-w-full cursor-text break-words rounded-sm p-0 text-start focus-visible:outline-2 focus-visible:outline-ring"
+                className="max-w-full cursor-text line-clamp-2 [overflow-wrap:anywhere] rounded-sm p-0 text-start focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={() => setEditingTitle(true)}
               >
                 {current.name}
               </button>
             )}
           </h1>
-          <Button asChild>
+          <Button asChild className="rounded-lg max-md:h-11">
             <Link
               to="/"
               search={{ space, category, draft }}
               title={t("workspace.newInFolder")}
             >
+              <SquarePen />
               {t("nav.newNote")}
             </Link>
           </Button>
@@ -270,40 +266,53 @@ function DirectoryDetails({
           </p>
         )}
       </header>
-      <section>
-        <h2 className="mb-2 text-sm font-medium">
-          {t("spaces.childCategories")}
-        </h2>
-        {children.length ? (
-          <ul className="divide-y border-y">
+      {children.length > 0 && (
+        <section aria-label={t("spaces.childCategories")}>
+          <h2 className="mb-3 flex items-center gap-2">
+            {t("spaces.childCategories")}
+            <span className="directory-count">{children.length}</span>
+          </h2>
+          <ul className="directory-folders grid gap-3">
             {children.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="min-w-0">
                 <Link
                   to="/records"
                   search={{ space, category: item.id }}
-                  className="flex min-h-11 items-center gap-2 px-2 text-sm hover:bg-accent"
+                  title={item.name}
+                  className="flex min-h-14 items-center gap-3 rounded-xl border px-4 text-sm font-medium transition-colors"
                 >
-                  <DirectoryIcon icon={item.icon} ownerId={ownerId} />
-                  {item.name}
+                  <DirectoryIcon
+                    icon={item.icon}
+                    ownerId={ownerId}
+                    className="size-5 text-lg leading-none text-(--studio-blue)"
+                  />
+                  <span className="flex-1 truncate">{item.name}</span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                 </Link>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("spaces.noCategories")}
-          </p>
-        )}
-      </section>
+        </section>
+      )}
       <section className="directory-notes" aria-label={t("records.list")}>
-        <div className="flex items-center gap-1">
-          <h2 className="me-auto text-sm font-medium">
-            {t("workspace.listTitle")}
-          </h2>
-          <NoteCount query={notes} />
-          <NoteOrderButton />
-        </div>
-        <NoteList query={notes} space={space} category={category} />
+        {empty ? (
+          <div role="status" className="directory-empty">
+            <FileText aria-hidden className="directory-empty-icon" />
+            <h2>{t("note.noNotes")}</h2>
+            <p>{t("spaces.emptyHint", { name: current.name })}</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 border-b pb-2">
+              <h2>{t("workspace.listTitle")}</h2>
+              <NoteCount query={notes} compact />
+              <div className="ms-auto">
+                <NoteOrderButton />
+              </div>
+            </div>
+            <NoteList query={notes} space={space} category={category} />
+          </>
+        )}
       </section>
       <div ref={iconLayer} className="contents" />
     </section>

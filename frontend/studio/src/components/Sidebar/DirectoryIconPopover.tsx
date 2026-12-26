@@ -48,8 +48,9 @@ export function DirectoryIconPopover({
       <Popover.Trigger asChild>
         <Button
           type="button"
-          variant="outline"
-          size="icon"
+          variant="ghost"
+          size="icon-lg"
+          className="size-11 rounded-xl bg-(--studio-selection) text-(--studio-blue) hover:bg-(--studio-hover) hover:text-(--studio-blue) md:size-12"
           aria-label={t("spaces.chooseIcon")}
           title={t("spaces.chooseIcon")}
         >
@@ -57,7 +58,7 @@ export function DirectoryIconPopover({
             icon={icon}
             ownerId={ownerId}
             file={file}
-            className="size-5"
+            className="size-6 text-2xl leading-none [&>svg]:size-full!"
           />
         </Button>
       </Popover.Trigger>

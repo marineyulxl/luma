@@ -288,6 +288,7 @@ body {
   color: var(--studio-subtle);
 }
 .directory-notes .note-preview {
+  margin-inline-start: 24px;
   -webkit-line-clamp: 1;
 }
 .note-row:hover {
@@ -352,20 +353,60 @@ body {
 .pane-divider {
   display: none;
 }
+.workspace[data-view="directory"] .studio-header {
+  border-bottom: 0;
+}
 .directory-detail h1 {
   letter-spacing: -0.025em;
 }
 .directory-detail h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.directory-count {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--studio-subtle);
 }
-.workspace .directory-detail section > ul {
-  border: 0;
-  border-radius: 12px;
-  background: var(--studio-shelf);
-  padding: 0 10px;
+.directory-folders {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
 }
-.directory-detail section > ul a {
-  border-radius: 7px;
+.directory-folders a {
+  background: var(--studio-shelf);
+}
+.directory-folders a:hover {
+  background: var(--studio-hover);
+  border-color: color-mix(in srgb, var(--studio-blue) 45%, transparent);
+}
+.directory-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: clamp(48px, 10vh, 110px) 16px;
+  text-align: center;
+}
+.directory-empty-icon {
+  width: 58px;
+  height: 70px;
+  margin-bottom: 14px;
+  padding: 14px 10px;
+  border: 1px solid var(--studio-line);
+  border-radius: 10px;
+  color: var(--studio-blue);
+  background: var(--studio-paper);
+  box-shadow:
+    -6px -5px var(--studio-selection),
+    0 4px 12px var(--studio-line);
+  transform: rotate(6deg);
+}
+.directory-empty p {
+  max-width: 36ch;
+  color: var(--studio-subtle);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .directory-notes .note-rows {
   padding: 0;
@@ -380,6 +421,7 @@ body {
   align-items: center;
   border-bottom: 1px solid var(--studio-line);
 }
+
 .directory-notes li > button {
   position: static;
 }
@@ -524,6 +566,10 @@ body {
     min-height: 52px;
     gap: 4px;
   }
+  .directory-notes button[data-slot="button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .records-title {
     font-size: 16px;
   }
@@ -602,18 +648,14 @@ body {
   --studio-shelf: #fff;
   --studio-ink: #262624;
   --studio-subtle: #656561;
-  --studio-blue: #24695c;
-  --studio-selection: #e5f1ed;
   --studio-glass: var(--studio-paper);
 }
 :root.dark[data-studio-style="minimal"] {
-  --studio-sidebar: #191b1a;
-  --studio-shelf: #202321;
-  --studio-paper: #202321;
+  --studio-sidebar: #191b1e;
+  --studio-shelf: #202226;
+  --studio-paper: #202226;
   --studio-ink: #eeeeeb;
-  --studio-subtle: #a7afa9;
-  --studio-blue: #99d9bd;
-  --studio-selection: #29443b;
+  --studio-subtle: #a7acb4;
 }
 [data-studio-style="minimal"]
   :is([data-slot="sidebar-inner"], [data-sidebar="sidebar"][data-mobile]) {

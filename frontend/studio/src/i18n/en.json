@@ -62,7 +62,7 @@
     "childCategories": "Subcategories",
     "breadcrumbs": "Directory path",
     "lastEdited": "Last edited {{date}}",
-    "noCategories": "No subcategories yet",
+    "emptyHint": "New notes created here will be saved in “{{name}}”.",
     "rename": "Rename",
     "createIn": "Create under “{{name}}”",
     "menu": "More options for {{name}}",
