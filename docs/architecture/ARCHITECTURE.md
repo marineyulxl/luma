@@ -46,7 +46,7 @@ Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、Reac
 
 [模型注册入口](../../backend/app/models.py) 统一导入 20 张业务表和 user、item、auth_session，共用 SQLModel.metadata。业务 owner_id 关联 user.id。迁移沿用 app/alembic 单链。表清单与已验证的迁移见 [数据库设计](DATABASE-DESIGN.md)，实际库版本需在对应环境核对。
 
-笔记保存与读取、空间与分类、私有图片附件已接入正式应用。导入执行器、全局搜索及思考脉络接口仍待实现。运行接口见 [API 契约](API.md)，后续业务范围见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
+笔记保存与读取、空间与分类、历史快照、正文搜索、标签、Markdown 导入和私有图片已接入。通用导入执行器和思考脉络接口仍待实现。运行接口见 [API 契约](API.md)，后续业务范围见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
 
 ## 请求与事务
 

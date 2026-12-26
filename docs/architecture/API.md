@@ -6,15 +6,17 @@
 
 现有接口包含账号密码登录（兼容旧邮箱）、刷新会话、退出登录、用户管理、密码恢复、示例 Item 管理，以及笔记、空间与分类、私有图片附件。Studio 的生成客户端位于 frontend/studio/src/client，按运行时 OpenAPI 重新生成。笔记接口的运行清单维护在[笔记规格](../specs/content.md#实现方案)。
 
-笔记目录使用 `GET /contents/outline` 读取当前账号的分类与笔记层级，`PATCH /contents/{content_id}/location` 校验独立的位置版本并移动整棵笔记子树。正文仍通过原笔记 PATCH 接口保存。列表支持未归入空间筛选与编辑时间排序。
+笔记目录使用 `GET /contents/outline` 读取当前账号的分类与笔记层级，`PATCH /contents/{content_id}/location` 校验独立的位置版本并移动整棵笔记子树。正文仍通过原笔记 PATCH 接口保存。列表支持未归入空间筛选与编辑时间排序。GET /contents 的 q 匹配标题和正文，title 仍只匹配标题，tag_id 可叠加。include_preview 返回命中周边文本。
+
+标签管理及单项关联见[目录规格](../specs/organization.md#api-接口)。历史列表、历史详情和恢复在 /contents/{content_id}/history 下，恢复需 expected_version。POST /imports/markdown 接收单篇原文、相对路径、批次和结构化正文。Markdown 下载由 Studio 本地生成。
 
 目录树返回正文版本供删除校验。`DELETE /contents/{content_id}` 将单篇笔记移入回收站。`GET /trash` 和 `GET /trash/{content_id}` 仅返回本人的已删除笔记。`POST /trash/{content_id}/restore` 恢复为私人笔记，`DELETE /trash/{content_id}` 永久删除。两个删除操作通过查询参数提交 expected_version，恢复通过请求体提交。
 
 ## 灵脑目标接口
 
-原有 93 项业务接口及权限规则保留在 [灵脑目标 API 规格](API-TARGET.md)。api/openapi.json 同为旧目标规格快照，不能当作模板已实现接口，也不能直接用于覆盖 Studio 客户端。
+共 99 项业务接口及权限规则保留在 [灵脑目标 API 规格](API-TARGET.md)。api/openapi.json 同为旧目标规格快照，不能当作模板已实现接口，也不能直接用于覆盖 Studio 客户端。
 
-契约生成器和模块 Schema 保留在 scripts/contracts/openapi.py、business.py 与 app/modules。93 项目标操作均标为 planned，不把旧项目的四个认证端点标成模板已实现。当前账号接口以已调整的运行时路由为准，后续业务接口在同一应用、同一认证下实现。
+契约生成器和模块 Schema 保留在 scripts/contracts/openapi.py、business.py 与 app/modules。99 项目标操作均标为 planned，不把旧项目的四个认证端点标成模板已实现。当前账号接口以已调整的运行时路由为准，后续业务接口在同一应用、同一认证下实现。
 
 旧账号接口可通过 `X-Error-Code` 提供机器可读错误码，并保留既有 `detail` 响应。业务接口读取响应体 `code`，校验失败读取 `detail[].type` 和 `detail[].loc`。Studio 使用当前语言映射提示，未识别的错误按 HTTP 状态或通用文案处理。
 
