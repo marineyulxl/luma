@@ -1,8 +1,8 @@
 # 灵脑（Luma）
 
-灵脑是个人记录与知识工作台，用于保存笔记、AI 对话、工作记录、生活经历和人生思考，通过搜索与关联找回经验、回顾长期思考。
+灵脑致力于构建一个由个人掌控的长期记忆与认知系统。把散落在笔记与 AI 对话中的想法、依据和决定留下来，隔一段时间再回看，能知道自己为什么这样想、还有什么没想清楚。换一个 AI，也能带着自己选定的背景继续。
 
-项目以 [FastAPI 官方全栈模板](https://github.com/fastapi/full-stack-fastapi-template) 为基础，正在迁入灵脑业务。第一阶段的目标是交付记录、整理、搜索与人工关联，AI 留到后续阶段。
+目前已具备私人笔记和目录管理能力。下一步先用真实对话验证如何延续思考、回顾判断变化和跨 AI 传递背景。详见[产品定位](docs/product/PRD.md#产品定位)与[首轮产品验证](docs/product/PRD.md#首轮产品验证)。
 
 ## 当前状态
 
@@ -18,6 +18,8 @@
 [Studio 静态原型](prototypes/studio/index.html) 保留历史设计。正式产品规则以 [PRD](docs/product/PRD.md) 为准，当前实现与验收范围见模块规格。
 
 ## 技术栈
+
+项目以 [FastAPI 官方全栈模板](https://github.com/fastapi/full-stack-fastapi-template) 为基础。
 
 - Studio：React、TypeScript、Vite、Tailwind CSS、shadcn/ui、TanStack Router / Query。
 - 后端：FastAPI、SQLModel、Pydantic、PostgreSQL、psycopg、Alembic。
