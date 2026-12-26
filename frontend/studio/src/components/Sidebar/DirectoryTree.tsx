@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils"
 import { DirectoryEditor, directoryRowProps } from "./DirectoryEditor"
 import { DirectoryIcon } from "./DirectoryIcon"
 import { directoryKeys, listCategories, listSpaces } from "./directoryApi"
+import { directoryKeyProps } from "./directoryKeyboard"
 
 type TreeProps = {
   ownerId: string
@@ -100,6 +101,8 @@ function DirectoryRow({
 
   const { space, category } = useSearch({ strict: false })
   const destination = { space: spaceId, category: categoryId }
+  const rename = () => startRename(directory)
+  const keys = directoryKeyProps(rename, expanded, onToggle)
   const renaming =
     creation?.kind === "rename" && creation.current.id === directory.id
   const createLabel = t("spaces.createIn", { name: directory.name })
@@ -125,7 +128,7 @@ function DirectoryRow({
       ) : (
         <TreeMenu
           name={directory.name}
-          onRename={() => startRename(directory)}
+          onRename={rename}
           onDelete={() => setRemoval({ kind: "directory", item: directory })}
           onMove={
             "space_id" in directory ? () => setTarget(directory) : undefined
@@ -143,6 +146,7 @@ function DirectoryRow({
                 size="icon-sm"
                 className="size-8 shrink-0 md:pointer-fine:w-6"
                 aria-label={directory.name}
+                {...keys}
                 aria-expanded={expanded}
                 onClick={onToggle}
               >
@@ -169,6 +173,7 @@ function DirectoryRow({
                 to="/records"
                 search={destination}
                 {...directoryOrder.draggable(directory)}
+                {...keys}
                 onClick={() => {
                   if (isMobile) setOpenMobile(false)
                 }}

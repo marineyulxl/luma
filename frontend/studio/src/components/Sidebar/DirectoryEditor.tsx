@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { FileText } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { unassigned } from "@/components/placement/outline"
@@ -12,6 +12,7 @@ import {
 import { getApiErrorCode, getApiErrorMessage } from "@/utils"
 import { DirectoryIcon } from "./DirectoryIcon"
 import { type DirectoryEditorTarget, saveDirectory } from "./directoryApi"
+import { useRenameFocus } from "./directoryKeyboard"
 
 export function directoryRowProps(depth: number) {
   return {
@@ -86,12 +87,27 @@ export function DirectoryEditor({
       ? t("spaces.duplicateName")
       : getApiErrorMessage(error, t("spaces.saveFailed"))
   }
+  const returnTo = useRenameFocus()
+  const close = useCallback(
+    (restore: boolean) => {
+      if (
+        restore &&
+        (target.kind === "rename" || target.kind === "note") &&
+        input.current &&
+        document.activeElement === input.current
+      ) {
+        returnTo.current = input.current.closest("li")
+      }
+      onClose(restore)
+    },
+    [target.kind, onClose, returnTo],
+  )
   function finish(restore: boolean) {
     if (submitting.current) return
     if ((!note && !name.trim()) || initial === name || initial === name.trim())
-      return onClose(restore)
+      return close(restore)
     submitting.current = true
-    save.mutate(undefined, { onSuccess: () => onClose(restore) })
+    save.mutate(undefined, { onSuccess: () => close(restore) })
   }
   useEffect(() => {
     if (save.isPending) return
@@ -115,12 +131,12 @@ export function DirectoryEditor({
       event.stopPropagation()
       if (!submitting.current) {
         submitting.current = true
-        onClose(true)
+        close(true)
       }
     }
     window.addEventListener("keydown", cancel, true)
     return () => window.removeEventListener("keydown", cancel, true)
-  }, [onClose])
+  }, [close])
   return (
     <form
       data-create-directory={target.kind}

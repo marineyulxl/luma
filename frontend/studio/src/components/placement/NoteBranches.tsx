@@ -6,6 +6,7 @@ import {
   DirectoryEditor,
   directoryRowProps,
 } from "@/components/Sidebar/DirectoryEditor"
+import { directoryKeyProps } from "@/components/Sidebar/directoryKeyboard"
 import { Button } from "@/components/ui/button"
 import {
   SidebarMenu,
@@ -78,6 +79,18 @@ export function NoteBranches({
       {children.map(({ note, name, location: to }) => {
         if (!note) return null
         const open = expanded.has(note.id)
+        const rename = () => startNoteRename(note)
+        const hasChildren =
+          tree.children(to).length || draftParent === locationKey(to)
+        const toggle = hasChildren
+          ? () =>
+              setExpanded((prev) => {
+                const next = new Set(prev)
+                if (!next.delete(note.id)) next.add(note.id)
+                return next
+              })
+          : undefined
+        const keys = directoryKeyProps(rename, open, toggle)
         return (
           <SidebarMenuItem key={note.id}>
             {creation?.kind === "note" && creation.current.id === note.id ? (
@@ -87,23 +100,17 @@ export function NoteBranches({
                 onClose={closeCreation}
               />
             ) : (
-              <NoteMenu note={note} onRename={() => startNoteRename(note)}>
+              <NoteMenu note={note} onRename={rename}>
                 <div {...drag.dropProps(to)} {...directoryRowProps(depth)}>
-                  {tree.children(to).length ||
-                  draftParent === locationKey(to) ? (
+                  {toggle ? (
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       className="size-8 shrink-0 md:pointer-fine:w-6"
+                      {...keys}
                       aria-expanded={open}
                       aria-label={name}
-                      onClick={() =>
-                        setExpanded((prev) => {
-                          const next = new Set(prev)
-                          if (!next.delete(note.id)) next.add(note.id)
-                          return next
-                        })
-                      }
+                      onClick={toggle}
                     >
                       <ChevronRight
                         className={open ? "size-3 rotate-90" : "size-3"}
@@ -127,6 +134,7 @@ export function NoteBranches({
                       aria-label={t("placement.openNote", { name })}
                       title={name}
                       {...drag.draggable(note)}
+                      {...keys}
                       onClick={() => {
                         if (isMobile) setOpenMobile(false)
                       }}
