@@ -426,6 +426,105 @@ test("行首斜杠插入块支持搜索、键盘操作和取消", async ({ page 
   await expect(menu).toHaveCount(0)
 })
 
+test("从网页复制图片和文字，粘贴后保存为私有图片并按原顺序重开", async ({
+  page,
+}) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await expect(body).toBeEditable()
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 3
+    return canvas.toDataURL()
+  })
+  const url = "https://images.example.org/photo.png"
+  await page.context().route(url, (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      contentType: "image/png",
+      body: Buffer.from(png.split(",")[1], "base64"),
+    }),
+  )
+  const source = await page.context().newPage()
+  await source.setContent(
+    `<article><strong>河岸</strong><img src="${url}"><p>拱桥</p><img src="${png}"></article>`,
+  )
+  await source.locator("article").evaluate((element) => {
+    document.getSelection()?.selectAllChildren(element)
+  })
+  await source.keyboard.press("ControlOrMeta+c")
+  await page.bringToFront()
+  await body.click()
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url() === `${api}/api/v1/contents` && response.status() === 201,
+  )
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(body.locator("img")).toHaveCount(2)
+  const { id, attachment_ids, body: content } = await (await saved).json()
+  expect(attachment_ids).toHaveLength(2)
+  expect(JSON.stringify(content)).not.toMatch(/images\.example\.org|data:image/)
+  await page.goto(`/?note=${id}`)
+  await expect(body.locator("strong")).toHaveText("河岸")
+  await expect(body.locator("img").first()).toHaveJSProperty("naturalWidth", 3)
+  await expect(body.locator("img").last()).toHaveJSProperty("naturalWidth", 3)
+  expect(
+    await body
+      .locator("p, img")
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => element.textContent || element.tagName)
+          .filter((value) => value !== "P"),
+      ),
+  ).toEqual(["河岸", "IMG", "拱桥", "IMG"])
+
+  await source.bringToFront()
+  await source
+    .locator("img")
+    .first()
+    .evaluate((image) => {
+      const range = document.createRange()
+      range.selectNode(image)
+      const selection = document.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+    })
+  await source.keyboard.press("ControlOrMeta+c")
+  await page.bringToFront()
+  await body.locator("strong").click()
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(body.locator("img")).toHaveCount(3)
+  await source.close()
+})
+
+test("网页图片无法读取时提示用户并保留文字", async ({ page }) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await page.route("https://images.example.org/private.png", (route) =>
+    route.abort(),
+  )
+  await body.evaluate((element) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData(
+      "text/html",
+      '<p>原文</p><img src="https://images.example.org/private.png">',
+    )
+    element.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  await expect(body).toContainText("原文")
+  await expect(page.getByText(/无法读取网页图片/)).toBeVisible()
+  await expect(body.locator("img")).toHaveCount(0)
+})
+
 test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) => {
   await loginForNoteTest(page)
   await openNewNote(page)
@@ -446,6 +545,7 @@ test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) 
     if (!image) throw new Error("Could not create test image")
     const data = new DataTransfer()
     data.items.add(new File([image], "paste.png", { type: "image/png" }))
+    data.setData("text/html", `<img src="${canvas.toDataURL()}">`)
     element.dispatchEvent(
       new ClipboardEvent("paste", {
         bubbles: true,

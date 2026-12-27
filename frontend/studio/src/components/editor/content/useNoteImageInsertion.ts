@@ -4,6 +4,35 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { AttachmentsService } from "@/client"
 import { getApiErrorCode } from "@/utils"
+import { insertImageFragment, readWebImage } from "./clipboardImages"
+
+async function uploadImage(
+  editor: Editor,
+  source: File | string,
+  requestId: string,
+) {
+  let file: File
+  try {
+    file = typeof source === "string" ? await readWebImage(source) : source
+  } catch (error) {
+    return {
+      problem: error instanceof RangeError ? "invalidImage" : "webImageFailed",
+    } as const
+  }
+  if (editor.isDestroyed || !editor.isEditable) return {}
+  try {
+    const { data } = await AttachmentsService.attachmentsUpload({
+      body: { file, request_id: requestId },
+    })
+    return { attachment: data }
+  } catch (error) {
+    const code = getApiErrorCode(error)
+    if (code === "unsupported_media_type" || code === "payload_too_large") {
+      return { problem: "invalidImage" } as const
+    }
+    return { retry: { file, requestId } }
+  }
+}
 
 export function useNoteImageInsertion() {
   const { t } = useTranslation()
@@ -11,11 +40,12 @@ export function useNoteImageInsertion() {
 
   async function insert(
     editor: Editor,
-    files: File[],
+    sources: (File | string)[],
     position: number,
-    requests = files.map(() => crypto.randomUUID()),
+    fragment?: DocumentFragment,
+    requests: string[] = sources.map(() => crypto.randomUUID()),
   ) {
-    if (editor.isDestroyed || !editor.isEditable || !files.length) return
+    if (editor.isDestroyed || !editor.isEditable || !sources.length) return
     let at = position
     const mapPosition = ({
       transaction,
@@ -27,52 +57,52 @@ export function useNoteImageInsertion() {
     editor.on("transaction", mapPosition)
     const pending = toast.loading(t("note.blocks.uploading"))
     try {
-      const uploaded = await Promise.allSettled(
-        files.map((file, index) =>
-          AttachmentsService.attachmentsUpload({
-            body: { file, request_id: requests[index] },
-          }),
+      const results = await Promise.all(
+        sources.map((source, index) =>
+          uploadImage(editor, source, requests[index]),
         ),
       )
-      if (editor.isDestroyed) return
-      const images = uploaded.flatMap((result) =>
-        result.status === "fulfilled"
-          ? [
-              {
-                type: "image",
-                attrs: {
-                  attachment_id: result.value.data.id,
-                  alt: result.value.data.original_name,
+      if (editor.isDestroyed || !editor.isEditable) return
+      const attachments = results.map((result) => result.attachment)
+      if (fragment) {
+        insertImageFragment(editor, at, fragment, attachments)
+      } else {
+        const images = attachments.flatMap((attachment) =>
+          attachment
+            ? [
+                {
+                  type: "image",
+                  attrs: {
+                    attachment_id: attachment.id,
+                    alt: attachment.original_name,
+                  },
                 },
-              },
-            ]
-          : [],
-      )
-      if (images.length) editor.commands.insertContentAt(at, images)
-      const failures = uploaded.flatMap((result, index) =>
-        result.status === "rejected" ? [{ index, error: result.reason }] : [],
-      )
-      if (failures.length) {
-        const code = getApiErrorCode(failures[0]?.error)
-        const invalid =
-          code === "unsupported_media_type" || code === "payload_too_large"
-        toast.error(
-          t(invalid ? "note.blocks.invalidImage" : "note.blocks.uploadFailed"),
-          {
-            action: invalid
-              ? undefined
-              : {
-                  label: t("note.retry"),
-                  onClick: () =>
-                    void insert(
-                      editor,
-                      failures.map(({ index }) => files[index]!),
-                      editor.state.selection.from,
-                      failures.map(({ index }) => requests[index]!),
-                    ),
-                },
-          },
+              ]
+            : [],
         )
+        if (images.length) editor.commands.insertContentAt(at, images)
+      }
+      const problems = new Set(results.map((result) => result.problem))
+      for (const problem of problems) {
+        if (problem) toast.error(t(`note.blocks.${problem}`))
+      }
+      const failures = results.flatMap((result) => result.retry ?? [])
+      if (failures.length) {
+        toast.error(t("note.blocks.uploadFailed"), {
+          action: {
+            label: t("note.retry"),
+            onClick: () => {
+              if (editor.isDestroyed) return
+              void insert(
+                editor,
+                failures.map(({ file }) => file),
+                editor.state.selection.from,
+                undefined,
+                failures.map(({ requestId }) => requestId),
+              )
+            },
+          },
+        })
       }
     } finally {
       toast.dismiss(pending)

@@ -159,6 +159,7 @@
       "imageUnavailable": "图片不可用",
       "uploading": "正在上传图片……",
       "uploadFailed": "图片上传失败",
+      "webImageFailed": "无法读取网页图片。请右键选择「复制图片」后再粘贴，或上传本地图片。",
       "invalidImage": "请选择符合大小限制的 PNG、JPEG 或 WebP 图片",
       "chooseNote": "请选择要链接到的笔记。",
       "searchTitle": "搜索笔记标题"

@@ -159,6 +159,7 @@
       "imageUnavailable": "The image is unavailable.",
       "uploading": "Uploading images…",
       "uploadFailed": "The images could not be uploaded.",
+      "webImageFailed": "Could not read the web image. Right-click it, choose “Copy Image” and paste again, or upload a local file.",
       "invalidImage": "Choose a PNG, JPEG, or WebP image within the size limit.",
       "chooseNote": "Choose a note to link to.",
       "searchTitle": "Search note titles"

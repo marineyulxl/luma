@@ -36,6 +36,7 @@ import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { NoteBlockStyle } from "./block-menu/noteBlockActions"
 import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
 import { NoteCodeBlock } from "./code-block/NoteCodeBlock"
+import { clipboardImages } from "./content/clipboardImages"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
 import { useNoteImageInsertion } from "./content/useNoteImageInsertion"
@@ -163,17 +164,20 @@ export default function NoteEditor({
           view.state.selection.$from.parent.type.spec.code
         )
           return false
-        const images = Array.from(clipboard.files).filter((file) =>
-          file.type.startsWith("image/"),
-        )
-        if (images.length) {
-          void insertImages(editor, images, view.state.selection.from)
+        const html = clipboard.getData("text/html")
+        const { sources, fragment } = clipboardImages(clipboard, html)
+        if (sources.length) {
+          void insertImages(
+            editor,
+            sources,
+            view.state.selection.from,
+            fragment,
+          )
           return true
         }
 
         const markdown = editor.markdown
         if (!markdown) return false
-        const html = clipboard.getData("text/html")
         if (
           /<(?:table|h[1-6]|li|blockquote|pre|b|strong|i|em|u|s|a|code|img)(?:\s|>)/i.test(
             html,
