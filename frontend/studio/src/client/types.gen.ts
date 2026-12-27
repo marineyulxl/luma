@@ -237,6 +237,62 @@ export type CategoryPatch = {
 };
 
 /**
+ * ClipMessage
+ */
+export type ClipMessage = {
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant' | 'unknown';
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Message Id
+     */
+    message_id?: string | null;
+    /**
+     * Occurred At
+     */
+    occurred_at?: string | null;
+    /**
+     * Gap
+     */
+    gap?: boolean;
+    /**
+     * Missing Media
+     */
+    missing_media?: boolean;
+};
+
+/**
+ * ClipResult
+ */
+export type ClipResult = {
+    /**
+     * Content Id
+     */
+    content_id: string;
+    /**
+     * Status
+     */
+    status: 'saved' | 'duplicate' | 'partial';
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Added
+     */
+    added: number;
+    /**
+     * Pending
+     */
+    pending?: Array<number>;
+};
+
+/**
  * ContentCreate
  */
 export type ContentCreate = {
@@ -465,6 +521,64 @@ export type ContentSummary = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * ConversationClip
+ */
+export type ConversationClip = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Account Id
+     */
+    account_id: string;
+    /**
+     * Platform
+     */
+    platform: 'doubao' | 'chatgpt';
+    /**
+     * Conversation Id
+     */
+    conversation_id?: string | null;
+    /**
+     * Page Id
+     */
+    page_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Messages
+     */
+    messages: Array<ClipMessage>;
+    /**
+     * Memo
+     */
+    memo?: string;
+    /**
+     * Space Id
+     */
+    space_id?: string | null;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string>;
+    /**
+     * Append To
+     */
+    append_to?: string | null;
+    /**
+     * Expected Version
+     */
+    expected_version?: number | null;
 };
 
 /**
@@ -2491,6 +2605,31 @@ export type importMarkdownResponses = {
 };
 
 export type importMarkdownResponse = importMarkdownResponses[keyof importMarkdownResponses];
+
+export type saveConversationClipData = {
+    body: ConversationClip;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/extension';
+};
+
+export type saveConversationClipErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type saveConversationClipError = saveConversationClipErrors[keyof saveConversationClipErrors];
+
+export type saveConversationClipResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClipResult;
+};
+
+export type saveConversationClipResponse = saveConversationClipResponses[keyof saveConversationClipResponses];
 
 export type attachmentsUploadData = {
     body: Body_attachments_upload;

@@ -194,3 +194,52 @@ class ConversationMessage(ApiModel):
 
 class ConversationMessagePage(Page[ConversationMessage]):
     pass
+
+
+class ClipMessage(ApiModel):
+    role: Literal["user", "assistant", "unknown"]
+    text: str = Field(min_length=1, max_length=200_000)
+    message_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,128}$")
+    occurred_at: AwareDatetime | None = None
+    gap: bool = False
+    missing_media: bool = False
+
+
+class ConversationClip(ApiModel):
+    request_id: UUID
+    account_id: UUID
+    platform: Literal["doubao", "chatgpt"]
+    conversation_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,128}$")
+    page_id: UUID
+    title: str = Field(min_length=1, max_length=255)
+    messages: list[ClipMessage] = Field(min_length=1, max_length=500)
+    memo: str = Field(default="", max_length=4000)
+    space_id: UUID | None = None
+    category_id: UUID | None = None
+    tags: list[str] = Field(default_factory=list, max_length=30)
+    append_to: UUID | None = None
+    expected_version: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def valid_clip(self) -> Self:
+        ids = [m.message_id for m in self.messages if m.message_id]
+        fields = [self.title, *self.tags, *(m.text for m in self.messages)]
+        if (
+            len(set(ids)) != len(ids)
+            or any(not s.strip() or "\0" in s for s in fields)
+            or any(len(tag) > 80 for tag in self.tags)
+            or "\0" in self.memo
+            or sum(len(s.encode()) for s in fields) > 2_000_000
+            or (self.category_id is not None and self.space_id is None)
+            or (self.append_to is None) != (self.expected_version is None)
+        ):
+            raise ValueError("请核对收藏内容、目录和消息编号")
+        return self
+
+
+class ClipResult(ApiModel):
+    content_id: UUID
+    status: Literal["saved", "duplicate", "partial"]
+    version: int
+    added: int
+    pending: list[int] = Field(default_factory=list)

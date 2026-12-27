@@ -10,6 +10,8 @@
 
 标签管理及单项关联见[目录规格](../specs/organization.md#api-接口)。历史列表、历史详情和恢复在 /contents/{content_id}/history 下，恢复需 expected_version。POST /imports/markdown 接收单篇原文、相对路径、批次和结构化正文。Markdown 下载由 Studio 本地生成。
 
+`POST /imports/extension` 由 Studio 当前账号提交[网页对话收藏](../specs/extension.md)。`account_id` 必须与登录账号相同，`request_id` 用于重试。一次最多 500 条纯文字消息，单条最多 20 万字符，标题、标签及消息合计不超过 2 MB。响应包含 `content_id`、`version`、`added`，状态为 `saved`、`duplicate` 或 `partial`。部分重复的 `pending` 返回从零开始的待添加消息下标。确认追加需附上 `append_to` 和 `expected_version`，冲突返回 409。按平台和会话 ID 构造来源链接。
+
 目录树返回正文版本供删除校验。`DELETE /contents/{content_id}` 将单篇笔记移入回收站。`GET /trash` 和 `GET /trash/{content_id}` 仅返回本人的已删除笔记。`POST /trash/{content_id}/restore` 恢复为私人笔记，`DELETE /trash/{content_id}` 永久删除。两个删除操作通过查询参数提交 expected_version，恢复通过请求体提交。
 
 ## 灵脑目标接口

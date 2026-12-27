@@ -180,6 +180,7 @@ def update(
     body: NoteSave,
     *,
     restoring: bool = False,
+    commit: bool = True,
 ) -> ContentDetail:
     try:
         lock_owner(db, owner)
@@ -221,7 +222,8 @@ def update(
         db.add(stored)
         if restoring or (stored.history_due is not None and stored.history_due <= now):
             history.snapshot(db, row, stored, now)
-        db.commit()
+        if commit:
+            db.commit()
         return detail(db, owner, content_id)
     except Exception:
         db.rollback()
