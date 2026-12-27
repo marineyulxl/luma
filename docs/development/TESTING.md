@@ -22,6 +22,8 @@ uv run python -m scripts.run_studio_tests tests/note-save.spec.ts --reporter=dot
 
 ## 验收记录
 
+2026-12-28 插件 0.1.3。插件单测 4 项、后端收藏测试 2 项、Chromium 模拟 ChatGPT 和豆包联调 1 项通过。后端与联调使用 `luma_test` 随机 schema。联调通过独立测试副本验证子文件夹与未归类收藏、只选 AI 回复、打开笔记和检索。插件与 Studio 类型检查、改动文件 Biome、WXT 生产构建和打包通过。另核对 ZIP 与 `chrome-mv3` 逐文件一致，清单除版本号外与 0.1.2 相同，脚本使用 `folder_id`、`/n/` 和本机 Studio 地址，未包含旧归属字段或旧笔记地址。未在真实站点或 Edge 验收。
+
 2026-12-27 插件 0.1.1。在真实 ChatGPT 普通对话页复现旧版「未识别到消息」，观察到 `data-turn-key`、`data-turn-transcript` 和提问正文结构。使用脱敏模拟页补测同一轮的两条消息、嵌套代码、生成中回复、隐藏分支、输入框草稿和操作按钮。插件单测 4 项、隔离 Chromium 插件联调 1 项、插件及 Studio 类型检查和改动文件 Biome 均通过。新版未在该真实页面复验。
 
 2026-12-27 浏览器插件本地试用版。后端收藏与笔记 22 项、插件单元测试 4 项通过。Chromium 工作区和资料管理 9 项通过，插件联调在修正未知角色全选与重新读取后单独复验通过。数据库使用 `luma_test` 随机 schema。Studio、插件类型检查与生产构建通过。Studio 构建仍提示部分包超过 500 kB。
