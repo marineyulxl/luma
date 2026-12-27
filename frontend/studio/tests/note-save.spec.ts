@@ -1176,6 +1176,220 @@ test("深色窄屏粘贴 Markdown 围栏代码按语言高亮并保留缩进", a
   await expectCodeMenuColors(body.locator(".note-code"))
 })
 
+test("本文目录按层级导航，跟随滚动并在窄屏定位同名标题", async ({
+  page,
+}, info) => {
+  const headers = await loginForNoteTest(page)
+  const chapters = Array.from({ length: 60 }, (_, index) => ({
+    type: "heading",
+    attrs: { level: (index % 3) + 1 },
+    content: [
+      {
+        type: "text",
+        text: index % 3 === 1 ? "本节练习" : `章节 ${index + 1}`,
+      },
+    ],
+  }))
+  const response = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "学习笔记",
+      body: {
+        type: "doc",
+        content: chapters.flatMap((heading) => [
+          heading,
+          ...Array.from({ length: 8 }, () => ({
+            type: "paragraph",
+            content: [
+              { type: "text", text: "整理章节笔记，复习这一节的内容。" },
+            ],
+          })),
+        ]),
+      },
+    },
+  })
+  expect(response.ok()).toBeTruthy()
+  const { id } = await response.json()
+  const changes: string[] = []
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      request.url().endsWith(`/contents/${id}`)
+    )
+      changes.push(request.url())
+  })
+  await page.goto(`/?note=${id}`)
+  const trigger = page.getByRole("button", { name: "本文目录" })
+  const menu = page.getByRole("navigation", { name: "本文目录" })
+  const items = menu.getByRole("button")
+  const current = menu.locator("[aria-current=location]")
+  const stage = page.locator(".studio-stage")
+  const body = page.locator(".tiptap")
+  const headings = body.getByRole("heading")
+  await trigger.hover()
+  await expect(items).toHaveCount(chapters.length)
+  await expect(current).toHaveText("章节 1")
+  await expect(items.first()).toHaveCSS("padding-inline-start", "12px")
+  await expect(items.nth(2)).toHaveCSS("padding-inline-start", "38px")
+  await page.screenshot({ path: info.outputPath("outline.png") })
+  await items.nth(4).click()
+  await expect(menu).toBeHidden()
+  await expect(headings.nth(4)).toBeInViewport()
+  await trigger.press("Enter")
+  await expect(items.nth(4)).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
+  await stage.evaluate((element) => element.scrollBy(0, 400))
+  await trigger.hover()
+  await expect(current).toHaveText("章节 6")
+  await stage.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await expect(current).toHaveText("章节 60")
+  await expect(current).toBeInViewport()
+  await page.mouse.move(20, 300)
+  await expect(menu).toBeHidden()
+  await trigger.hover()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 760 })
+  await page
+    .locator(".studio-header")
+    .getByRole("button", { name: "本文目录" })
+    .hover()
+  await expect(menu).toBeVisible()
+  await page.screenshot({ path: info.outputPath("outline-mobile.png") })
+  await items.nth(7).click()
+  await expect(menu).toBeHidden()
+  await expect(headings.nth(7)).toBeInViewport()
+  expect((await headings.nth(7).boundingBox())!.y).toBeGreaterThanOrEqual(
+    (await page.locator(".studio-header").boundingBox())!.height,
+  )
+  expect(changes).toEqual([])
+
+  // Inserting text shifts later headings without changing any menu labels.
+  await body.locator("p").first().click()
+  await page.keyboard.insertText("补充第一节的说明")
+  await trigger.hover()
+  await items.nth(40).click()
+  await expect(headings.nth(40)).toBeInViewport()
+})
+
+test("本文目录重载后悬停或点击均不固定，离开条纹和列表即收起", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const response = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "目录悬停",
+      body: {
+        type: "doc",
+        content: ["第一节", "第二节", "第三节"].map((text) => ({
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text }],
+        })),
+      },
+    },
+  })
+  expect(response.ok()).toBeTruthy()
+  const { id } = await response.json()
+  await page.goto(`/?note=${id}`)
+  const rail = page.getByRole("button", { name: "本文目录" })
+  const menu = page.getByRole("navigation", { name: "本文目录" })
+  const item = menu.getByRole("button", { name: "第二节" })
+  const body = page.locator(".tiptap h2").first()
+  await expect(rail).toBeVisible()
+  await page.reload()
+  await body.hover()
+  await rail.hover()
+  await expect(item).toBeVisible()
+  await body.hover()
+  await expect(menu).toBeHidden()
+
+  for (const click of [false, true]) {
+    await rail.hover()
+    await expect(item).toBeVisible()
+    if (click) await rail.click()
+    await item.hover()
+    // Stay in the list past the close delay before moving to another row.
+    await page.waitForTimeout(200)
+    await expect(item).toBeVisible()
+    await menu.getByRole("button", { name: "第三节" }).hover()
+    await body.hover()
+    await expect(menu).toBeHidden()
+  }
+
+  // Block bubbling at the target to simulate missed delegated pointer events.
+  await rail.evaluate((element) => {
+    for (const type of ["pointerover", "pointermove"]) {
+      element.addEventListener(type, (event) => event.stopPropagation())
+    }
+  })
+  await rail.hover()
+  await expect(item).toBeVisible({ timeout: 1500 })
+  await item.hover()
+  await item.evaluate((element) => {
+    element.addEventListener("pointerout", (event) => event.stopPropagation())
+  })
+  await body.hover()
+  await expect(menu).toBeHidden({ timeout: 1500 })
+
+  // The mouse can leave before React commits a large list. No further
+  // movement should be needed to close the preview.
+  await rail.evaluate((element) => {
+    const outside = document.querySelector(".tiptap")!
+    const init = { bubbles: true, pointerType: "mouse" }
+    element.dispatchEvent(new PointerEvent("pointerover", init))
+    element.dispatchEvent(
+      new PointerEvent("pointerout", { ...init, relatedTarget: outside }),
+    )
+    outside.dispatchEvent(new PointerEvent("pointermove", init))
+  })
+  await page.waitForTimeout(250)
+  await expect(menu).toBeHidden({ timeout: 1000 })
+})
+
+test("本文目录随正文标题增删和改名更新", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.addInitScript(() => localStorage.setItem("luma-ui-theme", "dark"))
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  const trigger = page.getByRole("button", { name: "本文目录" })
+  await body.click()
+  await page.keyboard.type("# ")
+  await page.keyboard.insertText("准备")
+  await expect(trigger).toHaveCount(0)
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("## ")
+  await page.keyboard.insertText("示例")
+  await expect(trigger).toBeVisible()
+  await page.keyboard.insertText("代码")
+  const entry = page.getByRole("button", { name: "示例代码" })
+  await body.locator("h2").hover()
+  const rail = (await trigger.boundingBox())!
+  await page.mouse.move(
+    page.viewportSize()!.width - 1,
+    rail.y + rail.height / 2,
+  )
+  await expect(entry).toBeVisible()
+  await expect(body).toBeFocused()
+  await entry.hover()
+  await expect(entry).toBeVisible()
+  await body.locator("h2").hover()
+  await expect(entry).toBeHidden()
+  await trigger.click()
+  await expect(entry).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(entry).toBeHidden()
+  await body.locator("h2").click()
+  await page.keyboard.press("End")
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace")
+  await expect(trigger).toHaveCount(0)
+})
+
 test("待办、折叠、提示框、目录和笔记链接保存后可重开", async ({ page }) => {
   const headers = await loginForNoteTest(page)
   const target = await page.request.post(`${api}/api/v1/contents`, {

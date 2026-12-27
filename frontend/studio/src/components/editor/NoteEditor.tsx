@@ -39,6 +39,7 @@ import { NoteCodeBlock } from "./code-block/NoteCodeBlock"
 import { clipboardImages } from "./content/clipboardImages"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
+import { NoteNavigation } from "./content/NoteNavigation"
 import { useNoteImageInsertion } from "./content/useNoteImageInsertion"
 import { EditorHeaderSlot } from "./EditorHeaderSlot"
 import { exportMarkdown } from "./exportMarkdown"
@@ -622,6 +623,7 @@ export default function NoteEditor({
               className="hidden whitespace-nowrap sm:inline"
             />
           )}
+          {editor && canEdit && <NoteNavigation editor={editor} />}
           {editor && canEdit && (
             <button
               type="button"

@@ -47,3 +47,74 @@
 .note-editor .tiptap input {
   accent-color: var(--studio-blue);
 }
+
+.note-outline-rail {
+  position: fixed;
+  inset-inline-end: 0;
+  top: clamp(84px, 15dvh, 150px);
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: clamp(4px, 1.2dvh, 10px);
+  width: min(5vw, 54px);
+  padding: 12px 14px 12px 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.note-outline-rail span {
+  pointer-events: none;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--studio-subtle) 36%, transparent);
+}
+.note-outline-rail span[data-active="true"] {
+  background: var(--studio-blue);
+}
+.note-outline-popup {
+  z-index: 50;
+  width: min(260px, 100vw - 24px);
+  padding: 8px;
+  background: var(--studio-paper);
+  color: var(--studio-subtle);
+  border: 1px solid var(--studio-line);
+  border-radius: 14px;
+  box-shadow:
+    0 12px 36px #0b183614,
+    0 2px 6px #0b183608;
+}
+.note-outline-popup nav {
+  max-height: min(65dvh, var(--radix-popover-content-available-height) - 18px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.note-outline-popup button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  padding: 6px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.note-outline-popup button:hover {
+  background: var(--studio-hover);
+  color: var(--studio-ink);
+}
+.note-outline-popup [aria-current="location"] {
+  color: var(--studio-blue);
+  font-weight: 600;
+}
+.note-outline-rail:focus-visible,
+.note-outline-popup button:focus-visible {
+  outline: 2px solid var(--studio-blue);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .note-outline-popup button {
+    min-height: 44px;
+  }
+}

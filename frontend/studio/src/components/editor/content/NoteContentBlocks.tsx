@@ -4,13 +4,13 @@ import {
   type NodeViewProps,
   NodeViewWrapper,
   ReactNodeViewRenderer,
-  useEditorState,
 } from "@tiptap/react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AttachmentsService } from "@/client"
 import useAuth from "@/hooks/useAuth"
 import { ResizableNoteImage } from "./ResizableNoteImage"
+import { useNoteHeadings } from "./useNoteHeadings"
 
 export const NoteCallout = Node.create({
   name: "callout",
@@ -30,21 +30,7 @@ export const NoteCallout = Node.create({
 
 function NoteOutline({ editor }: NodeViewProps) {
   const { t } = useTranslation()
-  const headings = useEditorState({
-    editor,
-    selector: ({ editor }) => {
-      const result: { pos: number; level: number; text: string }[] = []
-      editor.state.doc.descendants((node, pos) => {
-        if (node.type.name === "heading" && node.textContent.trim())
-          result.push({
-            pos,
-            level: Number(node.attrs.level),
-            text: node.textContent,
-          })
-      })
-      return result
-    },
-  })
+  const { headings, read } = useNoteHeadings(editor)
   return (
     <NodeViewWrapper
       contentEditable={false}
@@ -54,9 +40,9 @@ function NoteOutline({ editor }: NodeViewProps) {
         <p className="text-sm font-medium">{t("note.blocks.outline")}</p>
         {headings.length ? (
           <ol className="mt-1 space-y-1">
-            {headings.map(({ pos, level, text }) => (
+            {headings.map(({ index, level, text }) => (
               <li
-                key={pos}
+                key={index}
                 style={{
                   paddingInlineStart:
                     (Math.max(1, Math.min(level, 6)) - 1) * 12,
@@ -65,7 +51,9 @@ function NoteOutline({ editor }: NodeViewProps) {
                 <button
                   type="button"
                   className="text-start text-sm text-muted-foreground hover:text-foreground hover:underline"
-                  onClick={() => editor.commands.focus(pos + 1)}
+                  onClick={() =>
+                    editor.commands.focus(read().positions[index] + 1)
+                  }
                 >
                   {text}
                 </button>

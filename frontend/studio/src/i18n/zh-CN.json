@@ -151,6 +151,7 @@
       "fold": "折叠块",
       "callout": "提示框",
       "outline": "目录",
+      "pageOutline": "本文目录",
       "emptyOutline": "添加标题后会自动生成目录。",
       "image": "图片",
       "link": "链接到笔记",
