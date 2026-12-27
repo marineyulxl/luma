@@ -10,6 +10,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AttachmentsService } from "@/client"
 import useAuth from "@/hooks/useAuth"
+import { ResizableNoteImage } from "./ResizableNoteImage"
 
 export const NoteCallout = Node.create({
   name: "callout",
@@ -90,7 +91,18 @@ export const NoteToc = Node.create({
   addNodeView: () => ReactNodeViewRenderer(NoteOutline),
 })
 
-function PrivateNoteImage({ node }: NodeViewProps) {
+function imageWidth(value: unknown) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : null
+}
+
+function PrivateNoteImage({
+  node,
+  editor,
+  selected,
+  updateAttributes,
+}: NodeViewProps) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const attachmentId = node.attrs.attachment_id as string | null
@@ -121,10 +133,16 @@ function PrivateNoteImage({ node }: NodeViewProps) {
   return (
     <NodeViewWrapper contentEditable={false} className="my-3">
       {image && image.blob === blob ? (
-        <img
+        <ResizableNoteImage
           src={image.url}
           alt={alt}
-          className="max-w-full rounded-md object-contain"
+          width={imageWidth(node.attrs.width)}
+          selected={selected}
+          onResize={
+            editor.isEditable
+              ? (width) => updateAttributes({ width })
+              : undefined
+          }
         />
       ) : isError || !attachmentId ? (
         <div className="text-sm text-muted-foreground">
@@ -159,11 +177,19 @@ export const NoteImage = Node.create({
       parseHTML: (element) => element.getAttribute("data-attachment-id"),
     },
     alt: { default: "", parseHTML: (element) => element.textContent ?? "" },
+    width: {
+      default: null,
+      parseHTML: (element) =>
+        imageWidth(Number(element.getAttribute("data-width"))),
+    },
   }),
   parseHTML: () => [{ tag: "figure[data-attachment-id]" }],
   renderHTML: ({ node }) => [
     "figure",
-    { "data-attachment-id": node.attrs.attachment_id },
+    {
+      "data-attachment-id": node.attrs.attachment_id,
+      "data-width": imageWidth(node.attrs.width),
+    },
     node.attrs.alt,
   ],
   addNodeView: () => ReactNodeViewRenderer(PrivateNoteImage),

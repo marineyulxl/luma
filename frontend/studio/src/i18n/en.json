@@ -157,6 +157,8 @@
       "expand": "Expand block",
       "collapse": "Collapse block",
       "imageUnavailable": "The image is unavailable.",
+      "resizeImage": "Resize image",
+      "resizeImageHint": "Drag or use the arrow keys to resize. Double-click or press Enter to reset.",
       "uploading": "Uploading images…",
       "uploadFailed": "The images could not be uploaded.",
       "webImageFailed": "Could not read the web image. Right-click it, choose “Copy Image” and paste again, or upload a local file.",

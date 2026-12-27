@@ -157,6 +157,8 @@
       "expand": "展开折叠块",
       "collapse": "收起折叠块",
       "imageUnavailable": "图片不可用",
+      "resizeImage": "调整图片宽度",
+      "resizeImageHint": "拖动或按左右方向键调整宽度，双击或按回车恢复原始大小",
       "uploading": "正在上传图片……",
       "uploadFailed": "图片上传失败",
       "webImageFailed": "无法读取网页图片。请右键选择「复制图片」后再粘贴，或上传本地图片。",

@@ -564,6 +564,63 @@ test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) 
   )
 })
 
+test("图片拖动等比缩放，重开后保留宽度，支持键盘调整和复位", async ({
+  page,
+}) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  const created = page.waitForResponse(
+    (response) =>
+      response.url() === `${api}/api/v1/contents` && response.status() === 201,
+  )
+  await body.evaluate((element) => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 480
+    canvas.height = 240
+    const clipboardData = new DataTransfer()
+    clipboardData.setData("text/html", `<img src="${canvas.toDataURL()}">`)
+    element.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  const { id, attachment_ids } = await (await created).json()
+  const image = body.locator("img")
+  await expect(image).toHaveCSS("width", "480px")
+  await image.hover()
+  const handle = body.getByRole("button", { name: "调整图片宽度" })
+  await handle.hover()
+  const box = (await handle.boundingBox())!
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url() === `${api}/api/v1/contents/${id}` &&
+      response.request().method() === "PATCH",
+  )
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, {
+    steps: 5,
+  })
+  await expect(image).toHaveCSS("width", "360px")
+  await page.mouse.up()
+  expect((await (await saved).json()).attachment_ids).toEqual(attachment_ids)
+  await page.goto(`/?note=${id}`)
+  await expect(image).toHaveCSS("width", "360px")
+  await expect(image).toHaveCSS("height", "180px")
+  await handle.press("ArrowRight")
+  await expect(image).toHaveCSS("width", "372px")
+  await handle.dblclick()
+  await expect(image).toHaveCSS("width", "480px")
+  await page.setViewportSize({ width: 360, height: 760 })
+  await expect
+    .poll(() => image.evaluate((element) => element.clientWidth))
+    .toBeLessThan(360)
+})
+
 for (const theme of ["light", "dark"] as const) {
   test(`斜杠菜单材质及键盘状态 · ${theme}`, async ({ page }, testInfo) => {
     const width = theme === "dark" ? 320 : 1280
