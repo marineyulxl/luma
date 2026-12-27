@@ -17,6 +17,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+
 import type { FileRouteTypes } from "@/routeTree.gen"
 
 export type Item = {
@@ -54,7 +55,7 @@ export function Main({ items }: MainProps) {
               item.path === "/records"
                 ? records === "all"
                 : pathname === item.path &&
-                  (item.path !== "/" || (!activeId && !search.space))
+                  (item.path !== "/" || (!activeId && !search.folder))
 
             return (
               <SidebarMenuItem key={item.path}>

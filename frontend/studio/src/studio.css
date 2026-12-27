@@ -142,7 +142,7 @@ body {
   font-size: 12px;
   font-weight: 500;
 }
-.space-create {
+.folder-create {
   display: flex;
   align-items: center;
   padding: 6px 9px;
@@ -152,11 +152,11 @@ body {
   border-radius: 8px;
   color: var(--studio-subtle);
 }
-.space-create svg {
+.folder-create svg {
   width: 16px;
   height: 16px;
 }
-.space-create:hover {
+.folder-create:hover {
   background: var(--studio-hover);
   color: var(--studio-blue);
 }

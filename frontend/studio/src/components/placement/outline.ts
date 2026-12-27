@@ -1,22 +1,16 @@
-import type { NoteMove, NoteNode, NoteOutline, SpaceDetail } from "@/client"
+import type { FolderDetail, NoteMove, NoteNode, NoteOutline } from "@/client"
 
 export type Location = Omit<NoteMove, "expected_location_version">
 export const unassigned: Location = {
-  space_id: null,
-  category_id: null,
+  folder_id: null,
   parent_note_id: null,
 }
-export function locationOf({
-  space_id,
-  category_id,
-  parent_note_id,
-}: Location): Location {
-  return { space_id, category_id, parent_note_id }
+export function locationOf({ folder_id, parent_note_id }: Location): Location {
+  return { folder_id, parent_note_id }
 }
 export function locationKey(loc: Location) {
   if (loc.parent_note_id) return `n:${loc.parent_note_id}`
-  if (loc.category_id) return `c:${loc.category_id}`
-  return loc.space_id ? `s:${loc.space_id}` : ""
+  return loc.folder_id ? `f:${loc.folder_id}` : ""
 }
 function below(note: NoteNode): Location {
   return { ...locationOf(note), parent_note_id: note.id }
@@ -29,11 +23,11 @@ export type Destination = {
   location: Location
   parent: string
   note?: NoteNode
-  space?: SpaceDetail
+  folder?: FolderDetail
 }
 
 export function buildOutline(
-  spaces: SpaceDetail[],
+  folders: FolderDetail[],
   data: NoteOutline | undefined,
   untitled: string,
 ) {
@@ -47,32 +41,19 @@ export function buildOutline(
     list.push(node)
     groups.set(node.parent, list)
   }
-  for (const space of spaces) {
-    const location = { ...unassigned, space_id: space.id }
+  for (const folder of folders) {
+    const location = { ...unassigned, folder_id: folder.id }
     add({
       key: locationKey(location),
-      name: space.name,
+      name: folder.name,
       location,
-      parent: "",
-      space,
-    })
-  }
-  for (const category of data?.categories ?? []) {
-    const location = {
-      ...unassigned,
-      space_id: category.space_id,
-      category_id: category.id,
-    }
-    add({
-      key: locationKey(location),
-      name: category.name,
-      location,
-      parent: locationKey({ ...location, category_id: category.parent_id }),
+      parent: locationKey({ ...unassigned, folder_id: folder.parent_id }),
+      folder,
     })
   }
   for (const note of data?.notes ?? []) {
     notes.set(note.id, note)
-    if (!note.space_id) loose++
+    if (!note.folder_id) loose++
     const location = below(note)
     add({
       key: locationKey(location),
@@ -100,6 +81,8 @@ export function buildOutline(
     notes,
     nodes,
     children,
+    childFolders: (location: Location) =>
+      children(location).flatMap((node) => (node.folder ? [node.folder] : [])),
     trail,
     loose,
     label: (loc: Location) =>

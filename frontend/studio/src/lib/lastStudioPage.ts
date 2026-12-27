@@ -6,7 +6,7 @@ const lastPageSchema = z.union([
     note: z.uuid(),
     draft: z.uuid().optional(),
   }),
-  z.object({ space: z.uuid(), category: z.uuid().optional() }),
+  z.object({ folder: z.uuid() }),
 ])
 
 type LastStudioPage = z.infer<typeof lastPageSchema>

@@ -13,12 +13,12 @@ import { ContentService } from "@/client"
 import { NoteMenu } from "@/components/placement/TreeMenu"
 import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
+import { noteLink } from "@/lib/noteNavigation"
 import { usePlacement } from "./placement/PlacementProvider"
 import "./NotePlaceholder.css"
 
 export function useNoteSummaries({
-  space,
-  category,
+  folder,
   title,
   term,
   tag,
@@ -27,8 +27,7 @@ export function useNoteSummaries({
   oldest,
   enabled = true,
 }: {
-  space?: string
-  category?: string
+  folder?: string
   title?: string
   term?: string
   tag?: string
@@ -42,8 +41,7 @@ export function useNoteSummaries({
     queryKey: [
       "notes",
       user?.id,
-      space,
-      category,
+      folder,
       title,
       term,
       tag,
@@ -57,10 +55,9 @@ export function useNoteSummaries({
       (
         await ContentService.listNotes({
           query: {
-            space_id: space,
+            folder_id: folder,
             unassigned,
             oldest_first: oldest || undefined,
-            category_id: category,
             title,
             q: term,
             tag_id: tag,
@@ -154,8 +151,7 @@ function Highlight({ text, term }: { text: string; term?: string }) {
 
 export function NoteList({
   query,
-  space,
-  category,
+  folder,
   selected,
   unassigned,
   onSelect,
@@ -163,8 +159,7 @@ export function NoteList({
   term,
 }: {
   query: Notes
-  space?: string
-  category?: string
+  folder?: string
   selected?: string
   unassigned?: boolean
   onSelect?: () => void
@@ -173,7 +168,7 @@ export function NoteList({
 }) {
   const { t, i18n } = useTranslation()
   const { tree, drag } = usePlacement()
-  const records = !search && !space
+  const records = !search && !folder
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const yesterday = new Date(today)
@@ -221,14 +216,11 @@ export function NoteList({
                 )}
               <NoteMenu note={note} disabled={search}>
                 <Link
-                  to="/"
-                  search={{
-                    note: note.id,
-                    space,
-                    category,
+                  {...noteLink(note.id, {
+                    folder,
                     unassigned,
                     from: records ? "records" : undefined,
-                  }}
+                  })}
                   {...(!search ? drag.draggable(note) : {})}
                   aria-label={name}
                   data-selected={selected === note.id}
@@ -255,7 +247,7 @@ export function NoteList({
                   }}
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    {(search || space) && (
+                    {(search || folder) && (
                       <FileText className="size-4 shrink-0 text-muted-foreground" />
                     )}
                     <strong className="min-w-0 flex-1 truncate">
@@ -274,10 +266,10 @@ export function NoteList({
                   )}
                   {(records || search) && (
                     <span className="note-location">
-                      {note.space_id ? <FolderOpen /> : <FolderMinus />}
+                      {note.folder_id ? <FolderOpen /> : <FolderMinus />}
                       <span className="truncate">
-                        {note.space_id
-                          ? tree.label(note) || t("spaces.loading")
+                        {note.folder_id
+                          ? tree.label(note) || t("folders.loading")
                           : [t("placement.loose"), tree.label(note)]
                               .filter(Boolean)
                               .join(" / ")}

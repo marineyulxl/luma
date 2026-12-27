@@ -4,14 +4,14 @@ import { directoryCreator, loginForNoteTest } from "./utils/notes"
 
 test("中文正文命中片段、路径、高亮与方向键打开", async ({ page }) => {
   const create = await directoryCreator(page)
-  const space_id = await create("spaces", { name: "资料汇总" })
-  const category_id = await create(`spaces/${space_id}/categories`, {
+  const folder_id = await create("folders", { name: "资料汇总" })
+  const childId = await create("folders", {
+    parent_id: folder_id,
     name: "长期记忆",
   })
   const id = await create("contents", {
     title: "纸飞机",
-    space_id,
-    category_id,
+    folder_id: childId,
     body: {
       content: [
         {
@@ -47,7 +47,7 @@ test("标签新建、改色、筛选和解除", async ({ page }) => {
   const create = await directoryCreator(page)
   await create("contents", { title: "隐藏记录" })
   const id = await create("contents", { title: "标签测试" })
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   await page.getByRole("button", { name: "添加标签" }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("标签名称").fill("研究")
@@ -85,7 +85,7 @@ test("历史预览和恢复保留恢复前正文，刷新可重开", async ({ pa
       ],
     },
   })
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const body = page.getByRole("textbox", { name: "正文" })
   await expect(body).toHaveText("原始正文")
   await body.fill("改写后的正文")

@@ -14,6 +14,12 @@
 uv run python -m scripts.run_studio_tests tests/note-save.spec.ts --reporter=dot -g 图片拖动
 ```
 
+### 文件夹与笔记归属
+
+- 目录树或菜单交互变更按影响选跑 `directory-editor`、`directory-keyboard`、`directory-order`。覆盖「知识库」标题、顶层与嵌套创建、同级重名、跨层拖放、移到顶层、阻止循环、展开状态、触屏和键盘。
+- 改动归属字段或约束时，验证迁移升级与回退、跨账号隔离、并发顺序冲突、非空删除保护（含回收站）。迁移用独立临时 schema，避免和 HTTP 用例共用表锁。
+- 联动验证 `/f/$folderId`、`/n/$noteId`、直属与未归类筛选、移动父笔记及撤销、首存重试、刷新与恢复。涉及导入或插件时补测多级路径、同名文件夹区分和实际保存归属。
+
 ## 验收记录
 
 2026-12-27 插件 0.1.1。在真实 ChatGPT 普通对话页复现旧版「未识别到消息」，观察到 `data-turn-key`、`data-turn-transcript` 和提问正文结构。使用脱敏模拟页补测同一轮的两条消息、嵌套代码、生成中回复、隐藏分支、输入框草稿和操作按钮。插件单测 4 项、隔离 Chromium 插件联调 1 项、插件及 Studio 类型检查和改动文件 Biome 均通过。新版未在该真实页面复验。

@@ -1,13 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router"
+import { useNavigate, useParams, useRouterState } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import {
-  type CategoryDetail,
   ContentService,
+  type FolderDetail,
   type NoteNode,
   OrganizationService,
-  type SpaceDetail,
 } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,20 +24,19 @@ import { usePlacement } from "./PlacementProvider"
 class UnsavedNoteError extends Error {}
 
 export type Removal =
-  | { kind: "directory"; item: SpaceDetail | CategoryDetail }
+  | { kind: "directory"; item: FolderDetail }
   | { kind: "note" | "purge"; item: NoteNode }
 
 function parentOf(target: Removal) {
   if (target.kind === "note")
     return {
-      space: target.item.space_id ?? undefined,
-      category: target.item.category_id ?? undefined,
+      folder: target.item.folder_id ?? undefined,
+
       parent: target.item.parent_note_id ?? undefined,
     }
-  if (target.kind === "directory" && "space_id" in target.item)
+  if (target.kind === "directory")
     return {
-      space: target.item.space_id,
-      category: target.item.parent_id ?? undefined,
+      folder: target.item.parent_id ?? undefined,
     }
   return {}
 }
@@ -61,7 +59,7 @@ function ConfirmRemoval({
     usePlacement()
   const cache = useQueryClient()
   const navigate = useNavigate()
-  const search = useSearch({ strict: false })
+  const { folderId } = useParams({ strict: false })
   const path = useRouterState({ select: (s) => s.location.pathname })
   const id = target.item.id
   const name =
@@ -71,16 +69,14 @@ function ConfirmRemoval({
   const current =
     target.kind === "note"
       ? id === activeId
-      : target.kind === "directory" &&
-        path === "/records" &&
-        (search.category ?? search.space) === id
+      : target.kind === "directory" && folderId === id
   const containsDraft =
     path === "/" &&
     !activeId &&
     target.kind !== "purge" &&
     (target.kind === "note"
       ? draftLocation.parent_note_id === id
-      : (draftLocation.category_id ?? draftLocation.space_id) === id)
+      : draftLocation.folder_id === id)
   const remove = useMutation({
     mutationFn: async () => {
       const needsFlush = containsDraft || (current && target.kind === "note")
@@ -88,16 +84,10 @@ function ConfirmRemoval({
       if (needsFlush && !snapshot) throw new UnsavedNoteError()
       if (target.kind === "directory") {
         const query = { expected_updated_at: target.item.updated_at }
-        if ("space_id" in target.item)
-          await OrganizationService.categoriesDelete({
-            path: { category_id: id },
-            query,
-          })
-        else
-          await OrganizationService.spacesDelete({
-            path: { space_id: id },
-            query,
-          })
+        await OrganizationService.foldersDelete({
+          path: { folder_id: id },
+          query,
+        })
       } else if (target.kind === "purge") {
         await ContentService.purge({
           path: { content_id: id },
@@ -118,10 +108,7 @@ function ConfirmRemoval({
     },
     onSuccess: async ({ relocateDraft }) => {
       const last = readLastStudioPage(ownerId)
-      if (
-        last &&
-        ("note" in last ? last.note : (last.category ?? last.space)) === id
-      )
+      if (last && ("note" in last ? last.note : last.folder) === id)
         rememberStudioPage(ownerId)
       if (relocateDraft) {
         await navigate({
@@ -130,11 +117,17 @@ function ConfirmRemoval({
           search: { ...parentOf(target), draft: crypto.randomUUID() },
         })
       } else if (current) {
-        await navigate({
-          to: "/records",
-          replace: true,
-          search: target.kind === "directory" ? parentOf(target) : undefined,
-        })
+        const parentId =
+          target.kind === "directory" ? target.item.parent_id : null
+        await navigate(
+          parentId
+            ? {
+                to: "/f/$folderId",
+                params: { folderId: parentId },
+                replace: true,
+              }
+            : { to: "/records", replace: true },
+        )
       }
       if (target.kind !== "directory")
         cache.removeQueries({ queryKey: ["note", ownerId, id] })
@@ -186,7 +179,7 @@ function ConfirmRemoval({
         )}
         <DialogFooter>
           <Button variant="outline" disabled={remove.isPending} onClick={close}>
-            {t("spaces.cancel")}
+            {t("folders.cancel")}
           </Button>
           <Button
             variant="destructive"

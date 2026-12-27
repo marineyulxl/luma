@@ -16,7 +16,7 @@ backend/app/modules/
   items/                     模板示例模型、校验、路由与服务
   system/                    健康检查与管理员邮件测试接口
   content/                   记录与正文
-  organization/              空间、分类、标签
+  organization/              文件夹、标签
   attachments/               附件
   ingestion/                 来源与导入
   data_management/           导出恢复的目标 Schema
@@ -47,7 +47,7 @@ Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、Reac
 
 [模型注册入口](../../backend/app/models.py) 统一导入 20 张业务表和 user、item、auth_session，共用 SQLModel.metadata。业务 owner_id 关联 user.id。迁移沿用 app/alembic 单链。表清单与已验证的迁移见 [数据库设计](DATABASE-DESIGN.md)，实际库版本需在对应环境核对。
 
-笔记保存与读取、空间与分类、历史快照、正文搜索、标签、Markdown 导入和私有图片已接入。通用导入执行器和思考脉络接口仍待实现。运行接口见 [API 契约](API.md)，后续业务范围见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
+笔记保存与读取、文件夹、历史快照、正文搜索、标签、Markdown 导入和私有图片已接入。通用导入执行器和思考脉络接口仍待实现。运行接口见 [API 契约](API.md)，后续业务范围见 [API 目标](API-TARGET.md) 与 [数据库目标](DATABASE-TARGET.md)。
 
 ## 请求与事务
 
@@ -146,7 +146,7 @@ V1.0 Release 提供人工思考主题与成员关系。主题引用现有记录�
 
 Studio 根据当前语言将已知错误码映射到中英文提示，并在适当位置提示用户如何处理。未知错误码或网络失败使用当前语言的通用提示。前端以错误码判断错误，不匹配或直接展示后端诊断原文。
 
-例如，选择分类但缺少空间时，目标契约为 HTTP `422`和错误码 `category_requires_space`。这是跨字段规则，校验路径定位到请求体。Studio 显示「请先选择空间」或 “Select a space first.” 此规则用于新增和逐步迁移的错误提示，现有接口的行为以 [运行 API 文档](API.md) 为准。
+例如，移动文件夹时目标同级顺序已变化，服务端返回 HTTP `409` 和 `order_conflict`，Studio 提示刷新并重新读取文件夹树。
 
 ## 前端代码检查
 

@@ -9,15 +9,17 @@ const icon = Buffer.from(
   "base64",
 )
 
-test("目录详情随主题切换，子分类和直属笔记分区展示", async ({
+test("目录详情随主题切换，子文件夹和直属笔记分区展示", async ({
   page,
 }, testInfo) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "设计手册" })
-  const categories = `spaces/${space}/categories`
-  const category = await create(categories, { name: "产品设计" })
+  const rootFolder = await create("folders", { name: "设计手册" })
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
+    name: "产品设计",
+  })
   for (const name of ["交互模式", "设计系统", "用户研究"]) {
-    await create(categories, { name, parent_id: category })
+    await create("folders", { name, parent_id: childFolder })
   }
   for (const [title, text] of [
     [
@@ -31,8 +33,7 @@ test("目录详情随主题切换，子分类和直属笔记分区展示", async
     ["导航与信息层级", "从常用路径入手，减少在不同页面间反复切换的次数。"],
   ]) {
     await create("contents", {
-      space_id: space,
-      category_id: category,
+      folder_id: childFolder,
       title,
       body: {
         type: "doc",
@@ -46,7 +47,7 @@ test("目录详情随主题切换，子分类和直属笔记分区展示", async
   await sidebar.getByRole("link", { name: "产品设计", exact: true }).click()
   await page.mouse.move(0, 0)
   const main = page.getByRole("main")
-  const folders = main.getByRole("region", { name: "子分类" })
+  const folders = main.getByRole("region", { name: "子文件夹" })
   const notes = main.getByRole("region", { name: "记录列表" })
   await expect(folders.getByRole("link")).toHaveCount(3)
   await expect(notes.getByRole("link")).toHaveCount(3)
@@ -95,24 +96,26 @@ for (const mobile of [false, true]) {
         await page.getByRole("button", { name: "展开或收起目录" }).click()
     }
     await openSidebar()
-    const space = `空间 ${crypto.randomUUID().slice(0, 8)}`
-    const category = `分类 ${crypto.randomUUID().slice(0, 8)}`
-    const updated = `${category} 已更新`
+    const rootFolder = `顶层文件夹 ${crypto.randomUUID().slice(0, 8)}`
+    const childFolder = `子文件夹 ${crypto.randomUUID().slice(0, 8)}`
+    const updated = `${childFolder} 已更新`
     const createMenu = (name: string) =>
       page.getByRole("button", { name: `在「${name}」下新建`, exact: true })
-    const categoryForm = page.getByRole("form", { name: "新建分类" })
-    const categoryName = categoryForm.getByRole("textbox", { name: "名称" })
+    const childForm = page.getByRole("form", { name: "新建文件夹" })
+    const childName = childForm.getByRole("textbox", { name: "名称" })
 
-    await page.getByRole("button", { name: "新建空间" }).click()
-    const inline = page.getByRole("form", { name: "新建空间" })
+    await page.getByRole("button", { name: "新建文件夹" }).click()
+    const inline = page.getByRole("form", { name: "新建文件夹" })
     const field = inline.getByRole("textbox", { name: "名称", exact: true })
     await expect(field).toBeFocused()
-    await expect(page.getByRole("dialog", { name: "新建空间" })).toHaveCount(0)
+    await expect(page.getByRole("dialog", { name: "新建文件夹" })).toHaveCount(
+      0,
+    )
     await field.fill("取消创建")
     await field.press("Escape")
     await expect(inline).toHaveCount(0)
-    await page.getByRole("button", { name: "新建空间" }).click()
-    await field.fill(space)
+    await page.getByRole("button", { name: "新建文件夹" }).click()
+    await field.fill(rootFolder)
     if (process.env.LUMA_VISUAL_CHECK)
       await page.screenshot({
         path: testInfo.outputPath(mobile ? "inline-mobile.png" : "inline.png"),
@@ -120,59 +123,61 @@ for (const mobile of [false, true]) {
     await field.press("Enter")
     await expect(inline).toHaveCount(0)
     const picker = page.getByRole("dialog", { name: "选择图标", exact: true })
-    const spaceMenu = createMenu(space)
+    const rootMenu = createMenu(rootFolder)
     if (!mobile) {
-      await page.getByRole("button", { name: "新建空间" }).hover()
-      await expect(spaceMenu).toHaveCSS("opacity", "0")
-      await page.getByRole("button", { name: space, exact: true }).hover()
-      await expect(spaceMenu).toHaveCSS("opacity", "1")
+      await page.getByRole("button", { name: "新建文件夹" }).hover()
+      await expect(rootMenu).toHaveCSS("opacity", "0")
+      await page.getByRole("link", { name: rootFolder, exact: true }).hover()
+      await expect(rootMenu).toHaveCSS("opacity", "1")
     } else {
-      await expect(spaceMenu).toHaveCSS("opacity", "1")
+      await expect(rootMenu).toHaveCSS("opacity", "1")
     }
-    await spaceMenu.click()
+    await rootMenu.click()
     await expect(page.getByRole("menuitem")).toHaveText([
       "新建笔记",
-      "新建分类",
+      "新建文件夹",
     ])
     if (process.env.LUMA_VISUAL_CHECK)
       await page.screenshot({
         animations: "disabled",
         path: testInfo.outputPath("menu.png"),
       })
-    await page.getByRole("menuitem", { name: "新建分类" }).click()
-    await expect(page.getByRole("dialog", { name: "新建分类" })).toHaveCount(0)
-    await expect(categoryName).toBeFocused()
-    await expect(categoryName).toHaveValue("新建分类")
-    await expect(categoryForm.getByRole("button")).toHaveCount(0)
+    await page.getByRole("menuitem", { name: "新建文件夹" }).click()
+    await expect(page.getByRole("dialog", { name: "新建文件夹" })).toHaveCount(
+      0,
+    )
+    await expect(childName).toBeFocused()
+    await expect(childName).toHaveValue("新建文件夹")
+    await expect(childForm.getByRole("button")).toHaveCount(0)
     expect(
-      await categoryName.evaluate(
+      await childName.evaluate(
         (input: HTMLInputElement) =>
           input.selectionEnd === input.value.length &&
           input.selectionStart === 0,
       ),
     ).toBe(true)
-    await categoryName.fill("取消创建")
-    await categoryName.press("Escape")
-    await expect(categoryForm).toHaveCount(0)
-    await expect(spaceMenu).toBeFocused()
-    await spaceMenu.click()
-    await page.getByRole("menuitem", { name: "新建分类" }).click()
-    await expect(categoryName).toHaveValue("新建分类")
-    await categoryName.fill(category)
+    await childName.fill("取消创建")
+    await childName.press("Escape")
+    await expect(childForm).toHaveCount(0)
+    await expect(rootMenu).toBeFocused()
+    await rootMenu.click()
+    await page.getByRole("menuitem", { name: "新建文件夹" }).click()
+    await expect(childName).toHaveValue("新建文件夹")
+    await childName.fill(childFolder)
     if (process.env.LUMA_VISUAL_CHECK)
-      await page.screenshot({ path: testInfo.outputPath("category.png") })
-    if (mobile) await categoryName.blur()
-    else await categoryName.press("Enter")
-    await expect(categoryForm).toHaveCount(0)
-    const categoryLink = page.getByText(category, { exact: true })
+      await page.screenshot({ path: testInfo.outputPath("childFolder.png") })
+    if (mobile) await childName.blur()
+    else await childName.press("Enter")
+    await expect(childForm).toHaveCount(0)
+    const childLink = page.getByText(childFolder, { exact: true })
     if (mobile) {
-      await categoryLink.dispatchEvent("pointerdown", {
+      await childLink.dispatchEvent("pointerdown", {
         pointerType: "touch",
         button: 0,
         isPrimary: true,
       })
     } else {
-      await categoryLink.click({ button: "right" })
+      await childLink.click({ button: "right" })
     }
     await expect(page.getByRole("menuitem")).toHaveText([
       "重命名",
@@ -185,7 +190,7 @@ for (const mobile of [false, true]) {
         animations: "disabled",
       })
     if (mobile)
-      await categoryLink.dispatchEvent("pointerup", { pointerType: "touch" })
+      await childLink.dispatchEvent("pointerup", { pointerType: "touch" })
     await page.getByRole("menuitem", { name: "重命名", exact: true }).click()
     const main = page.getByRole("main")
     const name = page.getByRole("form", { name: "重命名" }).getByRole("textbox")
@@ -199,7 +204,7 @@ for (const mobile of [false, true]) {
     ).toBeVisible()
     const breadcrumbs = page.getByRole("navigation", { name: "目录路径" })
     await expect(
-      breadcrumbs.getByRole("link", { name: space, exact: true }),
+      breadcrumbs.getByRole("link", { name: rootFolder, exact: true }),
     ).toBeVisible()
     await expect(
       breadcrumbs.getByRole("link", { name: updated, exact: true }),
@@ -229,15 +234,15 @@ for (const mobile of [false, true]) {
     await page.reload()
     await openSidebar()
     await expect(
-      page.getByRole("button", { name: space, exact: true }),
+      page.getByRole("button", { name: rootFolder, exact: true }),
     ).toHaveAttribute("aria-expanded", "true")
     await expect(image).toHaveJSProperty("naturalWidth", 8)
 
-    await spaceMenu.click()
+    await rootMenu.click()
     await page.getByRole("menuitem", { name: "新建笔记" }).click()
     const breadcrumb = page.getByRole("navigation", { name: "目录路径" })
     await expect(
-      breadcrumb.getByRole("link", { name: space, exact: true }),
+      breadcrumb.getByRole("link", { name: rootFolder, exact: true }),
     ).toBeVisible()
     await openSidebar()
     const nameInput = page.getByRole("textbox", { name: "新笔记名称" })
@@ -255,9 +260,9 @@ for (const mobile of [false, true]) {
     await expect(breadcrumb.getByRole("link")).toHaveCount(0)
     await openSidebar()
     await expect(nameInput).toHaveCount(0)
-    await page.getByRole("link", { name: space, exact: true }).click()
+    await page.getByRole("link", { name: rootFolder, exact: true }).click()
     await expect(
-      main.getByRole("heading", { name: space, exact: true }),
+      main.getByRole("heading", { name: rootFolder, exact: true }),
     ).toBeVisible()
     await main.getByRole("link", { name: updated, exact: true }).click()
     await expect(

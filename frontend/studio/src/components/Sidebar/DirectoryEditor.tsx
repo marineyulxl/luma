@@ -11,7 +11,7 @@ import {
 } from "@/components/placement/PlacementProvider"
 import { getApiErrorCode, getApiErrorMessage } from "@/utils"
 import { DirectoryIcon } from "./DirectoryIcon"
-import { type DirectoryEditorTarget, saveDirectory } from "./directoryApi"
+import { saveDirectory } from "./directoryApi"
 import { useRenameFocus } from "./directoryKeyboard"
 
 export function directoryRowProps(depth: number) {
@@ -20,16 +20,6 @@ export function directoryRowProps(depth: number) {
       "directory-row group/directory-row -mx-1 flex items-center rounded-lg",
     style: { paddingInlineStart: `min(${Math.min(depth, 5) * 14}px, 30%)` },
   }
-}
-
-function saveTarget(
-  target: Exclude<DirectoryCreation, { kind: "note" }>,
-): DirectoryEditorTarget {
-  if (target.kind !== "rename") return target
-  const { current } = target
-  return "space_id" in current
-    ? { kind: "category", spaceId: current.space_id, current }
-    : { kind: "space", current }
 }
 
 export function DirectoryEditor({
@@ -47,11 +37,7 @@ export function DirectoryEditor({
   const router = useRouter()
   const note = target.kind === "note" ? target.current : undefined
   const label = t(
-    note || target.kind === "rename"
-      ? "spaces.rename"
-      : target.kind === "space"
-        ? "spaces.newSpace"
-        : "spaces.newCategory",
+    note || target.kind === "rename" ? "folders.rename" : "folders.newFolder",
   )
   const current = target.kind === "rename" ? target.current : undefined
   const initial = note?.title ?? current?.name
@@ -64,7 +50,7 @@ export function DirectoryEditor({
     mutationFn: async () => {
       if (target.kind === "note") return renameNote(target.current, name.trim())
       return (
-        await saveDirectory(saveTarget(target), {
+        await saveDirectory(target, {
           name: name.trim(),
           icon: current?.icon ?? null,
           request_id: requestId,
@@ -74,8 +60,11 @@ export function DirectoryEditor({
     onSuccess: async (result) => {
       if (!result) return
       await cache.invalidateQueries({ queryKey: ["directory", ownerId] })
-      if (target.kind === "space" && target.href === router.state.location.href)
-        target.choose?.({ ...unassigned, space_id: result.id })
+      if (
+        target.kind === "folder" &&
+        target.href === router.state.location.href
+      )
+        target.choose?.({ ...unassigned, folder_id: result.id })
     },
     onError: (error) => {
       submitting.current = false
@@ -84,8 +73,8 @@ export function DirectoryEditor({
   })
   function message(error: unknown) {
     return getApiErrorCode(error) === "name_conflict"
-      ? t("spaces.duplicateName")
-      : getApiErrorMessage(error, t("spaces.saveFailed"))
+      ? t("folders.duplicateName")
+      : getApiErrorMessage(error, t("folders.saveFailed"))
   }
   const returnTo = useRenameFocus()
   const close = useCallback(
@@ -155,7 +144,7 @@ export function DirectoryEditor({
         )}
         <input
           ref={input}
-          aria-label={t("spaces.name")}
+          aria-label={t("folders.name")}
           className="tree-name"
           value={name}
           placeholder={note ? t("note.untitled") : label}

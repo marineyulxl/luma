@@ -1,123 +1,58 @@
-import { skipToken, useQuery } from "@tanstack/react-query"
-import { createFileRoute, Navigate } from "@tanstack/react-router"
-import { isAxiosError } from "axios"
-import { lazy, Suspense, useState } from "react"
+import { createFileRoute, Navigate, useLocation } from "@tanstack/react-router"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { ContentService } from "@/client"
-import { Button } from "@/components/ui/button"
-import useAuth from "@/hooks/useAuth"
-import { readLastStudioPage, type SavedNotePage } from "@/lib/lastStudioPage"
 import {
-  type NoteSearch,
-  noteOrigin,
-  noteSearchSchema,
-} from "@/lib/noteNavigation"
-
-const NoteEditor = lazy(() => import("@/components/editor/NoteEditor"))
+  LazyNoteEditor,
+  NoteLoadError,
+} from "@/components/editor/LazyNoteEditor"
+import useAuth from "@/hooks/useAuth"
+import { readLastStudioPage } from "@/lib/lastStudioPage"
+import { draftSearchSchema, noteLink } from "@/lib/noteNavigation"
 
 export const Route = createFileRoute("/_layout/")({
-  validateSearch: (search) => noteSearchSchema.parse(search),
   component: NewNote,
   errorComponent: NoteLoadError,
+  validateSearch: (search) => draftSearchSchema.parse(search),
 })
-
-function ResumeNote(page: SavedNotePage) {
-  return (
-    <Navigate
-      replace
-      to="/"
-      search={{ note: page.note, ...noteOrigin(page), resume: true }}
-    />
-  )
-}
 
 function NewNote() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const search = Route.useSearch()
   if (!user) return <p role="status">{t("note.loading")}</p>
-  if (!search.note && !search.space && !search.draft) {
+  if (!search.draft) {
     const last = readLastStudioPage(user.id)
     if (last && "note" in last) {
-      return <ResumeNote {...last} />
+      return <Navigate replace {...noteLink(last.note, last, true)} />
     }
-    return (
+    return last ? (
       <Navigate
         replace
-        to="/records"
-        search={last && { ...last, resume: true }}
+        to="/f/$folderId"
+        params={{ folderId: last.folder }}
+        state={{ resumeFolder: true }}
       />
+    ) : (
+      <Navigate replace to="/records" />
     )
   }
 
-  return (
-    <OpenNote
-      ownerId={user.id}
-      search={search}
-      key={`${user.id}:${search.note ?? search.draft ?? "new"}:${search.space}:${search.category}`}
-    />
-  )
+  return <Draft ownerId={user.id} key={search.draft} />
 }
 
-function OpenNote({
-  ownerId,
-  search,
-}: {
-  ownerId: string
-  search: NoteSearch
-}) {
-  const { t } = useTranslation()
-  const { note, draft, resume } = search
-  // Resolve a reloaded draft before mounting an editor and its navigation blocker.
+function Draft({ ownerId }: { ownerId: string }) {
+  const search = Route.useSearch()
+  const createdNote = useLocation({
+    select: (location) => location.state.createdNote,
+  })
+  // Only resolve a previously saved draft at mount. A live save keeps its editor.
   const [reopened] = useState(() => {
-    if (note || !draft) return
+    if (createdNote) return createdNote
+    if (!search.draft) return
     const last = readLastStudioPage(ownerId)
-    if (last && "note" in last && last.draft === draft) return last
+    if (last && "note" in last && last.draft === search.draft) return last.note
   })
-  // Start the detail request while Suspense loads the editor.
-  const saved = useQuery({
-    queryKey: ["note", ownerId, note],
-    retry: (failures, error) => !isNoteUnavailable(error) && failures < 3,
-    queryFn: note
-      ? async () =>
-          (await ContentService.read({ path: { content_id: note } })).data
-      : skipToken,
-  })
-
-  if (reopened) return <ResumeNote {...reopened} />
-  if (saved.isError && !saved.data) {
-    if (resume && isNoteUnavailable(saved.error)) {
-      return <Navigate replace to="/records" />
-    }
-    return <p role="alert">{t("note.loadFailed")}</p>
-  }
-
-  return (
-    <Suspense
-      fallback={
-        <p role="status" className="list-message">
-          {t("note.loading")}
-        </p>
-      }
-    >
-      <NoteEditor ownerId={ownerId} search={search} saved={saved.data} />
-    </Suspense>
-  )
-}
-
-function isNoteUnavailable(error: unknown) {
-  const status = isAxiosError(error) ? error.response?.status : undefined
-  return status === 403 || status === 404
-}
-
-function NoteLoadError() {
-  const { t } = useTranslation()
-  return (
-    <div role="alert" className="list-message">
-      {t("note.loadFailed")}{" "}
-      <Button variant="ghost" onClick={() => window.location.reload()}>
-        {t("note.retry")}
-      </Button>
-    </div>
-  )
+  if (reopened)
+    return <Navigate replace {...noteLink(reopened, search, true)} />
+  return <LazyNoteEditor ownerId={ownerId} search={search} />
 }

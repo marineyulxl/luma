@@ -26,13 +26,13 @@ import { usePlacement } from "./PlacementProvider"
 type Options = {
   current: Location
   noteId?: string
-  categoryId?: string
+  folderId?: string
   choose: (to: Location) => void
 }
 function Picker({
   current,
   noteId,
-  categoryId,
+  folderId,
   choose,
   close,
   create,
@@ -51,12 +51,7 @@ function Picker({
     expand: boolean
   }[] = []
   function allowed(node: Destination) {
-    if (categoryId)
-      return (
-        node.location.space_id === current.space_id &&
-        !node.note &&
-        node.location.category_id !== categoryId
-      )
+    if (folderId) return !node.note && node.location.folder_id !== folderId
     return !node.note || node.note.id !== noteId
   }
   function walk(node: Destination, depth: number, path: string) {
@@ -77,8 +72,8 @@ function Picker({
         )
   }
   for (const root of tree.children(unassigned))
-    if (root.space && allowed(root)) walk(root, 0, "")
-  const title = t(noteId || categoryId ? "placement.move" : "placement.choose")
+    if (root.folder && allowed(root)) walk(root, 0, "")
+  const title = t(noteId || folderId ? "placement.move" : "placement.choose")
   return (
     <div className="place-picker">
       <div className="flex items-center justify-between ps-2 pb-2 font-semibold">
@@ -91,12 +86,8 @@ function Picker({
         <Search />
         <input
           type="search"
-          aria-label={t(
-            categoryId ? "placement.findCategory" : "placement.find",
-          )}
-          placeholder={t(
-            categoryId ? "placement.findCategory" : "placement.find",
-          )}
+          aria-label={t(folderId ? "placement.findFolder" : "placement.find")}
+          placeholder={t(folderId ? "placement.findFolder" : "placement.find")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -124,29 +115,29 @@ function Picker({
           }}
         />
       </label>
-      {!q && !categoryId && (
+      {!q && (
         <button
           className="place-none"
           type="button"
           onClick={() => choose(unassigned)}
         >
           <FolderMinus />
-          {t("placement.loose")}
+          {t(folderId ? "placement.topLevel" : "placement.loose")}
           {!locationKey(current) && <Check className="place-check" />}
         </button>
       )}
       <p className="border-t px-2 pt-2 pb-1 text-xs text-muted-foreground">
-        {t(q ? "placement.results" : "nav.spaces")}
+        {t(q ? "placement.results" : "nav.knowledge")}
       </p>
       <div className="place-results" ref={list}>
         {failed ? (
           <button type="button" onClick={() => void reload()}>
-            {t("spaces.loadFailed")} {t("spaces.retry")}
+            {t("folders.loadFailed")} {t("folders.retry")}
           </button>
         ) : loading ? (
-          <p role="status">{t("spaces.loading")}</p>
+          <p role="status">{t("folders.loading")}</p>
         ) : results.length === 0 ? (
-          <p>{t(q ? "workspace.noResults" : "spaces.empty")}</p>
+          <p>{t(q ? "workspace.noResults" : "folders.empty")}</p>
         ) : (
           results.map(({ node, depth, expand, path }, i) => (
             <div
@@ -183,8 +174,8 @@ function Picker({
               >
                 {node.note ? (
                   <FileText />
-                ) : node.space ? (
-                  <DirectoryIcon icon={node.space.icon} ownerId={ownerId} />
+                ) : node.folder ? (
+                  <DirectoryIcon icon={node.folder.icon} ownerId={ownerId} />
                 ) : (
                   <Folder />
                 )}
@@ -204,10 +195,10 @@ function Picker({
           ))
         )}
       </div>
-      {!categoryId && (
+      {!folderId && (
         <button type="button" className="place-create" onClick={create}>
           <Plus />
-          {t("spaces.newSpace")}
+          {t("folders.newFolder")}
         </button>
       )}
     </div>
@@ -216,7 +207,7 @@ function Picker({
 
 function restoreFocus(event: Event) {
   const input = document.querySelector<HTMLInputElement>(
-    '[data-create-directory="space"] input',
+    '[data-create-directory="folder"] input',
   )
   if (input) {
     event.preventDefault()
@@ -229,7 +220,7 @@ function focusSearch(event: Event) {
 }
 export function LocationButton(props: Options & { disabled: boolean }) {
   const { t } = useTranslation()
-  const { moving, tree, startSpace } = usePlacement()
+  const { moving, tree, startFolder } = usePlacement()
   const [open, setOpen] = useState(false)
   const assigned = !!locationKey(props.current)
   const caption = t(assigned ? "placement.move" : "placement.choose")
@@ -264,7 +255,7 @@ export function LocationButton(props: Options & { disabled: boolean }) {
             }}
             create={() => {
               setOpen(false)
-              startSpace(props.choose)
+              startFolder(undefined, props.choose)
             }}
           />
         </Popover.Content>
@@ -273,17 +264,18 @@ export function LocationButton(props: Options & { disabled: boolean }) {
   )
 }
 export function MoveDialog() {
-  const { target, setTarget, move, startSpace, directoryOrder } = usePlacement()
+  const { target, setTarget, move, startFolder, directoryOrder } =
+    usePlacement()
   const { t } = useTranslation()
   if (!target) return null
   function close() {
     setTarget(undefined)
   }
-  const category = "parent_id" in target ? target : undefined
+  const folder = "parent_id" in target ? target : undefined
   const choose = async (loc: Location) => {
     close()
     if ("location_version" in target) return move(target, loc)
-    directoryOrder.moveCategory(target, loc)
+    directoryOrder.moveFolder(target, loc)
   }
 
   return (
@@ -306,19 +298,18 @@ export function MoveDialog() {
             "parent_id" in target
               ? {
                   ...unassigned,
-                  space_id: target.space_id,
-                  category_id: target.parent_id,
+                  folder_id: target.parent_id,
                 }
               : target
           }
-          categoryId={category?.id}
-          noteId={category ? undefined : target.id}
+          folderId={folder?.id}
+          noteId={folder ? undefined : target.id}
           choose={choose}
           close={close}
           create={() => {
             close()
             if ("location_version" in target)
-              startSpace((loc) => void move(target, loc))
+              startFolder(undefined, (loc) => void move(target, loc))
           }}
         />
       </DialogContent>

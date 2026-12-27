@@ -5,7 +5,6 @@ import {
   redirect,
   useNavigate,
   useRouterState,
-  useSearch,
 } from "@tanstack/react-router"
 import {
   ChevronLeft,
@@ -44,13 +43,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
-
-export const Route = createFileRoute("/_layout")({
-  component: Layout,
-  beforeLoad: () => {
-    if (!isLoggedIn()) throw redirect({ to: "/login" })
-  },
-})
+import { useNoteLocation } from "@/lib/noteNavigation"
 
 const titles: Record<string, import("i18next").ParseKeys> = {
   "/": "nav.newNote",
@@ -60,6 +53,13 @@ const titles: Record<string, import("i18next").ParseKeys> = {
   "/admin": "nav.accounts",
   "/threads": "nav.threads",
 }
+
+export const Route = createFileRoute("/_layout")({
+  component: Layout,
+  beforeLoad: () => {
+    if (!isLoggedIn()) throw redirect({ to: "/login" })
+  },
+})
 
 function Layout() {
   const { user } = useAuth()
@@ -109,10 +109,11 @@ function Studio({ owner, account }: { owner: string; account: string }) {
   const selected = useRouterState({ select: (s) => s.location.pathname })
   const nav = usePaneWidth(`luma:nav-width:${owner}`, 232, 202, 310)
   const list = usePaneWidth(`luma:list-width:${owner}`, 302, 232, 410)
-  const focused = focus && selected === "/"
+  const editor = selected === "/" || selected.startsWith("/n/")
+  const focused = focus && editor
   useEffect(() => {
-    if (selected !== "/") setFocus(false)
-  }, [selected])
+    if (!editor) setFocus(false)
+  }, [editor])
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
       if (
@@ -153,6 +154,7 @@ function Studio({ owner, account }: { owner: string; account: string }) {
         <NavDivider {...nav} label={t("workspace.resizeNav")} />
         <Workspace
           path={selected}
+          editor={editor}
           focus={focused}
           toggleFocus={() => setFocus(!focused)}
           onSearch={openSearch}
@@ -173,12 +175,14 @@ function NavDivider(props: React.ComponentProps<typeof PaneDivider>) {
 
 function Workspace({
   path,
+  editor,
   focus,
   toggleFocus,
   onSearch,
   list,
 }: {
   path: string
+  editor: boolean
   focus: boolean
   toggleFocus: () => void
   onSearch: () => void
@@ -192,11 +196,12 @@ function Workspace({
   )
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { records, oldest, activeId: note } = usePlacement()
-  const search = useSearch({ strict: false })
-  const editor = path === "/"
-  const directory = path === "/records" && !!search.space
-  const all = path === "/records" && !directory
+  const { records, oldest, activeId: note, tree } = usePlacement()
+  const search = useNoteLocation()
+  const current = note && !records ? tree.notes.get(note) : undefined
+  const folder = current?.folder_id ?? search.folder
+  const directory = path.startsWith("/f/")
+  const all = path === "/records"
   const unassigned = records === "unassigned" || undefined
   const listTitle = t(unassigned ? "placement.loose" : "nav.records")
   const { tag, filter } = useTagFilter()
@@ -215,7 +220,9 @@ function Workspace({
       search: { draft: crypto.randomUUID() },
     })
   const focusLabel = t(focus ? "workspace.restore" : "workspace.focus")
-  const title = directory ? t("nav.spaces") : t(titles[path] ?? "nav.records")
+  const title = directory
+    ? t("nav.knowledge")
+    : t(titles[path] ?? "nav.records")
   return (
     <EditorHeaderContext value={editorHeader}>
       <SidebarInset
@@ -235,12 +242,15 @@ function Workspace({
               className="back-list"
             >
               <Link
-                to="/records"
-                search={
-                  search.space
-                    ? { space: search.space, category: search.category }
-                    : { unassigned: search.unassigned }
-                }
+                {...(folder
+                  ? {
+                      to: "/f/$folderId" as const,
+                      params: { folderId: folder },
+                    }
+                  : {
+                      to: "/records" as const,
+                      search: { unassigned: search.unassigned },
+                    })}
                 aria-label={t("workspace.back")}
                 title={t("workspace.back")}
               >
@@ -329,7 +339,7 @@ function Workspace({
         )}
         <div
           className="studio-stage"
-          key={search.note ?? search.draft ?? search.space ?? path}
+          key={search.noteId ?? search.draft ?? search.folder ?? path}
         >
           <Outlet />
           {all &&

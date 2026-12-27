@@ -51,8 +51,8 @@ export function DirectoryIconPopover({
           variant="ghost"
           size="icon-lg"
           className="size-11 rounded-xl bg-(--studio-selection) text-(--studio-blue) hover:bg-(--studio-hover) hover:text-(--studio-blue) md:size-12"
-          aria-label={t("spaces.chooseIcon")}
-          title={t("spaces.chooseIcon")}
+          aria-label={t("folders.chooseIcon")}
+          title={t("folders.chooseIcon")}
         >
           <DirectoryIcon
             icon={icon}
@@ -64,7 +64,7 @@ export function DirectoryIconPopover({
       </Popover.Trigger>
       <Popover.Portal container={portalContainer.current}>
         <Popover.Content
-          aria-label={t("spaces.chooseIcon")}
+          aria-label={t("folders.chooseIcon")}
           side="bottom"
           align="start"
           sideOffset={6}
@@ -83,17 +83,17 @@ export function DirectoryIconPopover({
           >
             <div className="flex items-center justify-between gap-1 border-b border-border/60 px-2">
               <TabsList
-                aria-label={t("spaces.icon")}
+                aria-label={t("folders.icon")}
                 className="h-9 gap-1 rounded-none bg-transparent p-0"
               >
                 <TabsTrigger value="emoji" className={tabClassName}>
-                  {t("spaces.emoji")}
+                  {t("folders.emoji")}
                 </TabsTrigger>
                 <TabsTrigger value="builtin" className={tabClassName}>
-                  {t("spaces.builtinIcons")}
+                  {t("folders.builtinIcons")}
                 </TabsTrigger>
                 <TabsTrigger value="upload" className={tabClassName}>
-                  {t("spaces.uploadTab")}
+                  {t("folders.uploadTab")}
                 </TabsTrigger>
               </TabsList>
               <Button
@@ -104,7 +104,7 @@ export function DirectoryIconPopover({
                 disabled={!icon && !file}
                 onClick={() => select(null)}
               >
-                {t("spaces.defaultIcon")}
+                {t("folders.defaultIcon")}
               </Button>
             </div>
             <TabsContent value="emoji">
@@ -114,7 +114,7 @@ export function DirectoryIconPopover({
                     role="status"
                     className="p-3 text-sm text-muted-foreground"
                   >
-                    {t("spaces.loading")}
+                    {t("folders.loading")}
                   </p>
                 }
               >
@@ -136,8 +136,8 @@ export function DirectoryIconPopover({
                     type="button"
                     size="icon-sm"
                     variant={selected ? "secondary" : "outline"}
-                    aria-label={t(`spaces.icons.${value}`)}
-                    title={t(`spaces.icons.${value}`)}
+                    aria-label={t(`folders.icons.${value}`)}
+                    title={t(`folders.icons.${value}`)}
                     aria-pressed={selected}
                     onClick={() => select({ kind: "builtin", value })}
                   >
@@ -150,7 +150,7 @@ export function DirectoryIconPopover({
               value="upload"
               className="grid gap-2 p-3 data-[state=inactive]:hidden"
             >
-              <Label htmlFor={fileId}>{t("spaces.uploadImage")}</Label>
+              <Label htmlFor={fileId}>{t("folders.uploadImage")}</Label>
               <Input
                 id={fileId}
                 type="file"
@@ -169,7 +169,7 @@ export function DirectoryIconPopover({
               />
               {fileError && (
                 <p role="alert" className="text-sm text-destructive">
-                  {t("spaces.invalidImage")}
+                  {t("folders.invalidImage")}
                 </p>
               )}
             </TabsContent>

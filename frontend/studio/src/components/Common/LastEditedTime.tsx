@@ -14,7 +14,7 @@ export function LastEditedTime({
   }).format(new Date(updatedAt))
   return (
     <time dateTime={updatedAt} title={date} className={className}>
-      {t("spaces.lastEdited", { date })}
+      {t("folders.lastEdited", { date })}
     </time>
   )
 }

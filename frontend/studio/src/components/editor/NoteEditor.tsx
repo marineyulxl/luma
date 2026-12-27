@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useBlocker } from "@tanstack/react-router"
+import { useBlocker, useNavigate } from "@tanstack/react-router"
 import Details, {
   DetailsContent,
   DetailsSummary,
@@ -30,7 +30,7 @@ import { usePlacement } from "@/components/placement/PlacementProvider"
 import { NoteMenu } from "@/components/placement/TreeMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
-import { type NoteSearch, noteOrigin } from "@/lib/noteNavigation"
+import { type EditorContext, noteLink, noteOrigin } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
 import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { NoteBlockStyle } from "./block-menu/noteBlockActions"
@@ -51,18 +51,21 @@ import "./NoteEditor.css"
 
 type NoteEditorProps = {
   ownerId: string
-  search: NoteSearch
+  search: EditorContext
+  noteId?: string
   saved?: ContentDetail
 }
 
 export default function NoteEditor({
   ownerId,
+  noteId,
   search,
   saved,
 }: NoteEditorProps) {
   const { t } = useTranslation()
-  const { note, draft, space } = search
+  const { draft, folder } = search
   const placement = usePlacement()
+  const navigate = useNavigate()
   const { draftLocation, draftParent, draftSlot } = placement
   const locationRef = useRef(draftLocation)
   const firstLocation = useRef<Location | null>(null)
@@ -70,9 +73,9 @@ export default function NoteEditor({
   const showBlocks = useRef<() => void>(null)
   const titleElement = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!note && !space && window.matchMedia("(pointer: fine)").matches)
+    if (!noteId && !folder && window.matchMedia("(pointer: fine)").matches)
       titleElement.current?.focus()
-  }, [note, space])
+  }, [noteId, folder])
   const request = useRef(crypto.randomUUID())
   const firstPayload = useRef<{ title: string; body: JSONContent } | null>(null)
   const persisted = useRef<ContentDetail | null>(null)
@@ -97,7 +100,7 @@ export default function NoteEditor({
   const editor: Editor | null = useEditor({
     // Suspense can delay the commit past Tiptap's cleanup of unmounted views.
     immediatelyRender: false,
-    editable: !note,
+    editable: !noteId,
     onUpdate: () => setRevision((value) => value + 1),
     extensions: [
       StarterKit.configure({
@@ -249,7 +252,7 @@ export default function NoteEditor({
     if (savedId)
       rememberStudioPage(ownerId, { note: savedId, ...noteOrigin(search) })
   }, [ownerId, savedId, search])
-  const canEdit = !note || hydrated.current
+  const canEdit = !noteId || hydrated.current
   const readChanges = () => {
     if (!editor || !canEdit || editor.isDestroyed) return null
     const payload = {
@@ -309,6 +312,17 @@ export default function NoteEditor({
         if (!current) {
           if (draft) placement.setSavedDraft({ draft, id: data.id })
           placement.reveal(data)
+          // Keep the draft editor, selection and pending edits alive. Reloads
+          // resolve the saved path directly instead of reopening the draft.
+          void navigate({
+            to: "/",
+            search,
+            state: { createdNote: data.id },
+            mask: { ...noteLink(data.id, search), unmaskOnReload: true },
+            replace: true,
+            resetScroll: false,
+            ignoreBlocker: true,
+          })
         }
       }
       setUpdatedAt(data.updated_at)
@@ -340,8 +354,7 @@ export default function NoteEditor({
         !persisted.current &&
         (code === "not_found" ||
           code === "invalid_location" ||
-          code === "location_conflict" ||
-          code === "category_requires_space")
+          code === "location_conflict")
       ) {
         firstPayload.current = null
         firstLocation.current = null
@@ -416,7 +429,6 @@ export default function NoteEditor({
   }, [])
   const saveErrorKeys = {
     location_conflict: "apiErrors.location_conflict",
-    category_requires_space: "note.errors.category_requires_space",
     duplicate_tags: "note.errors.duplicate_tags",
     duplicate_attachments: "note.errors.duplicate_attachments",
     empty_note: "note.errors.empty_note",
@@ -435,7 +447,7 @@ export default function NoteEditor({
     selector: ({ editor }) => editor?.isEmpty ?? true,
   })
   const headerTitle =
-    title.trim() || t(note || updatedAt ? "note.untitled" : "nav.newNote")
+    title.trim() || t(noteId || updatedAt ? "note.untitled" : "nav.newNote")
 
   function currentNote() {
     const base = persisted.current ?? saved
@@ -547,7 +559,7 @@ export default function NoteEditor({
                 marks: [
                   {
                     type: "link",
-                    attrs: { href: `/?note=${encodeURIComponent(id)}` },
+                    attrs: { href: `/n/${encodeURIComponent(id)}` },
                   },
                 ],
               })
@@ -566,8 +578,7 @@ export default function NoteEditor({
           />
           <DirectoryBreadcrumbs
             note={{
-              spaceId: location.space_id,
-              categoryId: location.category_id,
+              folderId: location.folder_id,
               parents: placement.tree
                 .trail(location)
                 .flatMap((n) => (n.note ? [n.note] : [])),

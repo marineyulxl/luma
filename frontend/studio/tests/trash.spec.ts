@@ -18,19 +18,21 @@ async function openTrash(page: Page) {
   await expect(page.getByRole("heading", { name: "回收站" })).toBeVisible()
 }
 
-test("笔记删除先保存，恢复原文，永久删除前可取消，空分类和空间可删除", async ({
+test("笔记删除先保存，恢复原文，永久删除前可取消，空文件夹可删除", async ({
   page,
 }, testInfo) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "归档测试" })
-  const category = await create(`spaces/${space}/categories`, { name: "周报" })
+  const rootFolder = await create("folders", { name: "归档测试" })
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
+    name: "周报",
+  })
   const title = "待整理的周报"
   const id = await create("contents", {
     title,
-    space_id: space,
-    category_id: category,
+    folder_id: childFolder,
   })
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const body = page.locator(".tiptap")
   await body.fill("本周更新")
@@ -42,8 +44,8 @@ test("笔记删除先保存，恢复原文，永久删除前可取消，空分�
   await expect(
     page.getByRole("link", { name: title, exact: true }),
   ).toHaveCount(0)
-  const categoryLink = sidebar.getByRole("link", { name: "周报", exact: true })
-  await remove(page, categoryLink)
+  const childLink = sidebar.getByRole("link", { name: "周报", exact: true })
+  await remove(page, childLink)
   await dialog.getByRole("button", { name: "删除", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("回收站")
   await dialog.getByRole("button", { name: "取消" }).click()
@@ -75,20 +77,20 @@ test("笔记删除先保存，恢复原文，永久删除前可取消，空分�
   await row.getByRole("button", { name: "永久删除" }).click()
   await dialog.getByRole("button", { name: "永久删除" }).click()
   await expect(row).toHaveCount(0)
-  await categoryLink.click()
-  await remove(page, categoryLink)
+  await childLink.click()
+  await remove(page, childLink)
   await dialog.getByRole("button", { name: "删除", exact: true }).click()
-  await expect(categoryLink).toHaveCount(0)
+  await expect(childLink).toHaveCount(0)
   await expect(
     page.getByRole("heading", { name: "归档测试", exact: true }),
   ).toBeVisible()
-  const spaceLink = sidebar.getByRole("link", { name: "归档测试", exact: true })
-  await remove(page, spaceLink)
+  const rootLink = sidebar.getByRole("link", { name: "归档测试", exact: true })
+  await remove(page, rootLink)
   await dialog.getByRole("button", { name: "删除", exact: true }).click()
-  await expect(spaceLink).toHaveCount(0)
+  await expect(rootLink).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole("link", { name: "全部记录" })).toBeVisible()
-  await expect(spaceLink).toHaveCount(0)
+  await expect(rootLink).toHaveCount(0)
   await openTrash(page)
   await expect(row).toHaveCount(0)
 })
@@ -96,7 +98,7 @@ test("笔记删除先保存，恢复原文，永久删除前可取消，空分�
 test("保存失败时保留草稿，阻止删除请求", async ({ page }) => {
   const create = await directoryCreator(page)
   const id = await create("contents", { title: "不可丢失" })
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const body = page.locator(".tiptap")
   await expect(body).toBeVisible()
   let deletes = 0
@@ -143,7 +145,7 @@ test("窄屏从全部记录删除无归属笔记并恢复", async ({ page }) => 
 
 test("窄屏长按目录时可取消删除，确认后侧栏仍能操作", async ({ page }) => {
   const create = await directoryCreator(page)
-  await create("spaces", { name: "空白资料库" })
+  await create("folders", { name: "空白资料库" })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/records")
   await page.getByRole("button", { name: "展开或收起目录" }).click()
@@ -170,46 +172,44 @@ test("窄屏长按目录时可取消删除，确认后侧栏仍能操作", async
   await expect(page.getByTestId("user-menu")).toBeVisible()
 })
 
-test("删除空白草稿的分类后，继续输入会保存到上级空间", async ({ page }) => {
+test("删除空白草稿的文件夹后，继续输入会保存到上级文件夹", async ({ page }) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "草稿位置" })
-  const category = await create(`spaces/${space}/categories`, {
-    name: "待移除分类",
+  const rootFolder = await create("folders", { name: "草稿位置" })
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
+    name: "待移除文件夹",
   })
-  await page.goto(
-    `/?space=${space}&category=${category}&draft=${crypto.randomUUID()}`,
-  )
+  await page.goto(`/?folder=${childFolder}&draft=${crypto.randomUUID()}`)
   await expect(page.getByRole("textbox", { name: "新笔记名称" })).toBeFocused()
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const dialog = await remove(
     page,
-    sidebar.getByRole("link", { name: "待移除分类", exact: true }),
+    sidebar.getByRole("link", { name: "待移除文件夹", exact: true }),
   )
   await dialog.getByRole("button", { name: "删除", exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page).not.toHaveURL(/category=/)
+  await expect(page).toHaveURL(new RegExp(`folder=${rootFolder}`))
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       response.url().endsWith("/api/v1/contents"),
   )
-  await page.locator(".tiptap").fill("删除分类后继续写")
+  await page.locator(".tiptap").fill("删除文件夹后继续写")
   await page.keyboard.press("ControlOrMeta+s")
   expect(await (await saved).json()).toMatchObject({
-    space_id: space,
-    category_id: null,
+    folder_id: rootFolder,
   })
 })
 
 test("子笔记首次保存失败时，保留输入并阻止删除父笔记", async ({ page }) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "首次保存失败保护" })
+  const rootFolder = await create("folders", { name: "首次保存失败保护" })
   const parent = await create("contents", {
     title: "尚有草稿的父笔记",
-    space_id: space,
+    folder_id: rootFolder,
   })
   await page.goto(
-    `/?space=${space}&parent=${parent}&draft=${crypto.randomUUID()}`,
+    `/?folder=${rootFolder}&parent=${parent}&draft=${crypto.randomUUID()}`,
   )
   await page.route("**/api/v1/contents", (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue(),

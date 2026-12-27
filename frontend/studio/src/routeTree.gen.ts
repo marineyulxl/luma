@@ -20,6 +20,8 @@ import { Route as LayoutRecordsRouteImport } from './routes/_layout/records'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutThreadsRouteImport } from './routes/_layout/threads'
 import { Route as LayoutTrashRouteImport } from './routes/_layout/trash'
+import { Route as LayoutFFolderIdRouteImport } from './routes/_layout/f.$folderId'
+import { Route as LayoutNNoteIdRouteImport } from './routes/_layout/n.$noteId'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -75,6 +77,16 @@ const LayoutTrashRoute = LayoutTrashRouteImport.update({
   path: '/trash',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutFFolderIdRoute = LayoutFFolderIdRouteImport.update({
+  id: '/f/$folderId',
+  path: '/f/$folderId',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutNNoteIdRoute = LayoutNNoteIdRouteImport.update({
+  id: '/n/$noteId',
+  path: '/n/$noteId',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -87,6 +99,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof LayoutSettingsRoute
   '/threads': typeof LayoutThreadsRoute
   '/trash': typeof LayoutTrashRoute
+  '/f/$folderId': typeof LayoutFFolderIdRoute
+  '/n/$noteId': typeof LayoutNNoteIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -99,6 +113,8 @@ export interface FileRoutesByTo {
   '/threads': typeof LayoutThreadsRoute
   '/trash': typeof LayoutTrashRoute
   '/': typeof LayoutIndexRoute
+  '/f/$folderId': typeof LayoutFFolderIdRoute
+  '/n/$noteId': typeof LayoutNNoteIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +129,8 @@ export interface FileRoutesById {
   '/_layout/threads': typeof LayoutThreadsRoute
   '/_layout/trash': typeof LayoutTrashRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/f/$folderId': typeof LayoutFFolderIdRoute
+  '/_layout/n/$noteId': typeof LayoutNNoteIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +145,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/threads'
     | '/trash'
+    | '/f/$folderId'
+    | '/n/$noteId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -139,6 +159,8 @@ export interface FileRouteTypes {
     | '/threads'
     | '/trash'
     | '/'
+    | '/f/$folderId'
+    | '/n/$noteId'
   id:
     | '__root__'
     | '/_layout'
@@ -152,6 +174,8 @@ export interface FileRouteTypes {
     | '/_layout/threads'
     | '/_layout/trash'
     | '/_layout/'
+    | '/_layout/f/$folderId'
+    | '/_layout/n/$noteId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -240,6 +264,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutTrashRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/f/$folderId': {
+      id: '/_layout/f/$folderId'
+      path: '/f/$folderId'
+      fullPath: '/f/$folderId'
+      preLoaderRoute: typeof LayoutFFolderIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/n/$noteId': {
+      id: '/_layout/n/$noteId'
+      path: '/n/$noteId'
+      fullPath: '/n/$noteId'
+      preLoaderRoute: typeof LayoutNNoteIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
@@ -251,6 +289,8 @@ interface LayoutRouteChildren {
   LayoutThreadsRoute: typeof LayoutThreadsRoute
   LayoutTrashRoute: typeof LayoutTrashRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutFFolderIdRoute: typeof LayoutFFolderIdRoute
+  LayoutNNoteIdRoute: typeof LayoutNNoteIdRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
@@ -261,6 +301,8 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutThreadsRoute: LayoutThreadsRoute,
   LayoutTrashRoute: LayoutTrashRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutFFolderIdRoute: LayoutFFolderIdRoute,
+  LayoutNNoteIdRoute: LayoutNNoteIdRoute,
 }
 
 const LayoutRouteWithChildren =

@@ -41,6 +41,7 @@ test("从默认入口浏览列表时不加载编辑器，打开笔记时并行�
   try {
     await page.goto("/")
     await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute("href", `/n/${id}`)
     expect(requests).toBe(0)
 
     const detail = page.waitForResponse(`**/api/v1/contents/${id}`)
@@ -60,35 +61,63 @@ test("从默认入口浏览列表时不加载编辑器，打开笔记时并行�
   expect(requests).toBe(1)
 })
 
-test("分类笔记自动保存，刷新后从目录重新打开", async ({ page }) => {
-  const headers = await loginForNoteTest(page)
-  const space = await page.request.post(`${api}/api/v1/spaces`, {
-    headers,
-    data: { request_id: crypto.randomUUID(), name: "保存验收空间" },
+test("只有路径参数能指定已保存笔记，查询参数不能把草稿变为已有笔记", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const rootFolder = await create("folders", { name: "路由测试文件夹" })
+  const id = await create("contents", {
+    title: "只按路径打开",
+    folder_id: rootFolder,
   })
-  expect(space.ok()).toBeTruthy()
-  const sid = (await space.json()).id
-  const category = await page.request.post(
-    `${api}/api/v1/spaces/${sid}/categories`,
-    {
-      headers,
-      data: { request_id: crypto.randomUUID(), name: "保存验收分类" },
-    },
+  const reads: string[] = []
+  page.on("request", (request) => {
+    if (request.url().endsWith(`/contents/${id}`)) reads.push(request.url())
+  })
+  await page.goto(
+    `/?note=${id}&space=${rootFolder}&draft=${crypto.randomUUID()}`,
   )
-  expect(category.ok()).toBeTruthy()
-  const cid = (await category.json()).id
-  await page.goto(`/records?space=${sid}&category=${cid}`)
+  await expect(page.locator(".tiptap")).toBeEditable({ timeout: 3000 })
   await expect(
-    page.getByRole("heading", { name: "保存验收分类" }),
+    page.getByRole("textbox", { name: "标题", exact: true }),
+  ).toBeEmpty()
+  expect(reads).toEqual([])
+  await page.goto(`/n/${id}?note=${crypto.randomUUID()}`)
+  await expect(
+    page.getByRole("textbox", { name: "标题", exact: true }),
+  ).toHaveText("只按路径打开")
+})
+
+test("文件夹笔记自动保存，刷新后从目录重新打开", async ({ page }) => {
+  const headers = await loginForNoteTest(page)
+  const rootFolder = await page.request.post(`${api}/api/v1/folders`, {
+    headers,
+    data: { request_id: crypto.randomUUID(), name: "保存验收根文件夹" },
+  })
+  expect(rootFolder.ok()).toBeTruthy()
+  const sid = (await rootFolder.json()).id
+  const childFolder = await page.request.post(`${api}/api/v1/folders`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      name: "保存验收子文件夹",
+      parent_id: sid,
+    },
+  })
+  expect(childFolder.ok()).toBeTruthy()
+  const cid = (await childFolder.json()).id
+  await page.goto(`/f/${cid}`)
+  await expect(
+    page.getByRole("heading", { name: "保存验收子文件夹" }),
   ).toBeVisible()
   await page.goto("/")
   await expect(
-    page.getByRole("heading", { name: "保存验收分类" }),
+    page.getByRole("heading", { name: "保存验收子文件夹" }),
   ).toBeVisible()
   await page.getByRole("main").getByRole("link", { name: "新建笔记" }).click()
   const title = page.locator('[data-placeholder][role="textbox"]')
   const body = page.locator(".tiptap")
-  await title.fill("分类格式验收")
+  await title.fill("文件夹格式验收")
   await body.fill("## 章节标题")
   await body.press("Space")
   // Use supported Markdown input rules through actual keyboard events.
@@ -115,30 +144,30 @@ test("分类笔记自动保存，刷新后从目录重新打开", async ({ page 
   const header = page.locator('[data-slot="sidebar-inset"] > header')
   await expect(
     header.getByRole("navigation", { name: "目录路径" }),
-  ).toContainText("保存验收分类")
+  ).toContainText("保存验收子文件夹")
   const savedAt = await header.locator("time").getAttribute("datetime")
   expect(savedAt).toBeTruthy()
   await page.goto("/")
-  await expect(page).toHaveURL(/note=/)
-  await expect(title).toHaveText("分类格式验收")
+  await expect(page).toHaveURL(/\/n\/[0-9a-f-]{36}$/)
+  await expect(title).toHaveText("文件夹格式验收")
   await expect(body.locator("h2")).toHaveText("章节标题")
-  await page.goto(`/records?space=${sid}&category=${cid}`)
+  await page.goto(`/f/${cid}`)
   await expect(
-    page.getByRole("heading", { name: "保存验收分类" }),
+    page.getByRole("heading", { name: "保存验收子文件夹" }),
   ).toBeVisible()
   await page.reload()
-  await page.getByRole("link", { name: "分类格式验收", exact: true }).click()
+  await page.getByRole("link", { name: "文件夹格式验收", exact: true }).click()
   await expect(
-    header.getByRole("link", { name: "保存验收空间", exact: true }),
+    header.getByRole("link", { name: "保存验收根文件夹", exact: true }),
   ).toBeVisible()
   await expect(
-    header.getByRole("link", { name: "保存验收分类", exact: true }),
+    header.getByRole("link", { name: "保存验收子文件夹", exact: true }),
   ).toBeVisible()
   await expect(header.locator('[aria-current="page"]')).toHaveText(
-    "分类格式验收",
+    "文件夹格式验收",
   )
   await expect(header.locator("time")).toHaveAttribute("datetime", savedAt!)
-  await expect(title).toHaveText("分类格式验收")
+  await expect(title).toHaveText("文件夹格式验收")
   await expect(body.locator("h2")).toHaveText("章节标题")
   await expect(body.locator("strong")).toHaveText("加粗正文")
   await expect(body.locator("li")).toContainText("列表项目")
@@ -164,7 +193,7 @@ test("上次的笔记不可访问时回到全部记录，新建仍打开空白�
   const title = page.getByRole("textbox", { name: "标题" })
   const endpoint = `**/api/v1/contents/${id}`
   for (const status of [403, 404]) {
-    await page.goto(`/?note=${id}`)
+    await page.goto(`/n/${id}`)
     await expect(title).toHaveText("曾打开的笔记")
     let reads = 0
     await page.route(endpoint, (route) => {
@@ -188,6 +217,32 @@ test("上次的笔记不可访问时回到全部记录，新建仍打开空白�
   await expect(title).toBeEmpty()
 })
 
+test("新笔记切换页面时保存，后退和直接打开链接都回到同一篇", async ({
+  page,
+}) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  const text = "离开草稿后也能直接打开"
+  const created = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/contents") &&
+      response.request().method() === "POST" &&
+      response.ok(),
+  )
+  await body.fill(text)
+  await page.getByRole("link", { name: "全部记录", exact: true }).click()
+  const { id } = await (await created).json()
+  await expect(page).toHaveURL("/records")
+  await page.goBack()
+  await expect(page).toHaveURL(`/n/${id}`)
+  await expect(body).toHaveText(text)
+  await page.goForward()
+  await expect(page).toHaveURL("/records")
+  await page.goto(`/n/${id}`)
+  await expect(body).toHaveText(text)
+})
+
 test("无归属笔记从全部记录重开，失败重试保留草稿和修改时间", async ({
   page,
 }) => {
@@ -208,7 +263,8 @@ test("无归属笔记从全部记录重开，失败重试保留草稿和修改�
   await title.fill("无归属笔记验收")
   await body.fill("自动保存的正文")
   const initial = await (await created).json()
-  expect(initial).toMatchObject({ space_id: null, category_id: null })
+  await expect(page).toHaveURL(`/n/${initial.id}`)
+  expect(initial).toMatchObject({ folder_id: null })
   await expect(time).toHaveAttribute("datetime", initial.updated_at)
   await page.goto("/records")
   await page.reload()
@@ -465,7 +521,7 @@ test("从网页复制图片和文字，粘贴后保存为私有图片并按原�
   const { id, attachment_ids, body: content } = await (await saved).json()
   expect(attachment_ids).toHaveLength(2)
   expect(JSON.stringify(content)).not.toMatch(/images\.example\.org|data:image/)
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   await expect(body.locator("strong")).toHaveText("河岸")
   await expect(body.locator("img").first()).toHaveJSProperty("naturalWidth", 3)
   await expect(body.locator("img").last()).toHaveJSProperty("naturalWidth", 3)
@@ -557,7 +613,7 @@ test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) 
   const { id, attachment_ids, title } = await (await saved).json()
   expect(title).toBe("")
   expect(attachment_ids).toHaveLength(1)
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   await expect(body.getByRole("img", { name: "paste.png" })).toHaveJSProperty(
     "naturalWidth",
     2,
@@ -608,7 +664,7 @@ test("图片拖动等比缩放，重开后保留宽度，支持键盘调整和�
   await expect(image).toHaveCSS("width", "360px")
   await page.mouse.up()
   expect((await (await saved).json()).attachment_ids).toEqual(attachment_ids)
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   await expect(image).toHaveCSS("width", "360px")
   await expect(image).toHaveCSS("height", "180px")
   await handle.press("ArrowRight")
@@ -969,7 +1025,7 @@ test("历史代码块保留语言与缩进，界面操作不写入笔记", async
           ),
       )
   })
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const blocks = page.locator(".note-code")
   const block = blocks.first()
   const button = (name: string) =>
@@ -1073,7 +1129,7 @@ test("CodeMirror 长代码局部编辑、批量缩进和普通笔记主题隔离
   })
   expect(res.ok()).toBeTruthy()
   const { id } = await res.json()
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const field = page.locator(".cm-content")
   const block = page.locator(".note-code")
   await expect(field).toBeVisible()
@@ -1219,7 +1275,7 @@ test("本文目录按层级导航，跟随滚动并在窄屏定位同名标题",
     )
       changes.push(request.url())
   })
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const trigger = page.getByRole("button", { name: "本文目录" })
   const menu = page.getByRole("navigation", { name: "本文目录" })
   const items = menu.getByRole("button")
@@ -1296,7 +1352,7 @@ test("本文目录重载后悬停或点击均不固定，离开条纹和列表�
   })
   expect(response.ok()).toBeTruthy()
   const { id } = await response.json()
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const rail = page.getByRole("button", { name: "本文目录" })
   const menu = page.getByRole("navigation", { name: "本文目录" })
   const item = menu.getByRole("button", { name: "第二节" })
@@ -1463,7 +1519,7 @@ test("待办、折叠、提示框、目录和笔记链接保存后可重开", as
   })
   expect(saved.ok()).toBeTruthy()
   const { id } = await saved.json()
-  await page.goto(`/?note=${id}`)
+  await page.goto(`/n/${id}`)
   const body = page.locator(".tiptap")
   await expect(body.locator("aside")).toHaveText("提示内容")
   await expect(
@@ -1488,7 +1544,7 @@ test("待办、折叠、提示框、目录和笔记链接保存后可重开", as
   await picker.getByPlaceholder("搜索笔记标题").fill("笔记链接测试目标")
   await picker.getByRole("button", { name: "笔记链接测试目标" }).click()
   const link = body.getByRole("link", { name: "笔记链接测试目标" })
-  await expect(link).toHaveAttribute("href", `/?note=${targetId}`)
+  await expect(link).toHaveAttribute("href", `/n/${targetId}`)
   await expect
     .poll(async () => {
       const response = await page.request.get(`${api}/api/v1/contents/${id}`, {
@@ -1496,11 +1552,11 @@ test("待办、折叠、提示框、目录和笔记链接保存后可重开", as
       })
       return JSON.stringify((await response.json()).body)
     })
-    .toContain(`/?note=${targetId}`)
+    .toContain(`/n/${targetId}`)
   await page.reload()
   await expect(body.getByRole("checkbox")).toBeChecked()
   await expect(body.getByText("折叠内容")).toBeVisible()
-  await expect(link).toHaveAttribute("href", `/?note=${targetId}`)
+  await expect(link).toHaveAttribute("href", `/n/${targetId}`)
 })
 
 test("斜杠菜单插入表格后可以拖宽列并删除", async ({ page }) => {
@@ -1794,35 +1850,40 @@ test("首次保存请求期间继续编辑，刷新草稿恢复同一篇且主�
   }
   await saved
   await expect(body.locator("p")).toHaveText(["第一段", "第二段"])
+  await expect(page).toHaveURL(/\/n\/[0-9a-f-]{36}$/)
+  const savedUrl = page.url()
   await page.reload()
-  await expect(page).toHaveURL(/note=/)
+  await expect(page).toHaveURL(savedUrl)
   await expect(body.locator("p")).toHaveText(["第一段", "第二段"])
   await page.getByRole("link", { name: "新建笔记", exact: true }).click()
   await expect(body).toHaveText("")
 })
 
-test("行内新建分类时可更正重名，子分类归属正确且不打断当前笔记", async ({
+test("行内新建文件夹时可更正重名，子文件夹归属正确且不打断当前笔记", async ({
   page,
 }) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "项目集" })
-  const root = await create(`spaces/${space}/categories`, { name: "调研" })
-  const note = await create("contents", { title: "工作日志", space_id: space })
-  await page.goto(`/?note=${note}`)
+  const rootFolder = await create("folders", { name: "项目集" })
+  const root = await create("folders", { parent_id: rootFolder, name: "调研" })
+  const note = await create("contents", {
+    title: "工作日志",
+    folder_id: rootFolder,
+  })
+  await page.goto(`/n/${note}`)
   const body = page.locator(".tiptap")
   await body.fill("记录今天的进展")
   const url = page.url()
   const sidebar = page.locator('[data-sidebar="sidebar"]')
-  const form = sidebar.getByRole("form", { name: "新建分类" })
+  const form = sidebar.getByRole("form", { name: "新建文件夹" })
   const field = form.getByRole("textbox")
-  const addCategory = async (parent: string) => {
+  const addFolder = async (parent: string) => {
     await sidebar
       .getByRole("button", { name: `在「${parent}」下新建`, exact: true })
       .click()
-    await page.getByRole("menuitem", { name: "新建分类" }).click()
+    await page.getByRole("menuitem", { name: "新建文件夹" }).click()
     await expect(field).toBeFocused()
   }
-  await addCategory("项目集")
+  await addFolder("项目集")
   await field.fill("调研")
   await field.press("Enter")
   await expect(form.getByRole("alert")).toContainText("已存在")
@@ -1834,12 +1895,10 @@ test("行内新建分类时可更正重名，子分类归属正确且不打断�
     sidebar.getByRole("link", { name: "纪要", exact: true }),
   ).toBeVisible()
 
-  await addCategory("调研")
+  await addFolder("调研")
   await field.fill("访谈")
   const request = page.waitForRequest(
-    (req) =>
-      req.method() === "POST" &&
-      req.url().endsWith(`/api/v1/spaces/${space}/categories`),
+    (req) => req.method() === "POST" && req.url().endsWith(`/api/v1/folders`),
   )
   await field.press("Enter")
   expect((await request).postDataJSON()).toMatchObject({ parent_id: root })
@@ -1847,8 +1906,8 @@ test("行内新建分类时可更正重名，子分类归属正确且不打断�
   const child = sidebar.getByRole("link", { name: "访谈", exact: true })
   await expect(child).toBeVisible()
   const toggle = sidebar.getByRole("button", { name: "调研", exact: true })
-  await addCategory("访谈")
-  await field.fill("取消的分类")
+  await addFolder("访谈")
+  await field.fill("取消的文件夹")
   await toggle.click()
   await expect(child).toBeHidden()
   await toggle.click()
@@ -1862,8 +1921,11 @@ test("目录草稿就地命名，首次保存不打断输入，回车后继续�
   page,
 }, testInfo) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "随笔集" })
-  const category = await create(`spaces/${space}/categories`, { name: "春天" })
+  const rootFolder = await create("folders", { name: "随笔集" })
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
+    name: "春天",
+  })
   await page.goto("/records")
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const field = sidebar.getByRole("textbox", { name: "新笔记名称" })
@@ -1925,8 +1987,7 @@ test("目录草稿就地命名，首次保存不打断输入，回车后继续�
   expect(posts).toEqual([
     expect.objectContaining({
       title: "春雨",
-      space_id: space,
-      category_id: category,
+      folder_id: childFolder,
     }),
   ])
   await page.reload()
@@ -1939,18 +2000,21 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   page,
 }, testInfo) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "读书笔记" })
-  const category = await create(`spaces/${space}/categories`, { name: "小说" })
-  await create("contents", { title: "书目", space_id: space })
-  const location = { space_id: space, category_id: category }
+  const rootFolder = await create("folders", { name: "读书笔记" })
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
+    name: "小说",
+  })
+  await create("contents", { title: "书目", folder_id: rootFolder })
+  const location = { folder_id: childFolder }
   const parent = await create("contents", { title: "长篇", ...location })
-  await create("contents", {
+  const child = await create("contents", {
     title: "第一章",
     ...location,
     parent_note_id: parent,
   })
 
-  await page.goto(`/records?space=${space}`)
+  await page.goto(`/f/${rootFolder}`)
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const pane = page.getByRole("complementary", { name: "记录列表" })
   const directory = page.getByRole("region", { name: "记录列表" })
@@ -1982,6 +2046,7 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   ).toBeVisible()
   await directory.getByRole("link", { name: "长篇" }).click()
   await expectEditor("长篇")
+  await expect(page).toHaveURL(`/n/${parent}`)
   await open("书目")
   await expectEditor("书目")
   await open("长篇")
@@ -1989,6 +2054,7 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   await sidebar.getByRole("button", { name: "长篇", exact: true }).click()
   await open("第一章")
   await expectEditor("第一章")
+  await expect(page).toHaveURL(`/n/${child}`)
   const queries: string[] = []
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/v1/contents")
@@ -2023,6 +2089,8 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   await sidebar.getByRole("link", { name: "全部记录", exact: true }).click()
   await pane.getByRole("link", { name: "第一章", exact: true }).click()
   await expect(title).toHaveText("第一章")
+  await expect(page).toHaveURL(`/n/${child}`)
+  await page.reload()
   await expect(pane.getByRole("heading", { name: "全部记录" })).toBeVisible()
   await expect(pane.getByRole("link", { name: "书目" })).toBeVisible()
   await page.goto("/")
@@ -2038,7 +2106,12 @@ test("目录内嵌直属列表，只有从全部记录打开笔记才保留中�
   await open("第一章")
   await expectEditor("第一章")
   await expect(selected).toHaveAccessibleName("打开笔记「第一章」")
-  await page.goto(`/?note=${parent}`)
+  await page.goBack()
+  await expect(page).toHaveURL(`/n/${child}`)
+  await expect(pane).toBeVisible()
+  await page.goForward()
+  await expectEditor("第一章")
+  await page.goto(`/n/${parent}`)
   await expectEditor("长篇")
 })
 
@@ -2046,22 +2119,23 @@ test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
   page,
 }, testInfo) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", {
+  const rootFolder = await create("folders", {
     name: "测试文档",
     icon: { kind: "emoji", value: "😆" },
   })
-  const category = await create(`spaces/${space}/categories`, {
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
     name: "前端开发",
     icon: { kind: "emoji", value: "🤔" },
   })
-  const location = { space_id: space, category_id: category }
+  const location = { folder_id: childFolder }
   const note = await create("contents", { title: "React", ...location })
   const child = await create("contents", {
     title: "新建 note",
     ...location,
     parent_note_id: note,
   })
-  await page.goto(`/?note=${child}`)
+  await page.goto(`/n/${child}`)
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const group = sidebar
     .locator('[data-sidebar="group"]')
@@ -2117,7 +2191,7 @@ test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
   }
 })
 
-test("整理笔记时保留原文、层级和身份，拖出空间后可撤销", async ({
+test("整理笔记时保留原文、层级和身份，拖出文件夹后可撤销", async ({
   page,
 }, testInfo) => {
   const headers = await loginForNoteTest(page)
@@ -2126,7 +2200,7 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   const body = page.locator(".tiptap")
   const path = page.getByRole("navigation", { name: "目录路径" })
   const picker = page.locator(".place-picker")
-  const loose = page.getByRole("link", { name: "未归入空间", exact: true })
+  const loose = page.getByRole("link", { name: "未归类", exact: true })
   const row = (name: string) =>
     page.locator(".notes-pane").getByRole("link", { name, exact: true })
   const create = async (name: string, text: string) => {
@@ -2142,20 +2216,20 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
     return response.json()
   }
   await page.getByRole("button", { name: "选择位置" }).click()
-  await picker.getByRole("button", { name: "新建空间" }).click()
-  const inline = page.getByRole("form", { name: "新建空间" })
+  await picker.getByRole("button", { name: "新建文件夹" }).click()
+  const inline = page.getByRole("form", { name: "新建文件夹" })
   const field = inline.getByRole("textbox", { name: "名称" })
   await expect(field).toBeFocused()
   await field.fill("工作手记")
   if (process.env.LUMA_VISUAL_CHECK)
     await page.screenshot({
-      path: testInfo.outputPath("new-space.png"),
+      path: testInfo.outputPath("new-folder.png"),
       animations: "disabled",
     })
   await field.press("Enter")
   await expect(path).toContainText("工作手记")
   const root = await create("研究日志", "整理实验记录")
-  expect(root.space_id).toBeTruthy()
+  expect(root.folder_id).toBeTruthy()
   await page
     .locator('[data-sidebar="sidebar"]')
     .getByRole("button", { name: "在「研究日志」下新建笔记" })
@@ -2171,7 +2245,7 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   if (process.env.LUMA_VISUAL_CHECK)
     await page.screenshot({ path: testInfo.outputPath("tree.png") })
   await page.getByRole("button", { name: "移动到", exact: true }).click()
-  await picker.getByRole("button", { name: "未归入空间" }).click()
+  await picker.getByRole("button", { name: "未归类" }).click()
   await expect(page.getByRole("button", { name: "选择位置" })).toBeVisible()
   await expect(page.locator(".notes-pane")).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -2179,7 +2253,7 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   await expect(page.getByRole("heading", { name: "工作手记" })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole("link", { name: "全部记录", exact: true }).click()
-  await expect(row("走访提纲")).toContainText("未归入空间")
+  await expect(row("走访提纲")).toContainText("未归类")
   await expect(
     page.getByRole("button", { name: "工作手记", exact: true }),
   ).toHaveAttribute("aria-expanded", "true")
@@ -2196,7 +2270,7 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   await expect(body).toHaveText("现场新增的内容")
   await page.keyboard.press("ControlOrMeta+s")
   await row("研究日志").dragTo(loose)
-  await expect(row("走访提纲")).toContainText("未归入空间")
+  await expect(row("走访提纲")).toContainText("未归类")
   await page
     .locator("[data-sonner-toast]")
     .getByRole("button", { name: "撤销" })
@@ -2219,21 +2293,21 @@ test("整理笔记时保留原文、层级和身份，拖出空间后可撤销",
   await row("研究日志").click({ button: "right" })
   await page.getByRole("menuitem", { name: "移动到" }).click()
   await expect(picker.getByRole("button", { name: "走访提纲" })).toHaveCount(0)
-  await picker.getByRole("button", { name: "未归入空间" }).click()
-  await expect(row("研究日志")).toContainText("未归入空间")
+  await picker.getByRole("button", { name: "未归类" }).click()
+  await expect(row("研究日志")).toContainText("未归类")
   await loose.click()
   await expect(row("走访提纲")).toBeVisible()
   await row("走访提纲").click()
   await expect(body).toHaveText("现场新增的内容")
-  await expect(page.getByRole("heading", { name: "未归入空间" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "未归类" })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole("heading", { name: "未归入空间" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "未归类" })).toBeVisible()
   const result = await page.request.get(`${api}/api/v1/contents/${child.id}`, {
     headers,
   })
   expect(await result.json()).toMatchObject({
     parent_note_id: root.id,
-    space_id: null,
+    folder_id: null,
     version: 2,
   })
 })
@@ -2242,14 +2316,18 @@ test("首次保存未返回时选择父笔记，不重复创建或覆盖继续�
   page,
 }, testInfo) => {
   const headers = await loginForNoteTest(page)
-  const space = await page.request.post(`${api}/api/v1/spaces`, {
+  const rootFolder = await page.request.post(`${api}/api/v1/folders`, {
     headers,
     data: { request_id: crypto.randomUUID(), name: "旅行见闻" },
   })
-  const sid = (await space.json()).id
+  const sid = (await rootFolder.json()).id
   const parent = await page.request.post(`${api}/api/v1/contents`, {
     headers,
-    data: { request_id: crypto.randomUUID(), title: "山间小径", space_id: sid },
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "山间小径",
+      folder_id: sid,
+    },
   })
   const pid = (await parent.json()).id
   await page.setViewportSize({ width: 360, height: 780 })
@@ -2283,7 +2361,7 @@ test("首次保存未返回时选择父笔记，不重复创建或覆盖继续�
   await search.press("Enter")
   release()
   const note = await (await moved).json()
-  expect(note).toMatchObject({ parent_note_id: pid, space_id: sid })
+  expect(note).toMatchObject({ parent_note_id: pid, folder_id: sid })
   await expect(body).toHaveText("输入没有中断")
   await expect
     .poll(
@@ -2305,16 +2383,16 @@ test("首次保存未返回时选择父笔记，不重复创建或覆盖继续�
   ).toContainText("山间小径")
 })
 
-test("手机从笔记位置转到左侧新建空间，重名可更正并返回原文", async ({
+test("手机从笔记位置转到左侧新建文件夹，重名可更正并返回原文", async ({
   page,
 }) => {
   const headers = await loginForNoteTest(page)
   const name = "散步随记"
-  const space = await page.request.post(`${api}/api/v1/spaces`, {
+  const rootFolder = await page.request.post(`${api}/api/v1/folders`, {
     headers,
     data: { request_id: crypto.randomUUID(), name },
   })
-  expect(space.ok()).toBeTruthy()
+  expect(rootFolder.ok()).toBeTruthy()
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto(`/?draft=${crypto.randomUUID()}`)
   const body = page.locator(".tiptap")
@@ -2326,9 +2404,9 @@ test("手机从笔记位置转到左侧新建空间，重名可更正并返回�
   await page.getByRole("button", { name: "选择位置" }).click()
   await page
     .locator(".place-picker")
-    .getByRole("button", { name: "新建空间" })
+    .getByRole("button", { name: "新建文件夹" })
     .click()
-  const form = page.getByRole("form", { name: "新建空间" })
+  const form = page.getByRole("form", { name: "新建文件夹" })
   const field = form.getByRole("textbox")
   await expect(field).toBeFocused()
   await field.fill(name)
@@ -2348,26 +2426,26 @@ test("手机从笔记位置转到左侧新建空间，重名可更正并返回�
   ).toContainText("城市漫步")
 })
 
-test("位置冲突后显示最新目录，保留输入，重选后可从未归入空间找回", async ({
+test("位置冲突后显示最新目录，保留输入，重选后可从未归类找回", async ({
   page,
 }) => {
   const headers = await loginForNoteTest(page)
-  const createSpace = async (name: string) => {
-    const response = await page.request.post(`${api}/api/v1/spaces`, {
+  const createFolder = async (name: string) => {
+    const response = await page.request.post(`${api}/api/v1/folders`, {
       headers,
       data: { name, request_id: crypto.randomUUID() },
     })
     expect(response.ok()).toBeTruthy()
     return (await response.json()).id
   }
-  const sid = await createSpace("外部整理")
-  await createSpace("计划归档")
+  const sid = await createFolder("外部整理")
+  await createFolder("计划归档")
   const created = await page.request.post(`${api}/api/v1/contents`, {
     headers,
     data: { title: "冲突保护", request_id: crypto.randomUUID() },
   })
   const note = await created.json()
-  await page.goto(`/?note=${note.id}`)
+  await page.goto(`/n/${note.id}`)
   await expect(
     page.getByRole("textbox", { name: "标题", exact: true }),
   ).toHaveText("冲突保护")
@@ -2379,8 +2457,7 @@ test("位置冲突后显示最新目录，保留输入，重选后可从未归�
     {
       headers,
       data: {
-        space_id: sid,
-        category_id: null,
+        folder_id: sid,
         parent_note_id: null,
         expected_location_version: note.location_version,
       },
@@ -2398,9 +2475,9 @@ test("位置冲突后显示最新目录，保留输入，重选后可从未归�
   ).toContainText("外部整理")
   await expect(body).toHaveText("还在输入")
   await page.getByRole("button", { name: "移动到", exact: true }).click()
-  await picker.getByRole("button", { name: "未归入空间" }).click()
+  await picker.getByRole("button", { name: "未归类" }).click()
   await expect(page.getByRole("button", { name: "选择位置" })).toBeVisible()
-  await page.getByRole("link", { name: "未归入空间", exact: true }).click()
+  await page.getByRole("link", { name: "未归类", exact: true }).click()
   await expect(
     page.getByRole("link", { name: "冲突保护", exact: true }),
   ).toContainText("还在输入")
@@ -2410,11 +2487,11 @@ test("目录行内重命名子笔记可取消、处理冲突和清空标题，�
   page,
 }) => {
   const create = await directoryCreator(page)
-  const space_id = await create("spaces", { name: "名称测试" })
-  const parent = await create("contents", { title: "编辑中的笔记", space_id })
+  const folder_id = await create("folders", { name: "名称测试" })
+  const parent = await create("contents", { title: "编辑中的笔记", folder_id })
   const child = await create("contents", {
     title: "子笔记原名",
-    space_id,
+    folder_id,
     parent_note_id: parent,
     body: {
       type: "doc",
@@ -2426,7 +2503,7 @@ test("目录行内重命名子笔记可取消、处理冲突和清空标题，�
       ],
     },
   })
-  await page.goto(`/?note=${parent}`)
+  await page.goto(`/n/${parent}`)
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const field = sidebar
     .getByRole("form", { name: "重命名" })
@@ -2479,10 +2556,10 @@ test("目录行内重命名子笔记可取消、处理冲突和清空标题，�
 
 test("手机长按笔记在目录抽屉内改名", async ({ page }) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "手机随记" })
-  await create("contents", { title: "车站", space_id: space })
+  const rootFolder = await create("folders", { name: "手机随记" })
+  await create("contents", { title: "车站", folder_id: rootFolder })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`/records?space=${space}`)
+  await page.goto(`/f/${rootFolder}`)
   await page.getByRole("button", { name: "展开或收起目录" }).click()
   await page.getByRole("button", { name: "手机随记", exact: true }).click()
   const link = page
@@ -2510,24 +2587,26 @@ test("手机长按笔记在目录抽屉内改名", async ({ page }) => {
   ).toBeVisible()
 })
 
-test("管理菜单可重命名笔记，分类只能移到同空间的非后代目录", async ({
+test("管理菜单可重命名笔记，文件夹可跨层移动且排除自身和后代", async ({
   page,
 }) => {
   const create = await directoryCreator(page)
-  const space = await create("spaces", { name: "设计笔记" })
-  await create("spaces", { name: "另一个空间" })
-  const category = await create(`spaces/${space}/categories`, { name: "案例" })
-  await create(`spaces/${space}/categories`, {
-    name: "网页",
-    parent_id: category,
+  const rootFolder = await create("folders", { name: "设计笔记" })
+  await create("folders", { name: "另一个顶层文件夹" })
+  const childFolder = await create("folders", {
+    parent_id: rootFolder,
+    name: "案例",
   })
-  await create(`spaces/${space}/categories`, { name: "归类" })
+  await create("folders", {
+    name: "网页",
+    parent_id: childFolder,
+  })
+  await create("folders", { parent_id: rootFolder, name: "归类" })
   const note = await create("contents", {
     title: "草图",
-    space_id: space,
-    category_id: category,
+    folder_id: childFolder,
   })
-  await page.goto(`/?note=${note}`)
+  await page.goto(`/n/${note}`)
   const sidebar = page.locator('[data-sidebar="sidebar"]')
   const title = page.getByRole("textbox", { name: "标题", exact: true })
   await expect(title).toHaveText("草图")
@@ -2554,8 +2633,11 @@ test("管理菜单可重命名笔记，分类只能移到同空间的非后代�
   const picker = page.locator(".place-picker")
   await expect(picker).toBeVisible()
   await expect(
-    picker.getByRole("button", { name: /案例|网页|另一个空间|产品草图/ }),
+    picker.getByRole("button", { name: /案例|网页|产品草图/ }),
   ).toHaveCount(0)
+  await expect(
+    picker.getByRole("button", { name: "另一个顶层文件夹" }),
+  ).toBeVisible()
   await picker.getByRole("button", { name: "归类", exact: true }).click()
   await expect(
     page.getByRole("navigation", { name: "目录路径" }),

@@ -14,6 +14,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { noteLink } from "@/lib/noteNavigation"
 import { type Location, locationKey } from "./outline"
 import { usePlacement } from "./PlacementProvider"
 
@@ -35,8 +36,7 @@ function NewChild({ name, location }: { name: string; location: Location }) {
           to: "/",
           search: {
             draft: crypto.randomUUID(),
-            space: location.space_id ?? undefined,
-            category: location.category_id ?? undefined,
+            folder: location.folder_id ?? undefined,
             parent: location.parent_note_id ?? undefined,
           },
         })
@@ -125,12 +125,7 @@ export function NoteBranches({
                     className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
                   >
                     <Link
-                      to="/"
-                      search={{
-                        note: note.id,
-                        space: note.space_id ?? undefined,
-                        category: note.category_id ?? undefined,
-                      }}
+                      {...noteLink(note.id)}
                       aria-label={t("placement.openNote", { name })}
                       title={name}
                       {...drag.draggable(note)}

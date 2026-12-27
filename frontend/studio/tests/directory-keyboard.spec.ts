@@ -16,34 +16,33 @@ function keyboardTree(page: Page) {
   return { row, toggle, field, step }
 }
 
-test("方向键按可见层级浏览空间、分类和子笔记，Enter 才打开", async ({
+test("方向键按可见层级浏览各级文件夹和子笔记，Enter 才打开", async ({
   page,
 }) => {
   const create = await directoryCreator(page)
-  const space_id = await create("spaces", { name: "键盘目录" })
-  await create("spaces", { name: "下个空间" })
-  const category_id = await create(`spaces/${space_id}/categories`, {
+  const folder_id = await create("folders", { name: "键盘目录" })
+  await create("folders", { name: "下个文件夹" })
+  const childId = await create("folders", {
+    parent_id: folder_id,
     name: "素材库",
   })
   const parent_note_id = await create("contents", {
-    space_id,
-    category_id,
+    folder_id: childId,
     title: "采集",
   })
   const child = await create("contents", {
-    space_id,
-    category_id,
+    folder_id: childId,
     parent_note_id,
     title: "摘录",
   })
-  await create("contents", { space_id, title: "根级笔记" })
+  await create("contents", { folder_id, title: "根级笔记" })
   await page.goto("/records")
   const { row, toggle, field, step } = keyboardTree(page)
   const parent = "打开笔记「采集」"
   const leaf = "打开笔记「摘录」"
   await row("键盘目录").focus()
-  await step("ArrowDown", "下个空间")
-  await step("ArrowDown", "下个空间")
+  await step("ArrowDown", "下个文件夹")
+  await step("ArrowDown", "下个文件夹")
   await step("ArrowUp", "键盘目录")
   await step("ArrowRight", "键盘目录")
   await expect(row("素材库")).toBeVisible()
@@ -88,16 +87,16 @@ test("F2 原位改名，取消或确认后回到原行，输入区保留原生�
   page,
 }) => {
   const create = await directoryCreator(page)
-  const space_id = await create("spaces", { name: "写作项目" })
-  const category_id = await create(`spaces/${space_id}/categories`, {
+  const folder_id = await create("folders", { name: "写作项目" })
+  const childId = await create("folders", {
+    parent_id: folder_id,
     name: "章节",
   })
   const note = await create("contents", {
-    space_id,
-    category_id,
+    folder_id: childId,
     title: "开头",
   })
-  await page.goto(`/?note=${note}`)
+  await page.goto(`/n/${note}`)
   const { row, field, step } = keyboardTree(page)
   const body = page.locator(".tiptap")
   await body.fill("保留正文")

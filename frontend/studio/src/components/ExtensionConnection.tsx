@@ -8,7 +8,7 @@ import {
   OrganizationService,
   UsersService,
 } from "@/client"
-import { listCategories, listSpaces } from "@/components/Sidebar/directoryApi"
+import { listFolders } from "@/components/Sidebar/directoryApi"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog"
 
 async function options() {
-  const spaces = await listSpaces(new AbortController().signal)
+  const folders = await listFolders(new AbortController().signal)
   const tags: string[] = []
   let cursor = 0
   do {
@@ -30,13 +30,17 @@ async function options() {
     tags.push(...data.items.map((t) => t.name))
     cursor = Number(data.next_cursor)
   } while (cursor)
-  return { spaces: spaces.map(({ id, name }) => ({ id, name })), tags }
+  return {
+    folders: folders.map(({ id, name, parent_id }) => ({
+      id,
+      name,
+      parent_id,
+    })),
+    tags,
+  }
 }
 
-type Request =
-  | { kind: "options" }
-  | { kind: "categories"; space: string }
-  | { kind: "save"; body: ConversationClip }
+type Request = { kind: "options" } | { kind: "save"; body: ConversationClip }
 
 // The extension can only use this port while this signed-in layout is mounted.
 export function ExtensionConnection({
@@ -96,19 +100,6 @@ export function ExtensionConnection({
         }
         if (request.kind === "options") {
           port.postMessage({ id, value: await options() })
-        } else if (request.kind === "categories") {
-          const choices = await listCategories(
-            request.space,
-            new AbortController().signal,
-          )
-          port.postMessage({
-            id,
-            value: choices.map(({ id, name, parent_id }) => ({
-              id,
-              name,
-              parent_id,
-            })),
-          })
         } else if (
           request.kind === "save" &&
           request.body.account_id === owner

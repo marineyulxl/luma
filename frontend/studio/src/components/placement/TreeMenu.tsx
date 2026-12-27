@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useSidebar } from "@/components/ui/sidebar"
+import { noteLink } from "@/lib/noteNavigation"
 import { usePlacement } from "./PlacementProvider"
 
 export const menuStyle =
@@ -67,7 +68,7 @@ export function TreeMenu({
         }}
       >
         <Pencil />
-        {t("spaces.rename")}
+        {t("folders.rename")}
       </Item>
       {onMove && (
         <Item
@@ -117,7 +118,7 @@ export function TreeMenu({
       </Item>
     </>
   )
-  const label = t("spaces.menu", { name })
+  const label = t("folders.menu", { name })
   if (!children)
     return (
       <DropdownMenu>
@@ -189,8 +190,7 @@ export function NoteMenu({
         onRename ??
         (async () => {
           if (isMobile) setOpenMobile(false)
-          if (activeId !== note.id)
-            await navigate({ to: "/", search: { note: note.id } })
+          if (activeId !== note.id) await navigate(noteLink(note.id))
           setRenameId(note.id)
         })
       }

@@ -49,7 +49,7 @@ function TrashPage() {
   })
   function restorePath(note: ContentSummary) {
     if (loading || failed)
-      return t(loading ? "spaces.loading" : "spaces.loadFailed")
+      return t(loading ? "folders.loading" : "folders.loadFailed")
     const path =
       tree.label(note) ||
       tree.label({ ...note, parent_note_id: null }) ||

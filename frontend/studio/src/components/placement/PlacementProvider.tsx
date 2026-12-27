@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useRouterState, useSearch } from "@tanstack/react-router"
+import { useRouterState } from "@tanstack/react-router"
 import {
   createContext,
   type ReactNode,
@@ -13,15 +13,10 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import {
-  type CategoryDetail,
-  ContentService,
-  type NoteNode,
-  type SpaceDetail,
-} from "@/client"
-import { directoryKeys, listSpaces } from "@/components/Sidebar/directoryApi"
+import { ContentService, type FolderDetail, type NoteNode } from "@/client"
+import { foldersKey, listFolders } from "@/components/Sidebar/directoryApi"
 import { useSidebar } from "@/components/ui/sidebar"
-import { recordsView } from "@/lib/noteNavigation"
+import { recordsView, useNoteLocation } from "@/lib/noteNavigation"
 import { getApiErrorCode, getApiErrorMessage } from "@/utils"
 import {
   buildOutline,
@@ -37,10 +32,9 @@ import { useNoteDrag } from "./useNoteDrag"
 import "./placement.css"
 
 export type DirectoryCreation = { href: string } & (
-  | { kind: "space"; choose?: (location: Location) => void }
+  | { kind: "folder"; parentId?: string; choose?: (location: Location) => void }
   | { kind: "note"; current: NoteNode }
-  | { kind: "rename"; current: SpaceDetail | CategoryDetail }
-  | { kind: "category"; spaceId: string; parentId?: string }
+  | { kind: "rename"; current: FolderDetail }
 )
 
 // A successful flush may still be an empty draft with no database row.
@@ -52,24 +46,23 @@ function useController(ownerId: string, showNavigation: () => void) {
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
   const href = useRouterState({ select: (s) => s.location.href })
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const search = useSearch({ strict: false })
+  const search = useNoteLocation()
   const [creation, setCreation] = useState<DirectoryCreation>()
-  function startSpace(choose?: (loc: Location) => void) {
+  function startFolder(parentId?: string, choose?: (loc: Location) => void) {
     showNavigation()
     if (isMobile) setOpenMobile(true)
     else setOpen(true)
-    setCreation({ kind: "space", choose, href })
-  }
-  function startCategory(spaceId: string, parentId?: string) {
-    const id = parentId ?? spaceId
-    setExpanded((prev) => (prev.has(id) ? prev : new Set([...prev, id])))
-    setCreation({ kind: "category", spaceId, parentId, href })
+    if (parentId)
+      setExpanded((prev) =>
+        prev.has(parentId) ? prev : new Set([...prev, parentId]),
+      )
+    setCreation({ kind: "folder", parentId, choose, href })
   }
   useEffect(() => {
     if (creation && (href !== creation.href || (isMobile && !openMobile)))
       setCreation(undefined)
   }, [href, isMobile, openMobile, creation])
-  const [target, setTarget] = useState<NoteNode | CategoryDetail>()
+  const [target, setTarget] = useState<NoteNode | FolderDetail>()
   const [removal, setRemoval] = useState<Removal>()
   const flushNote = useRef<(() => Promise<EditorSnapshot | undefined>) | null>(
     null,
@@ -83,7 +76,7 @@ function useController(ownerId: string, showNavigation: () => void) {
   const [oldest, setOldest] = useState(false)
   const [savedDraft, setSavedDraft] = useState<{ draft: string; id: string }>()
   const activeId =
-    search.note ??
+    search.noteId ??
     (search.draft === savedDraft?.draft ? savedDraft?.id : undefined)
   const { expanded, setExpanded, revealed } = useDirectoryExpansion(
     ownerId,
@@ -95,23 +88,22 @@ function useController(ownerId: string, showNavigation: () => void) {
     href: string
     location: Location
   }>()
-  const { space, category, parent } = search
+  const { folder, parent } = search
   const draftLocation = useMemo(
     () =>
       relocated?.href === href
         ? relocated.location
         : {
-            space_id: space ?? null,
-            category_id: category ?? null,
+            folder_id: folder ?? null,
             parent_note_id: parent ?? null,
           },
-    [href, space, category, parent, relocated],
+    [href, folder, parent, relocated],
   )
   const busy = useRef(false)
   const [moving, setMoving] = useState(false)
-  const spaces = useQuery({
-    queryKey: directoryKeys.spaces(ownerId),
-    queryFn: ({ signal }) => listSpaces(signal),
+  const folders = useQuery({
+    queryKey: foldersKey(ownerId),
+    queryFn: ({ signal }) => listFolders(signal),
   })
   const outline = useQuery({
     queryKey: outlineKey(ownerId),
@@ -119,12 +111,12 @@ function useController(ownerId: string, showNavigation: () => void) {
       (await ContentService.outline({ signal })).data,
   })
   const tree = useMemo(
-    () => buildOutline(spaces.data ?? [], outline.data, t("note.untitled")),
-    [spaces.data, outline.data, t],
+    () => buildOutline(folders.data ?? [], outline.data, t("note.untitled")),
+    [folders.data, outline.data, t],
   )
   const active = activeId ? tree.notes.get(activeId) : undefined
   const directoryDraft =
-    pathname === "/" && space && !search.note ? href : undefined
+    pathname === "/" && folder && search.draft ? href : undefined
   const parentKey = locationKey(draftLocation)
   const draftParent =
     directoryDraft &&
@@ -143,10 +135,8 @@ function useController(ownerId: string, showNavigation: () => void) {
     (to: Location) => {
       const path = tree
         .trail(to)
-        .map(
-          (n) => n.note?.id ?? n.location.category_id ?? n.location.space_id!,
-        )
-      if (to.space_id && !path.length) path.push(to.space_id)
+        .map((n) => n.note?.id ?? n.location.folder_id!)
+      if (to.folder_id && !path.length) path.push(to.folder_id)
       setExpanded((prev) =>
         path.every((id) => prev.has(id)) ? prev : new Set([...prev, ...path]),
       )
@@ -155,11 +145,11 @@ function useController(ownerId: string, showNavigation: () => void) {
   )
   useEffect(() => {
     if (!activeId) revealed.current = undefined
-    if (isMobile || !active || !spaces.data || revealed.current === active.id)
+    if (isMobile || !active || !folders.data || revealed.current === active.id)
       return
     revealed.current = active.id
     reveal(active)
-  }, [activeId, active, isMobile, reveal, revealed, spaces.data])
+  }, [activeId, active, isMobile, reveal, revealed, folders.data])
   useEffect(() => {
     if (!draftParent || (isMobile && !openMobile)) return
     reveal(draftLocation)
@@ -212,7 +202,7 @@ function useController(ownerId: string, showNavigation: () => void) {
       toast.success(
         undo
           ? t("placement.undone")
-          : !to.space_id
+          : !to.folder_id
             ? t("placement.removed")
             : destination
               ? t("placement.moved", { name: destination })
@@ -241,8 +231,7 @@ function useController(ownerId: string, showNavigation: () => void) {
   const directoryOrder = useDirectoryOrder(ownerId, tree, reveal)
   return {
     ownerId,
-    startSpace,
-    startCategory,
+    startFolder,
     editorTitle,
     renameNote,
     startNoteRename: (note: NoteNode) => {
@@ -251,7 +240,7 @@ function useController(ownerId: string, showNavigation: () => void) {
         live?.id === note.id ? { ...note, title: live.title } : note
       setCreation({ kind: "note", current, href })
     },
-    startRename: (current: SpaceDetail | CategoryDetail) =>
+    startRename: (current: FolderDetail) =>
       setCreation({ kind: "rename", current, href }),
     removal,
     setRemoval,
@@ -260,11 +249,12 @@ function useController(ownerId: string, showNavigation: () => void) {
     setRenameId,
     creation,
     closeCreation: () => {
-      if (isMobile && creation?.kind === "space" && creation.choose)
+      if (isMobile && creation?.kind === "folder" && creation.choose)
         setOpenMobile(false)
       setCreation((current) => (current === creation ? undefined : current))
     },
     tree,
+    folders,
     expanded,
     setExpanded,
     reveal,
@@ -277,7 +267,7 @@ function useController(ownerId: string, showNavigation: () => void) {
     oldest,
     setOldest,
     activeId,
-    records: recordsView(pathname, search, active?.space_id),
+    records: recordsView(pathname, search, active?.folder_id),
     setSavedDraft,
     draftLocation,
     relocateDraft: (location: Location) => {
@@ -287,8 +277,8 @@ function useController(ownerId: string, showNavigation: () => void) {
     draftSlot,
     setDraftSlot,
     setKeepDraftRow,
-    loading: spaces.isPending || outline.isPending,
-    failed: spaces.isError || outline.isError,
+    loading: folders.isPending || outline.isPending,
+    failed: folders.isError || outline.isError,
     refreshCollections: async () => {
       await Promise.all(
         ["notes", "directory", "trash"].map((key) =>

@@ -1,14 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
-import { Link, useRouterState } from "@tanstack/react-router"
+import { Link, useParams, useRouterState } from "@tanstack/react-router"
 import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { type CategoryDetail, OrganizationService } from "@/client"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
-import useAuth from "@/hooks/useAuth"
-import { noteOrigin } from "@/lib/noteNavigation"
+import { usePlacement } from "@/components/placement/PlacementProvider"
+import { noteLink } from "@/lib/noteNavigation"
 import { DirectoryIcon } from "./DirectoryIcon"
-import { directoryKeys, listCategories } from "./directoryApi"
 
 export function DirectoryBreadcrumbs({
   fallback,
@@ -16,67 +13,25 @@ export function DirectoryBreadcrumbs({
 }: {
   fallback: ReactNode
   note?: {
-    spaceId?: string | null
-    categoryId?: string | null
+    folderId?: string | null
     parents?: { id: string; title: string }[]
     title: string
   }
 }) {
   const { t } = useTranslation()
-  const { user } = useAuth()
-  const { pathname, search } = useRouterState({
-    select: (state) => state.location,
-  })
-  const spaceId = note
-    ? (note.spaceId ?? "")
-    : pathname === "/records" && typeof search.space === "string"
-      ? search.space
-      : ""
-  const categoryId = note
-    ? (note.categoryId ?? undefined)
-    : typeof search.category === "string"
-      ? search.category
-      : undefined
-  const ownerId = user?.id ?? ""
-  const space = useQuery({
-    queryKey: directoryKeys.spaceDetail(ownerId, spaceId),
-    enabled: Boolean(ownerId && spaceId),
-    queryFn: async ({ signal }) =>
-      (
-        await OrganizationService.spacesDetail({
-          path: { space_id: spaceId },
-          signal,
-        })
-      ).data,
-  })
-  const categories = useQuery({
-    queryKey: directoryKeys.categories(ownerId, spaceId),
-    enabled: Boolean(ownerId && spaceId && categoryId),
-    queryFn: ({ signal }) => listCategories(spaceId, signal),
-  })
-  if (
-    (spaceId && !space.data) ||
-    (!spaceId && !note?.parents?.length) ||
-    (categoryId && !categories.data)
-  )
-    return fallback
-
-  const trail: CategoryDetail[] = []
-  const seen = new Set<string>()
-  const byId = new Map(categories.data?.map((node) => [node.id, node]))
-  let node = categoryId ? byId.get(categoryId) : undefined
-  while (node && !seen.has(node.id)) {
-    seen.add(node.id)
-    trail.push(node)
-    node = node.parent_id ? byId.get(node.parent_id) : undefined
-  }
-  if (categoryId && !trail.length) return fallback
-  const current = trail[0] ?? space.data
-  const crumbs = space.data ? [space.data, ...trail.reverse()] : []
+  const { tree, ownerId } = usePlacement()
+  const { folderId } = useParams({ strict: false })
+  const { state } = useRouterState({ select: (s) => s.location })
+  const folder = note ? note.folderId : folderId
+  const crumbs = tree
+    .trail({ folder_id: folder ?? null, parent_note_id: null })
+    .flatMap((node) => (node.folder ? [node.folder] : []))
+  const current = crumbs[crumbs.length - 1]
+  if (!current && !note?.parents?.length) return fallback
   return (
     <>
       <nav
-        aria-label={t("spaces.breadcrumbs")}
+        aria-label={t("folders.breadcrumbs")}
         className="flex min-w-0 items-center overflow-x-auto text-sm"
       >
         {crumbs.map((crumb, index) => (
@@ -88,11 +43,8 @@ export function DirectoryBreadcrumbs({
               />
             )}
             <Link
-              to="/records"
-              search={{
-                space: spaceId,
-                category: index ? crumb.id : undefined,
-              }}
+              to="/f/$folderId"
+              params={{ folderId: crumb.id }}
               aria-current={
                 !note && crumb.id === current?.id ? "page" : undefined
               }
@@ -112,11 +64,7 @@ export function DirectoryBreadcrumbs({
               />
             )}
             <Link
-              to="/"
-              search={(previous) => ({
-                note: parent.id,
-                ...noteOrigin(previous),
-              })}
+              {...noteLink(parent.id, state.noteOrigin)}
               className="max-w-40 truncate rounded px-1.5 py-1 hover:bg-accent"
             >
               {parent.title || t("note.untitled")}
