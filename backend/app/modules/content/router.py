@@ -25,6 +25,7 @@ from app.modules.content.schemas import (
     VersionRequest,
 )
 from app.modules.organization.models import ContentTag
+from app.modules.organization.service import folder_for
 
 router = APIRouter(tags=["content"])
 
@@ -55,8 +56,7 @@ def read(db: SessionDep, user: CurrentUser, content_id: UUID) -> ContentDetail:
 def list_notes(
     db: SessionDep,
     user: CurrentUser,
-    space_id: UUID | None = None,
-    category_id: UUID | None = None,
+    folder_id: UUID | None = None,
     unassigned: bool = False,
     oldest_first: bool = False,
     offset: int = Query(0, ge=0),
@@ -66,21 +66,18 @@ def list_notes(
     q: str | None = Query(None, max_length=255),
     tag_id: UUID | None = None,
 ) -> ContentPage:
-    if unassigned and (space_id or category_id):
-        raise ApiError(422, "invalid_location", "未归入空间不能同时指定目录")
-    placement.check_directory(db, user.id, space_id, category_id)
+    if unassigned and folder_id:
+        raise ApiError(422, "invalid_location", "未归类不能同时指定文件夹")
+    if folder_id:
+        folder_for(db, user.id, folder_id)
     stmt = select(Content).where(
         Content.owner_id == user.id, col(Content.deleted_at).is_(None)
     )
     if unassigned:
-        stmt = stmt.where(col(Content.space_id).is_(None))
-    if space_id:
-        stmt = stmt.where(col(Content.parent_note_id).is_(None))
-    if category_id:
-        stmt = stmt.where(Content.category_id == category_id)
-    elif space_id:
+        stmt = stmt.where(col(Content.folder_id).is_(None))
+    if folder_id:
         stmt = stmt.where(
-            Content.space_id == space_id, col(Content.category_id).is_(None)
+            Content.folder_id == folder_id, col(Content.parent_note_id).is_(None)
         )
     if title and title.strip():
         stmt = stmt.where(col(Content.title).icontains(title.strip(), autoescape=True))

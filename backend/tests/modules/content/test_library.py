@@ -9,14 +9,16 @@ from sqlmodel import Session
 
 from app.core.time import get_datetime_utc
 from app.modules.content import history, service
+from tests.database import temporary_schema_engine
 
 base = "/api/v1/contents"
 
 
-def test_library_migration(database_engine):
+def test_library_migration():
     migration = import_module("app.alembic.versions.a91f8e32d512_note_library")
     with (
-        database_engine.connect() as conn,
+        temporary_schema_engine() as engine,
+        engine.connect() as conn,
         Operations.context(MigrationContext.configure(conn)),
     ):
         assert conn.scalar(text("SELECT current_schema()")).startswith("luma_test_")
@@ -213,7 +215,7 @@ def test_markdown_directory_and_retry(client, superuser_token_headers):
     r = client.post(url, headers=h, json=data)
     assert r.status_code == 200, r.text
     note = client.get(f"{base}/{r.json()['content_id']}", headers=h).json()
-    assert note["category_id"] and note["space_id"]
+    assert note["folder_id"]
     assert client.post(url, headers=h, json=data).json() == {
         **r.json(),
         "skipped": True,

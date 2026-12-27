@@ -14,11 +14,10 @@ from app.modules.content.schemas import ContentCreate
 from app.modules.content.service import create
 from app.modules.ingestion.models import ImportItem, ImportJob, Source, SourceVersion
 from app.modules.ingestion.schemas import MarkdownImport, MarkdownResult
-from app.modules.organization.models import Category, Space
-from app.modules.organization.schemas import CategoryCreate, SpaceCreate
+from app.modules.organization.models import Folder
+from app.modules.organization.schemas import FolderCreate
 from app.modules.organization.service import (
-    create_category,
-    create_space,
+    create_folder,
     lock_owner,
     name_key,
 )
@@ -26,39 +25,25 @@ from app.modules.organization.service import (
 router = APIRouter(tags=["ingestion"])
 
 
-def directories(
-    db: Session, owner: UUID, names: list[str]
-) -> tuple[UUID | None, UUID | None]:
-    if not names:
-        return None, None
-    root = names[0]
-    space = db.exec(
-        select(Space).where(Space.owner_id == owner, Space.name_key == name_key(root))
-    ).first()
-    if space is None:
-        space, _ = create_space(
-            db, owner, SpaceCreate(name=root, request_id=uuid4()), persist=False
-        )
+def directories(db: Session, owner: UUID, names: list[str]) -> UUID | None:
     parent = None
-    for name in names[1:]:
-        category = db.exec(
-            select(Category).where(
-                Category.owner_id == owner,
-                Category.space_id == space.id,
-                Category.parent_id == parent,
-                Category.name_key == name_key(name),
+    for name in names:
+        folder = db.exec(
+            select(Folder).where(
+                Folder.owner_id == owner,
+                Folder.parent_id == parent,
+                Folder.name_key == name_key(name),
             )
         ).first()
-        if category is None:
-            category, _ = create_category(
+        if folder is None:
+            folder, _ = create_folder(
                 db,
                 owner,
-                space.id,
-                CategoryCreate(request_id=uuid4(), name=name, parent_id=parent),
+                FolderCreate(request_id=uuid4(), name=name, parent_id=parent),
                 persist=False,
             )
-        parent = category.id
-    return space.id, parent
+        parent = folder.id
+    return parent
 
 
 @router.post("/imports/markdown", operation_id="import_markdown")
@@ -116,14 +101,13 @@ def import_markdown(
     ).first():
         raise ApiError(409, "request_conflict", "同批次路径重复")
     job.updated_at = now
-    space, category = directories(db, owner, parts[:-1])
+    folder = directories(db, owner, parts[:-1])
     note = create(
         db,
         owner,
         ContentCreate(
             request_id=uuid4(),
-            space_id=space,
-            category_id=category,
+            folder_id=folder,
             title=body.title.strip() or parts[-1],
             body=body.body,
         ),

@@ -92,42 +92,42 @@ def test_private_image_icon_lifecycle(
     payload = {"name": str(uuid4()), "request_id": str(uuid4()), "icon": icon}
     assert (
         client.post(
-            f"{API}/spaces", headers=normal_user_token_headers, json=payload
+            f"{API}/folders", headers=normal_user_token_headers, json=payload
         ).status_code
         == 409
     )
-    created = client.post(f"{API}/spaces", headers=headers, json=payload)
+    created = client.post(f"{API}/folders", headers=headers, json=payload)
     assert created.status_code == 201, created.text
-    space = created.json()
-    space_url = f"{API}/spaces/{space['id']}"
-    assert client.get(space_url, headers=headers).json()["icon"] == icon
-    category = client.post(
-        f"{space_url}/categories",
+    root = created.json()
+    root_url = f"{API}/folders/{root['id']}"
+    assert client.get(root_url, headers=headers).json()["icon"] == icon
+    child = client.post(
+        f"{API}/folders",
         headers=headers,
-        json={**payload, "request_id": str(uuid4())},
+        json={**payload, "request_id": str(uuid4()), "parent_id": root["id"]},
     )
-    assert category.status_code == 201, category.text
-    category_detail = category.json()
-    category_url = f"{API}/categories/{category_detail['id']}"
-    assert client.get(category_url, headers=headers).json()["icon"] == icon
+    assert child.status_code == 201, child.text
+    child_detail = child.json()
+    child_url = f"{API}/folders/{child_detail['id']}"
+    assert client.get(child_url, headers=headers).json()["icon"] == icon
     blocked = client.delete(attachment_url, headers=headers)
     assert blocked.status_code == 409
     assert blocked.json()["code"] == "reference_conflict"
     assert files[0].exists()
 
     clear = client.patch(
-        space_url,
+        root_url,
         headers=headers,
-        json={"icon": None, "expected_updated_at": space["updated_at"]},
+        json={"icon": None, "expected_updated_at": root["updated_at"]},
     )
     assert clear.status_code == 200
     assert client.delete(attachment_url, headers=headers).status_code == 409
-    clear_category = client.patch(
-        category_url,
+    clear_child = client.patch(
+        child_url,
         headers=headers,
-        json={"icon": None, "expected_updated_at": category_detail["updated_at"]},
+        json={"icon": None, "expected_updated_at": child_detail["updated_at"]},
     )
-    assert clear_category.status_code == 200
+    assert clear_child.status_code == 200
     assert client.delete(attachment_url, headers=headers).status_code == 204
     assert client.get(download_url, headers=headers).status_code == 404
     assert not list(tmp_path.iterdir())

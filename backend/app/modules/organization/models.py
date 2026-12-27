@@ -26,112 +26,33 @@ ICON_CHECK = (
 CREATE_REQUEST_CHECK = "(create_request_id IS NULL) = (create_request_hash IS NULL)"
 
 
-class Space(SQLModel, table=True):
-    __tablename__ = "spaces"
+class Folder(SQLModel, table=True):
+    __tablename__ = "folders"
     __table_args__ = (
         UniqueConstraint("owner_id", "id"),
-        UniqueConstraint("owner_id", "name_key"),
         UniqueConstraint(
-            "owner_id", "create_request_id", name="uq_spaces_create_request"
+            "owner_id", "create_request_id", name="uq_folders_create_request"
         ),
         ForeignKeyConstraint(
             ["owner_id", "icon_attachment_id"],
             ["attachments.owner_id", "attachments.id"],
             ondelete="RESTRICT",
-            name="fk_spaces_icon_attachment",
+            name="fk_folders_icon_attachment",
         ),
-        CheckConstraint(ICON_CHECK, name="ck_spaces_icon"),
-        CheckConstraint(CREATE_REQUEST_CHECK, name="ck_spaces_create_request"),
-        {"comment": "知识空间表"},
-    )
-    id: UUID = Field(
-        default_factory=uuid4,
-        sa_column=Column(
-            Uuid, primary_key=True, default=uuid4, nullable=False, comment="空间ID"
-        ),
-    )
-    owner_id: UUID = Field(
-        sa_column=Column(
-            Uuid,
-            ForeignKey("user.id", ondelete="RESTRICT"),
-            nullable=False,
-            comment="所有者ID",
-        )
-    )
-    name: str = Field(sa_column=Column(Text, nullable=False, comment="名称"))
-    name_key: str = Field(sa_column=Column(Text, nullable=False, comment="规范化名称"))
-    description: str = Field(
-        sa_column=Column(Text, nullable=False, server_default="", comment="简介")
-    )
-    icon_kind: str | None = Field(
-        default=None, sa_column=Column(Text, comment="图标类型")
-    )
-    icon_value: str | None = Field(
-        default=None, sa_column=Column(Text, comment="图标值")
-    )
-    icon_attachment_id: UUID | None = Field(
-        default=None, sa_column=Column(Uuid, comment="图标附件ID")
-    )
-    create_request_id: UUID | None = Field(
-        default=None, sa_column=Column(Uuid, comment="新建请求ID")
-    )
-    create_request_hash: str | None = Field(
-        default=None, sa_column=Column(Text, comment="新建请求摘要")
-    )
-    sort_order: int = Field(
-        sa_column=Column(Integer, nullable=False, server_default="0", comment="排序值")
-    )
-    created_at: datetime = Field(
-        sa_column=Column(
-            DateTime(timezone=True),
-            nullable=False,
-            server_default=func.now(),
-            comment="创建时间",
-        )
-    )
-    updated_at: datetime = Field(
-        sa_column=Column(
-            DateTime(timezone=True),
-            nullable=False,
-            server_default=func.now(),
-            comment="更新时间",
-        )
-    )
-
-
-class Category(SQLModel, table=True):
-    __tablename__ = "categories"
-    __table_args__ = (
-        UniqueConstraint("owner_id", "id"),
-        UniqueConstraint("owner_id", "space_id", "id"),
-        UniqueConstraint(
-            "owner_id", "create_request_id", name="uq_categories_create_request"
-        ),
+        CheckConstraint(ICON_CHECK, name="ck_folders_icon"),
+        CheckConstraint(CREATE_REQUEST_CHECK, name="ck_folders_create_request"),
         ForeignKeyConstraint(
-            ["owner_id", "icon_attachment_id"],
-            ["attachments.owner_id", "attachments.id"],
-            ondelete="RESTRICT",
-            name="fk_categories_icon_attachment",
-        ),
-        CheckConstraint(ICON_CHECK, name="ck_categories_icon"),
-        CheckConstraint(CREATE_REQUEST_CHECK, name="ck_categories_create_request"),
-        ForeignKeyConstraint(
-            ["owner_id", "space_id"],
-            ["spaces.owner_id", "spaces.id"],
-            ondelete="RESTRICT",
-        ),
-        ForeignKeyConstraint(
-            ["owner_id", "space_id", "parent_id"],
-            ["categories.owner_id", "categories.space_id", "categories.id"],
+            ["owner_id", "parent_id"],
+            ["folders.owner_id", "folders.id"],
             ondelete="RESTRICT",
         ),
         CheckConstraint("parent_id IS NULL OR parent_id <> id", name="not_self"),
-        {"comment": "目录分类表"},
+        {"comment": "文件夹表"},
     )
     id: UUID = Field(
         default_factory=uuid4,
         sa_column=Column(
-            Uuid, primary_key=True, default=uuid4, nullable=False, comment="分类ID"
+            Uuid, primary_key=True, default=uuid4, nullable=False, comment="文件夹ID"
         ),
     )
     owner_id: UUID = Field(
@@ -142,9 +63,12 @@ class Category(SQLModel, table=True):
             comment="所有者ID",
         )
     )
-    space_id: UUID = Field(sa_column=Column(Uuid, nullable=False, comment="空间ID"))
+    description: str = Field(
+        default="",
+        sa_column=Column(Text, nullable=False, server_default="", comment="简介"),
+    )
     parent_id: UUID | None = Field(
-        default=None, sa_column=Column(Uuid, nullable=True, comment="上级分类ID")
+        default=None, sa_column=Column(Uuid, nullable=True, comment="上级文件夹ID")
     )
     name: str = Field(sa_column=Column(Text, nullable=False, comment="名称"))
     name_key: str = Field(sa_column=Column(Text, nullable=False, comment="规范化名称"))
@@ -273,36 +197,31 @@ class ContentTag(SQLModel, table=True):
 
 
 Index(
-    "uq_categories_root",
-    col(Category.owner_id),
-    col(Category.space_id),
-    col(Category.name_key),
+    "uq_folders_root",
+    col(Folder.owner_id),
+    col(Folder.name_key),
     unique=True,
-    postgresql_where=col(Category.parent_id).is_(None),
-)
-Index("ix_spaces_order", col(Space.owner_id), col(Space.sort_order), col(Space.id))
-Index(
-    "ix_categories_order",
-    col(Category.owner_id),
-    col(Category.space_id),
-    col(Category.parent_id),
-    col(Category.sort_order),
-    col(Category.id),
-)
-Index("ix_spaces_icon_attachment", col(Space.owner_id), col(Space.icon_attachment_id))
-Index(
-    "ix_categories_icon_attachment",
-    col(Category.owner_id),
-    col(Category.icon_attachment_id),
+    postgresql_where=col(Folder.parent_id).is_(None),
 )
 Index(
-    "uq_categories_child",
-    col(Category.owner_id),
-    col(Category.space_id),
-    col(Category.parent_id),
-    col(Category.name_key),
+    "ix_folders_order",
+    col(Folder.owner_id),
+    col(Folder.parent_id),
+    col(Folder.sort_order),
+    col(Folder.id),
+)
+Index(
+    "ix_folders_icon_attachment",
+    col(Folder.owner_id),
+    col(Folder.icon_attachment_id),
+)
+Index(
+    "uq_folders_child",
+    col(Folder.owner_id),
+    col(Folder.parent_id),
+    col(Folder.name_key),
     unique=True,
-    postgresql_where=col(Category.parent_id).is_not(None),
+    postgresql_where=col(Folder.parent_id).is_not(None),
 )
 Index(
     "ix_content_tags_owner_id_content_id",

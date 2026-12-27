@@ -109,8 +109,7 @@ AttachmentIds = Annotated[list[UUID], AfterValidator(validate_unique_attachments
 
 
 class NoteLocation(ApiModel):
-    space_id: UUID | None
-    category_id: UUID | None
+    folder_id: UUID | None
     parent_note_id: UUID | None
 
 
@@ -128,16 +127,8 @@ class NoteNode(NoteHeader):
     version: int = Field(ge=1)
 
 
-class CategoryNode(ApiModel):
-    id: UUID
-    name: str
-    space_id: UUID
-    parent_id: UUID | None
-
-
 class NoteOutline(ApiModel):
     notes: list[NoteNode]
-    categories: list[CategoryNode]
 
 
 class ContentCreate(ApiModel):
@@ -145,19 +136,13 @@ class ContentCreate(ApiModel):
     title: str = ""
     body: Document = Field(default_factory=Document)
     content_type: ContentType | None = None
-    space_id: UUID | None = None
-    category_id: UUID | None = None
+    folder_id: UUID | None = None
     parent_note_id: UUID | None = None
     tag_ids: TagIds = Field(default_factory=list)
     attachment_ids: AttachmentIds = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_location(self) -> Self:
-        if self.category_id is not None and self.space_id is None:
-            raise PydanticCustomError(
-                "category_requires_space",
-                "选择分类时必须同时提供空间",
-            )
         if (
             not self.title.strip()
             and not self.body.has_text()
@@ -173,8 +158,7 @@ class ContentPatch(ApiModel):
     title: str = ""
     body: Document = Field(default_factory=Document)
     content_type: ContentType | None = None
-    space_id: UUID | None = None
-    category_id: UUID | None = None
+    folder_id: UUID | None = None
     tag_ids: TagIds = Field(default_factory=list)
     attachment_ids: AttachmentIds = Field(default_factory=list)
 

@@ -66,14 +66,14 @@ def test_versioned_trash_is_private_and_reversible(
 def test_child_survives_parent_trash_and_purge(client, superuser_token_headers):
     h = superuser_token_headers
     sid = client.post(
-        "/api/v1/spaces",
+        "/api/v1/folders",
         headers=h,
         json={"name": str(uuid4()), "request_id": str(uuid4())},
     ).json()["id"]
-    root = create(client, h, space_id=sid)
-    parent = create(client, h, space_id=sid, parent_note_id=root)
-    child = create(client, h, space_id=sid, parent_note_id=parent)
-    hidden = create(client, h, space_id=sid, parent_note_id=parent)
+    root = create(client, h, folder_id=sid)
+    parent = create(client, h, folder_id=sid, parent_note_id=root)
+    child = create(client, h, folder_id=sid, parent_note_id=parent)
+    hidden = create(client, h, folder_id=sid, parent_note_id=parent)
     for note in (hidden, parent):
         assert (
             client.delete(f"{BASE}/{note}?expected_version=1", headers=h).status_code
@@ -95,7 +95,7 @@ def test_child_survives_parent_trash_and_purge(client, superuser_token_headers):
     restored = client.post(
         f"{TRASH}/{hidden}/restore", headers=h, json={"expected_version": 2}
     ).json()["content"]
-    assert restored["parent_note_id"] is None and restored["space_id"] == sid
+    assert restored["parent_note_id"] is None and restored["folder_id"] == sid
 
 
 @pytest.mark.parametrize("used_as_icon", [True, False])
@@ -115,8 +115,8 @@ def test_purge_only_removes_unshared_images(
     image_id = upload.json()["id"]
     body = {"content": [{"type": "image", "attrs": {"attachment_id": image_id}}]}
     if used_as_icon:
-        space = client.post(
-            "/api/v1/spaces",
+        root_folder = client.post(
+            "/api/v1/folders",
             headers=h,
             json={
                 "name": str(uuid4()),
@@ -124,7 +124,7 @@ def test_purge_only_removes_unshared_images(
                 "icon": {"kind": "image", "attachment_id": image_id},
             },
         )
-        assert space.status_code == 201, space.text
+        assert root_folder.status_code == 201, root_folder.text
     first = create(client, h, body=body)
     second = create(client, h, body=body)
     for note in (first, second):

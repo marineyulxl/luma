@@ -26,13 +26,9 @@ class Content(SQLModel, table=True):
         UniqueConstraint("owner_id", "id"),
         UniqueConstraint("owner_id", "create_request_id"),
         ForeignKeyConstraint(
-            ["owner_id", "space_id"],
-            ["spaces.owner_id", "spaces.id"],
-            ondelete="RESTRICT",
-        ),
-        ForeignKeyConstraint(
-            ["owner_id", "space_id", "category_id"],
-            ["categories.owner_id", "categories.space_id", "categories.id"],
+            ["owner_id", "folder_id"],
+            ["folders.owner_id", "folders.id"],
+            name="fk_contents_folder",
             ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
@@ -49,9 +45,6 @@ class Content(SQLModel, table=True):
         Index("ix_contents_parent_note", "owner_id", "parent_note_id"),
         CheckConstraint("version > 0", name="version_positive"),
         CheckConstraint("lifecycle_status IN ('active','archived')", name="lifecycle"),
-        CheckConstraint(
-            "category_id IS NULL OR space_id IS NOT NULL", name="category_space"
-        ),
         CheckConstraint(
             "content_type IS NULL OR content_type IN ('knowledge','experience','memory_note','thought')",
             name="content_type",
@@ -88,11 +81,8 @@ class Content(SQLModel, table=True):
     content_type: str | None = Field(
         default=None, sa_column=Column(Text, nullable=True, comment="内容类型")
     )
-    space_id: UUID | None = Field(
-        default=None, sa_column=Column(Uuid, nullable=True, comment="空间ID")
-    )
-    category_id: UUID | None = Field(
-        default=None, sa_column=Column(Uuid, nullable=True, comment="分类ID")
+    folder_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True, comment="文件夹ID")
     )
     parent_note_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, nullable=True, comment="父笔记ID")
@@ -463,8 +453,7 @@ Index(
 Index(
     "ix_contents_location",
     col(Content.owner_id),
-    col(Content.space_id),
-    col(Content.category_id),
+    col(Content.folder_id),
     col(Content.updated_at).desc(),
     col(Content.id).desc(),
     postgresql_where=col(Content.deleted_at).is_(None),

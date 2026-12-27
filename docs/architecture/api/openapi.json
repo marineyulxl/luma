@@ -155,15 +155,7 @@
             "description": "不透明游标，绑定当前筛选条件"
           },
           {
-            "name": "space_id",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "category_id",
+            "name": "folder_id",
             "in": "query",
             "schema": {
               "type": "string",
@@ -2632,13 +2624,13 @@
         ]
       }
     },
-    "/api/v1/spaces": {
+    "/api/v1/folders": {
       "get": {
         "tags": [
           "organization"
         ],
-        "operationId": "spaces_list",
-        "summary": "空间列表",
+        "operationId": "folders_list",
+        "summary": "文件夹列表",
         "x-implementation-status": "planned",
         "x-authentication-required": true,
         "responses": {
@@ -2707,7 +2699,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpacePage"
+                  "$ref": "#/components/schemas/FolderPage"
                 }
               }
             }
@@ -2744,8 +2736,8 @@
         "tags": [
           "organization"
         ],
-        "operationId": "spaces_create",
-        "summary": "新建空间",
+        "operationId": "folders_create",
+        "summary": "新建文件夹",
         "x-implementation-status": "planned",
         "x-authentication-required": true,
         "responses": {
@@ -2814,7 +2806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpaceDetail"
+                  "$ref": "#/components/schemas/FolderDetail"
                 }
               }
             },
@@ -2832,7 +2824,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpaceDetail"
+                  "$ref": "#/components/schemas/FolderDetail"
                 }
               }
             }
@@ -2853,7 +2845,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SpaceCreate"
+                "$ref": "#/components/schemas/FolderCreate"
               }
             }
           }
@@ -2866,13 +2858,13 @@
         ]
       }
     },
-    "/api/v1/spaces/{space_id}": {
+    "/api/v1/folders/{folder_id}": {
       "get": {
         "tags": [
           "organization"
         ],
-        "operationId": "spaces_detail",
-        "summary": "空间详情",
+        "operationId": "folders_detail",
+        "summary": "文件夹详情",
         "x-implementation-status": "planned",
         "x-authentication-required": true,
         "responses": {
@@ -2941,7 +2933,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpaceDetail"
+                  "$ref": "#/components/schemas/FolderDetail"
                 }
               }
             }
@@ -2949,7 +2941,7 @@
         },
         "parameters": [
           {
-            "name": "space_id",
+            "name": "folder_id",
             "in": "path",
             "required": true,
             "schema": {
@@ -2969,8 +2961,8 @@
         "tags": [
           "organization"
         ],
-        "operationId": "spaces_update",
-        "summary": "修改空间名称和说明",
+        "operationId": "folders_update",
+        "summary": "修改文件夹名称和说明",
         "x-implementation-status": "planned",
         "x-authentication-required": true,
         "responses": {
@@ -3039,7 +3031,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpaceDetail"
+                  "$ref": "#/components/schemas/FolderDetail"
                 }
               }
             }
@@ -3057,7 +3049,7 @@
         },
         "parameters": [
           {
-            "name": "space_id",
+            "name": "folder_id",
             "in": "path",
             "required": true,
             "schema": {
@@ -3071,7 +3063,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SpacePatch"
+                "$ref": "#/components/schemas/FolderPatch"
               }
             }
           }
@@ -3087,8 +3079,8 @@
         "tags": [
           "organization"
         ],
-        "operationId": "spaces_delete",
-        "summary": "删除空空间",
+        "operationId": "folders_delete",
+        "summary": "删除空文件夹",
         "x-implementation-status": "planned",
         "x-authentication-required": true,
         "responses": {
@@ -3168,691 +3160,7 @@
         },
         "parameters": [
           {
-            "name": "space_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "expected_updated_at",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        ],
-        "x-delivery-stage": "Beta",
-        "security": [
-          {
-            "accessToken": []
-          }
-        ]
-      }
-    },
-    "/api/v1/spaces/order": {
-      "put": {
-        "tags": [
-          "organization"
-        ],
-        "operationId": "spaces_reorder",
-        "summary": "调整完整空间顺序",
-        "x-implementation-status": "planned",
-        "x-authentication-required": true,
-        "responses": {
-          "404": {
-            "description": "资源不存在或对调用者不可见",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "版本冲突、状态冲突或幂等载荷不同",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "输入不符合契约",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "请求过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "服务处理失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录或会话过期",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "成功，无响应体"
-          },
-          "403": {
-            "description": "请求来源校验失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrderRequest"
-              }
-            }
-          }
-        },
-        "x-delivery-stage": "Beta",
-        "security": [
-          {
-            "accessToken": []
-          }
-        ]
-      }
-    },
-    "/api/v1/spaces/{space_id}/categories": {
-      "get": {
-        "tags": [
-          "organization"
-        ],
-        "operationId": "categories_list",
-        "summary": "平铺分页获取分类并按 parent_id 组树",
-        "x-implementation-status": "planned",
-        "x-authentication-required": true,
-        "responses": {
-          "404": {
-            "description": "资源不存在或对调用者不可见",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "版本冲突、状态冲突或幂等载荷不同",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "输入不符合契约",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "请求过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "服务处理失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录或会话过期",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "操作成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CategoryPage"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "space_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 30
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "x-delivery-stage": "Beta",
-        "security": [
-          {
-            "accessToken": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "organization"
-        ],
-        "operationId": "categories_create",
-        "summary": "新建分类",
-        "x-implementation-status": "planned",
-        "x-authentication-required": true,
-        "responses": {
-          "404": {
-            "description": "资源不存在或对调用者不可见",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "版本冲突、状态冲突或幂等载荷不同",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "输入不符合契约",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "请求过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "服务处理失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录或会话过期",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "操作成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CategoryDetail"
-                }
-              }
-            },
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "资源或任务地址"
-              }
-            }
-          },
-          "200": {
-            "description": "同一 request_id 与载荷的幂等重试",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CategoryDetail"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "请求来源校验失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "space_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CategoryCreate"
-              }
-            }
-          }
-        },
-        "x-delivery-stage": "Beta",
-        "security": [
-          {
-            "accessToken": []
-          }
-        ]
-      }
-    },
-    "/api/v1/categories/{category_id}": {
-      "get": {
-        "tags": [
-          "organization"
-        ],
-        "operationId": "categories_detail",
-        "summary": "分类详情",
-        "x-implementation-status": "planned",
-        "x-authentication-required": true,
-        "responses": {
-          "404": {
-            "description": "资源不存在或对调用者不可见",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "版本冲突、状态冲突或幂等载荷不同",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "输入不符合契约",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "请求过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "服务处理失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录或会话过期",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "操作成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CategoryDetail"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "category_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-delivery-stage": "Beta",
-        "security": [
-          {
-            "accessToken": []
-          }
-        ]
-      },
-      "patch": {
-        "tags": [
-          "organization"
-        ],
-        "operationId": "categories_update",
-        "summary": "重命名或在同空间移动分类",
-        "x-implementation-status": "planned",
-        "x-authentication-required": true,
-        "responses": {
-          "404": {
-            "description": "资源不存在或对调用者不可见",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "版本冲突、状态冲突或幂等载荷不同",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "输入不符合契约",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "请求过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "服务处理失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录或会话过期",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "操作成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CategoryDetail"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "请求来源校验失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "category_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CategoryPatch"
-              }
-            }
-          }
-        },
-        "x-delivery-stage": "Beta",
-        "security": [
-          {
-            "accessToken": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "organization"
-        ],
-        "operationId": "categories_delete",
-        "summary": "删除空分类",
-        "x-implementation-status": "planned",
-        "x-authentication-required": true,
-        "responses": {
-          "404": {
-            "description": "资源不存在或对调用者不可见",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "版本冲突、状态冲突或幂等载荷不同",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "输入不符合契约",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "请求过于频繁",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "服务处理失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录或会话过期",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "成功，无响应体"
-          },
-          "403": {
-            "description": "请求来源校验失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "category_id",
+            "name": "folder_id",
             "in": "path",
             "required": true,
             "schema": {
@@ -7641,16 +6949,7 @@
             }
           },
           {
-            "name": "space_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "category_id",
+            "name": "folder_id",
             "in": "query",
             "required": false,
             "schema": {
@@ -11312,7 +10611,7 @@
             "default": null,
             "title": "Content Type"
           },
-          "space_id": {
+          "folder_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -11323,20 +10622,7 @@
               }
             ],
             "default": null,
-            "title": "Space Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Category Id"
+            "title": "Folder Id"
           },
           "parent_note_id": {
             "anyOf": [
@@ -11408,7 +10694,7 @@
             "default": null,
             "title": "Content Type"
           },
-          "space_id": {
+          "folder_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -11419,20 +10705,7 @@
               }
             ],
             "default": null,
-            "title": "Space Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Category Id"
+            "title": "Folder Id"
           },
           "tag_ids": {
             "items": {
@@ -11460,7 +10733,7 @@
       "ContentDetail": {
         "additionalProperties": false,
         "properties": {
-          "space_id": {
+          "folder_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -11470,19 +10743,7 @@
                 "type": "null"
               }
             ],
-            "title": "Space Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
+            "title": "Folder Id"
           },
           "parent_note_id": {
             "anyOf": [
@@ -11567,8 +10828,7 @@
           }
         },
         "required": [
-          "space_id",
-          "category_id",
+          "folder_id",
           "parent_note_id",
           "id",
           "title",
@@ -11588,7 +10848,7 @@
       "ContentListItem": {
         "additionalProperties": false,
         "properties": {
-          "space_id": {
+          "folder_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -11598,19 +10858,7 @@
                 "type": "null"
               }
             ],
-            "title": "Space Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
+            "title": "Folder Id"
           },
           "parent_note_id": {
             "anyOf": [
@@ -11689,8 +10937,7 @@
           }
         },
         "required": [
-          "space_id",
-          "category_id",
+          "folder_id",
           "parent_note_id",
           "id",
           "title",
@@ -11915,7 +11162,7 @@
       "ContentSummary": {
         "additionalProperties": false,
         "properties": {
-          "space_id": {
+          "folder_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -11925,19 +11172,7 @@
                 "type": "null"
               }
             ],
-            "title": "Space Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
+            "title": "Folder Id"
           },
           "parent_note_id": {
             "anyOf": [
@@ -12003,8 +11238,7 @@
           }
         },
         "required": [
-          "space_id",
-          "category_id",
+          "folder_id",
           "parent_note_id",
           "id",
           "title",
@@ -12513,7 +11747,7 @@
         "title": "ImageIcon",
         "type": "object"
       },
-      "SpaceCreate": {
+      "FolderCreate": {
         "additionalProperties": false,
         "properties": {
           "request_id": {
@@ -12528,265 +11762,6 @@
           "description": {
             "default": "",
             "title": "Description",
-            "type": "string"
-          },
-          "icon": {
-            "anyOf": [
-              {
-                "discriminator": {
-                  "mapping": {
-                    "builtin": "#/components/schemas/BuiltinIcon",
-                    "emoji": "#/components/schemas/EmojiIcon",
-                    "image": "#/components/schemas/ImageIcon"
-                  },
-                  "propertyName": "kind"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/EmojiIcon"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BuiltinIcon"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImageIcon"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Icon"
-          }
-        },
-        "required": [
-          "request_id",
-          "name"
-        ],
-        "title": "SpaceCreate",
-        "type": "object"
-      },
-      "NamedPatch": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "default": "",
-            "title": "Name",
-            "type": "string"
-          },
-          "expected_updated_at": {
-            "format": "date-time",
-            "title": "Expected Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "expected_updated_at"
-        ],
-        "title": "NamedPatch",
-        "type": "object"
-      },
-      "SpacePatch": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "default": "",
-            "title": "Name",
-            "type": "string"
-          },
-          "expected_updated_at": {
-            "format": "date-time",
-            "title": "Expected Updated At",
-            "type": "string"
-          },
-          "description": {
-            "default": "",
-            "title": "Description",
-            "type": "string"
-          },
-          "icon": {
-            "anyOf": [
-              {
-                "discriminator": {
-                  "mapping": {
-                    "builtin": "#/components/schemas/BuiltinIcon",
-                    "emoji": "#/components/schemas/EmojiIcon",
-                    "image": "#/components/schemas/ImageIcon"
-                  },
-                  "propertyName": "kind"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/EmojiIcon"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BuiltinIcon"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImageIcon"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Icon"
-          }
-        },
-        "required": [
-          "expected_updated_at"
-        ],
-        "title": "SpacePatch",
-        "type": "object"
-      },
-      "SpaceDetail": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "icon": {
-            "anyOf": [
-              {
-                "discriminator": {
-                  "mapping": {
-                    "builtin": "#/components/schemas/BuiltinIcon",
-                    "emoji": "#/components/schemas/EmojiIcon",
-                    "image": "#/components/schemas/ImageIcon"
-                  },
-                  "propertyName": "kind"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/EmojiIcon"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BuiltinIcon"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImageIcon"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Icon"
-          },
-          "sort_order": {
-            "title": "Sort Order",
-            "type": "integer"
-          },
-          "content_count": {
-            "minimum": 0,
-            "title": "Content Count",
-            "type": "integer"
-          },
-          "category_count": {
-            "minimum": 0,
-            "title": "Category Count",
-            "type": "integer"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "description",
-          "icon",
-          "sort_order",
-          "content_count",
-          "category_count",
-          "updated_at"
-        ],
-        "title": "SpaceDetail",
-        "type": "object"
-      },
-      "SpacePage": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SpaceDetail"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "SpacePage",
-        "type": "object"
-      },
-      "OrderRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "ordered_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Ordered Ids",
-            "type": "array"
-          },
-          "expected_order": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Expected Order",
-            "type": "array"
-          }
-        },
-        "required": [
-          "ordered_ids",
-          "expected_order"
-        ],
-        "title": "OrderRequest",
-        "type": "object"
-      },
-      "CategoryCreate": {
-        "additionalProperties": false,
-        "properties": {
-          "request_id": {
-            "format": "uuid",
-            "title": "Request Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
             "type": "string"
           },
           "parent_id": {
@@ -12837,10 +11812,10 @@
           "request_id",
           "name"
         ],
-        "title": "CategoryCreate",
+        "title": "FolderCreate",
         "type": "object"
       },
-      "CategoryPatch": {
+      "NamedPatch": {
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -12851,6 +11826,31 @@
           "expected_updated_at": {
             "format": "date-time",
             "title": "Expected Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_updated_at"
+        ],
+        "title": "NamedPatch",
+        "type": "object"
+      },
+      "FolderPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "expected_updated_at": {
+            "format": "date-time",
+            "title": "Expected Updated At",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
             "type": "string"
           },
           "parent_id": {
@@ -12914,10 +11914,10 @@
         "required": [
           "expected_updated_at"
         ],
-        "title": "CategoryPatch",
+        "title": "FolderPatch",
         "type": "object"
       },
-      "CategoryDetail": {
+      "FolderDetail": {
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -12925,9 +11925,8 @@
             "title": "Id",
             "type": "string"
           },
-          "space_id": {
-            "format": "uuid",
-            "title": "Space Id",
+          "description": {
+            "title": "Description",
             "type": "string"
           },
           "parent_id": {
@@ -12987,22 +11986,22 @@
         },
         "required": [
           "id",
-          "space_id",
+          "description",
           "parent_id",
           "name",
           "icon",
           "sort_order",
           "updated_at"
         ],
-        "title": "CategoryDetail",
+        "title": "FolderDetail",
         "type": "object"
       },
-      "CategoryPage": {
+      "FolderPage": {
         "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/CategoryDetail"
+              "$ref": "#/components/schemas/FolderDetail"
             },
             "title": "Items",
             "type": "array"
@@ -13023,7 +12022,7 @@
           "items",
           "next_cursor"
         ],
-        "title": "CategoryPage",
+        "title": "FolderPage",
         "type": "object"
       },
       "TagCreate": {

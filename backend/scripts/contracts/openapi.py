@@ -101,7 +101,7 @@ def record_contract() -> dict[str, Any]:
             "description": "不透明游标，绑定当前筛选条件",
         },
     ]
-    for name in ("space_id", "category_id", "tag_id"):
+    for name in ("folder_id", "tag_id"):
         parameters.append(
             {
                 "name": name,

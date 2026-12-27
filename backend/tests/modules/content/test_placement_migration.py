@@ -4,14 +4,17 @@ from uuid import uuid4
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from tests.database import temporary_schema_engine
 
-def test_note_placement_migration(database_engine: Engine):
+
+def test_note_placement_migration():
     migration = import_module("app.alembic.versions.f6c9a82db134_note_placement")
     with (
-        database_engine.connect() as conn,
+        temporary_schema_engine() as engine,
+        engine.connect() as conn,
         Operations.context(MigrationContext.configure(conn)),
     ):
         assert conn.scalar(text("SELECT current_schema()")).startswith("luma_test_")

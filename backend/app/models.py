@@ -25,8 +25,7 @@ from app.modules.ingestion.models import (  # noqa: F401
 )
 from app.modules.items.models import Item  # noqa: F401
 from app.modules.organization.models import (  # noqa: F401
-    Category,
     ContentTag,
-    Space,
+    Folder,
     Tag,
 )

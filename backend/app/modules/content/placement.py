@@ -8,30 +8,12 @@ from sqlmodel import Session, col, select
 from app.api.schemas import ApiError
 from app.modules.content.models import Content
 from app.modules.content.schemas import (
-    CategoryNode,
     ContentCreate,
     NoteMove,
     NoteNode,
     NoteOutline,
 )
-from app.modules.organization.models import Category
-from app.modules.organization.service import category_for, lock_owner, space_for
-
-
-def check_directory(
-    db: Session,
-    owner: UUID,
-    space: UUID | None,
-    category: UUID | None,
-    *,
-    lock: bool = False,
-) -> None:
-    if space:
-        space_for(db, owner, space, lock=lock)
-    if category:
-        row = category_for(db, owner, category, lock=lock)
-        if row.space_id != space:
-            raise ApiError(422, "invalid_location", "分类不属于指定空间")
+from app.modules.organization.service import folder_for, lock_owner
 
 
 def _locked_note(db: Session, owner: UUID, note_id: UUID) -> Content:
@@ -50,10 +32,11 @@ def _locked_note(db: Session, owner: UUID, note_id: UUID) -> Content:
 
 
 def check_target(db: Session, owner: UUID, body: ContentCreate | NoteMove) -> None:
-    check_directory(db, owner, body.space_id, body.category_id, lock=True)
+    if body.folder_id:
+        folder_for(db, owner, body.folder_id, lock=True)
     if body.parent_note_id:
         parent = _locked_note(db, owner, body.parent_note_id)
-        if (parent.space_id, parent.category_id) != (body.space_id, body.category_id):
+        if parent.folder_id != body.folder_id:
             raise ApiError(409, "location_conflict", "父笔记位置已变更，请重新选择")
 
 
@@ -66,8 +49,7 @@ def outline(db: Session, owner: UUID) -> NoteOutline:
                 col(Content.id),
                 col(Content.title),
                 col(Content.version),
-                col(Content.space_id),
-                col(Content.category_id),
+                col(Content.folder_id),
                 col(Content.parent_note_id),
                 col(Content.location_version),
             )
@@ -76,16 +58,8 @@ def outline(db: Session, owner: UUID) -> NoteOutline:
         )
         .all()
     )
-    categories = db.exec(
-        select(Category.id, Category.name, Category.space_id, Category.parent_id)
-        .where(Category.owner_id == owner)
-        .order_by(col(Category.sort_order), col(Category.id))
-    ).all()
     return NoteOutline(
-        notes=[NoteNode.model_validate(n, from_attributes=True) for n in notes],
-        categories=[
-            CategoryNode.model_validate(c, from_attributes=True) for c in categories
-        ],
+        notes=[NoteNode.model_validate(n, from_attributes=True) for n in notes]
     )
 
 
@@ -96,9 +70,8 @@ def move(db: Session, owner: UUID, note_id: UUID, body: NoteMove) -> NoteNode:
         note = _locked_note(db, owner, note_id)
         if note.location_version != body.expected_location_version:
             raise ApiError(409, "location_conflict", "笔记位置已变更，请重新选择")
-        if (note.space_id, note.category_id, note.parent_note_id) != (
-            body.space_id,
-            body.category_id,
+        if (note.folder_id, note.parent_note_id) != (
+            body.folder_id,
             body.parent_note_id,
         ):
             table = Content.metadata.tables[Content.__tablename__]
@@ -122,8 +95,7 @@ def move(db: Session, owner: UUID, note_id: UUID, body: NoteMove) -> NoteNode:
                 sa.update(table)
                 .where(c.owner_id == owner, c.id.in_(select(tree.c.id)))
                 .values(
-                    space_id=body.space_id,
-                    category_id=body.category_id,
+                    folder_id=body.folder_id,
                     parent_note_id=sa.case(
                         (c.id == note_id, body.parent_note_id), else_=c.parent_note_id
                     ),

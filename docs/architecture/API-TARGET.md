@@ -14,7 +14,7 @@
 | STU 首页 | 复用记录列表、搜索和主题列表；首页无需单独的统计接口 |
 | INB 快速记录与全部记录 | 复用记录创建、列表与保存 |
 | CNT 内容编辑 | 记录详情与保存、附件与 HTML 展示 |
-| SPC 空间分类 | 空间和分类管理、空间排序、分类移动 |
+| SPC 文件夹 | 文件夹管理、排序和移动 |
 | TYP 类型标签 | 固定类型读取、标签创建与维护，记录接口管理标签成员 |
 | IMP 导入 | 资料预览、候选选择、提交批次、结果、重试、重解析与确认应用 |
 | SRC 来源附件 | 来源身份和版本、记录来源引用、原始会话、文件上传下载 |
@@ -34,8 +34,8 @@
 - 201 表示新资源已建立，202 表示任务已接收。两者返回 Location。异步任务成功以任务详情的 status 为准。相同 request_id、同一操作范围和相同规范化载荷重试返回 200 与原结果，载荷不同返回 409。
 - DELETE 的重复请求按目标资源语义处理。已经消失且无法验证所有者的资源返回 404；仍有所有者身份和幂等记录的重复删除可返回原成功结果。不可绕过权限检查。
 - 分页默认 30、最大 100；next_cursor 为不透明游标，绑定所有者、路径、筛选与排序。条件不匹配或无效游标返回 422。各列表不保证跨请求快照一致。
-- 名称先去除首尾空白，再进行 Unicode 规范化和大小写规范化比较。空间在所有者内、分类在同父级内、标签在所有者内重名返回 409；不自动合并已有对象。
-- 空间、分类和标签修改使用 expected_updated_at 与数据库更新时间匹配，时间由服务端原样返回。主题和记录使用 expected_version；版本冲突为 409。服务端验证最终合并状态并使用显式事务。
+- 名称先去除首尾空白，再进行 Unicode 规范化和大小写规范化比较。文件夹在同一账号的同父级内、标签在所有者内重名返回 409；不自动合并已有对象。
+- 文件夹和标签修改使用 expected_updated_at 与数据库更新时间匹配，时间由服务端原样返回。主题和记录使用 expected_version；版本冲突为 409。服务端验证最终合并状态并使用显式事务。
 - 数组中的 ID 不允许重复，所有引用必须属于当前所有者；选择、重试及导出列表还须属于对应批次或工作区。不能信任前端传来的关联资源。
 - 错误响应及日志不回显密码、令牌、数据库异常和存储内部路径。登录和刷新成功响应仅向当前客户端返回 Access Token，并设置 Cache-Control: no-store。附件名称清洗后用于下载头，禁止路径穿越和头注入。
 
@@ -64,13 +64,13 @@
 | forbidden | 403 | 请求来源或其他策略校验失败 |
 | not_found | 404 | 资源不存在或不可见 |
 | version_conflict | 409 | 记录或主题版本已变化 |
-| timestamp_conflict | 409 | 空间、分类或标签已被修改，返回 current_updated_at |
-| order_conflict | 409 | 空间或分类目标同级完整顺序或集合已被其他操作改变 |
+| timestamp_conflict | 409 | 文件夹或标签已被修改，返回 current_updated_at |
+| order_conflict | 409 | 文件夹目标同级完整顺序或集合已被其他操作改变 |
 | publication_version_conflict | 409 | 发布状态版本已改变，current_version 返回当前 publication_version |
 | idempotency_conflict | 409 | request_id 已用于不同载荷 |
 | name_conflict | 409 | 同范围名称重复 |
 | reference_conflict | 409 | 引用不存在、失效或被占用 |
-| directory_not_empty | 409 | 空间或分类仍含记录或子级 |
+| directory_not_empty | 409 | 文件夹仍含记录或子级 |
 | source_in_use | 409 | 来源仍被其他记录引用 |
 | job_not_ready | 409 | 任务未完成，不能下载或应用 |
 | preview_expired | 409 | 用户确认的预览已失效 |
@@ -108,141 +108,59 @@
 
 登录账号按大小写不敏感匹配，密码不裁剪，密码最大 128 个字符。登录失败、账号不存在或停用统一提示账号或密码错误。当前单进程限流为每个连接 IP 登录 10 次/5 分钟、刷新 60 次/分钟，同时设进程总上限 100 次/5 分钟和 600 次/分钟，成功失败均计数，超限返回 429 和 Retry-After。多 worker 部署前改用共享限流。单所有者初始化和管理员重置使用受保护命令。未来原生 App 的刷新凭据由系统安全存储承接，App 传输适配在对应客户端阶段定义。
 
-## 空间、分类与标签接口
+## 文件夹与标签接口
 
 | 方法 | 路径 | operationId | 请求 | 成功响应 |
 | --- | --- | --- | --- | --- |
-| GET | /api/v1/spaces | spaces_list | 无请求体，查询 limit、cursor | 200 SpacePage |
-| POST | /api/v1/spaces | spaces_create | SpaceCreate | 201 SpaceDetail；200 SpaceDetail |
-| GET | /api/v1/spaces/{space_id} | spaces_detail | 无请求体 | 200 SpaceDetail |
-| PATCH | /api/v1/spaces/{space_id} | spaces_update | SpacePatch | 200 SpaceDetail |
-| DELETE | /api/v1/spaces/{space_id} | spaces_delete | 无请求体，查询 expected_updated_at | 204 无响应体 |
-| PUT | /api/v1/spaces/order | spaces_reorder | OrderRequest | 204 无响应体 |
-| GET | /api/v1/spaces/{space_id}/categories | categories_list | 无请求体，查询 limit、cursor | 200 CategoryPage |
-| POST | /api/v1/spaces/{space_id}/categories | categories_create | CategoryCreate | 201 CategoryDetail；200 CategoryDetail |
-| GET | /api/v1/categories/{category_id} | categories_detail | 无请求体 | 200 CategoryDetail |
-| PATCH | /api/v1/categories/{category_id} | categories_update | CategoryPatch | 200 CategoryDetail |
-| DELETE | /api/v1/categories/{category_id} | categories_delete | 无请求体，查询 expected_updated_at | 204 无响应体 |
+| GET | /api/v1/folders | folders_list | 无请求体，查询 limit、cursor | 200 FolderPage |
+| POST | /api/v1/folders | folders_create | FolderCreate | 201 FolderDetail；200 FolderDetail |
+| GET | /api/v1/folders/{folder_id} | folders_detail | 无请求体 | 200 FolderDetail |
+| PATCH | /api/v1/folders/{folder_id} | folders_update | FolderPatch | 200 FolderDetail |
+| DELETE | /api/v1/folders/{folder_id} | folders_delete | 无请求体，查询 expected_updated_at | 204 无响应体 |
 | GET | /api/v1/tags | tags_list | 无请求体，查询 limit、cursor、q | 200 TagPage |
 | POST | /api/v1/tags | tags_create | TagCreate | 201 TagDetail；200 TagDetail |
 | PATCH | /api/v1/tags/{tag_id} | tags_update | TagPatch | 200 TagDetail |
 | DELETE | /api/v1/tags/{tag_id} | tags_delete | 无请求体，查询 expected_updated_at | 204 无响应体 |
 | GET | /api/v1/content-types | content_types_list | 无请求体 | 200 ContentTypeOptions |
 
-SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expected_updated_at 必填，除此以外至少提交一项修改。缺省表示不变，名称和说明不接受 null，CategoryPatch 的 parent_id=null 表示移到当前空间根部。冲突返回 409 timestamp_conflict 及 current_updated_at，前端重新读取并保留本地修改。分类父子必须属于同一空间，拒绝环路和移到自身。
+FolderPatch 和 TagPatch 仅修改实际提交的字段，expected_updated_at 必填，除此以外至少提交一项修改。缺省表示不变，名称和说明不接受 null，FolderPatch 的 parent_id=null 表示移到顶层。冲突返回 409 timestamp_conflict 及 current_updated_at，前端重新读取并保留本地修改。文件夹父子必须属于同一账号，拒绝环路和移到自身。
 
-空间排序提交 expected_order（读取时的完整顺序）和 ordered_ids（期望完整顺序），两者必须是同一组无重复 ID。事务内锁定空间集合并比对当前顺序，存在并发新增、删除或顺序变化时返回 409 order_conflict，避免依赖集合最大更新时间导致误判。成功返回 204，随后按需重新读取空间列表。
+删除文件夹时，含正常或回收站记录、含子文件夹均返回 409，用户先显式处理归属。标签增删关联使用独立接口。标签删除只解除关联，保留笔记和正文版本。文件夹平铺分页返回 parent_id，客户端取完所需页后组树，不能把不完整分页当完整树。内容类型为四个固定值，label_key 由前端翻译。无类型显示为未设置。
 
-删除空间或分类时，含正常或回收站记录、含子分类均返回 409，用户先显式处理归属。标签增删关联使用独立接口。标签删除只解除关联，保留笔记和正文版本。分类平铺分页返回 parent_id，客户端取完所需页后组树，不能把不完整分页当完整树。内容类型为四个固定值，label_key 由前端翻译。无类型显示为未设置。
-
-### 目录管理待实现变更
+### 文件夹图标与排序
 
 以下目录规则已写入请求响应 Schema 及生成的目标 OpenAPI，业务服务和运行时接口仍待实现。
 
-- SpaceCreate、SpacePatch、SpaceDetail、CategoryCreate、CategoryPatch、CategoryDetail 增加 icon。创建省略或传 null 表示默认；修改省略保持原值，null 恢复默认。响应固定返回 icon，可为 null。
+- FolderCreate、FolderPatch、FolderDetail 增加 icon。创建省略或传 null 表示默认；修改省略保持原值，null 恢复默认。响应固定返回 icon，可为 null。
 - icon 为对象，kind 为 emoji、builtin 或 image。emoji/builtin 使用 value（Emoji 字符序列或 Lucide 稳定图标键）；image 使用 attachment_id（已就绪 PNG、JPG、WebP 附件 UUID）。其余字段不得同时传入；服务器验证类型及引用归属。
-- CategoryPatch 的 sort_order 表示目标父级内从 0 开始的插入位置；移动或排序时同时提交 expected_target_order（目标同级当前完整 ID 顺序，排除当前节点）。parent_id 缺省保留，null 表示根级；移动时可省略 sort_order 表示追加。事务内校验已读顺序和 expected_updated_at，重排受影响同级节点并更新其更新时间，顺序变化返回 409 order_conflict。非法位置返回 422。
-- 空间和分类创建使用 request_id 幂等，相同标识与原始创建载荷返回 200，载荷不同返回 409 idempotency_conflict。创建、排序及删除遵循一致的目录锁协议。
+- FolderPatch 的 sort_order 表示目标父级内从 0 开始的插入位置；移动或排序时同时提交 expected_target_order（目标同级当前完整 ID 顺序，排除当前节点）。parent_id 缺省保留，null 表示根级；移动时可省略 sort_order 表示追加。事务内校验已读顺序和 expected_updated_at，重排受影响同级节点并更新其更新时间，顺序变化返回 409 order_conflict。非法位置返回 422。
+- 文件夹创建使用 request_id 幂等，相同标识与原始创建载荷返回 200，载荷不同返回 409 idempotency_conflict。创建、排序及删除遵循一致的目录锁协议。
 - 复用附件上传和下载接口。被目录图标引用的附件禁止直接删除（409 reference_conflict），完整备份包含图片及引用。
 
 ### 目录接口示例
 
 以下 JSON 与目标 Schema 对齐。示例使用虚构 UUID 与时间，供开发对照目标请求及响应。
 
-#### 空间
+#### 文件夹
 
-**POST /api/v1/spaces** — 创建，JSON 请求
-
-```json
-{
-  "request_id": "10000000-0000-4000-8000-000000000001",
-  "name": "技术研究",
-  "description": "",
-  "icon": { "kind": "emoji", "value": "💻" }
-}
-```
-
-**201 Created**（相同请求幂等重试返回 200）。SpaceDetail 同时适用于 GET 和 PATCH /api/v1/spaces/{space_id} 的 200 响应。
-
-```json
-{
-  "id": "20000000-0000-4000-8000-000000000001",
-  "name": "技术研究",
-  "description": "",
-  "icon": { "kind": "emoji", "value": "💻" },
-  "sort_order": 0,
-  "content_count": 0,
-  "category_count": 0,
-  "updated_at": "2026-12-04T07:30:00Z"
-}
-```
-
-**GET /api/v1/spaces?limit=30** — 200 OK
-
-```json
-{
-  "items": [
-    {
-      "id": "20000000-0000-4000-8000-000000000001",
-      "name": "技术研究",
-      "description": "",
-      "icon": { "kind": "emoji", "value": "💻" },
-      "sort_order": 0,
-      "content_count": 0,
-      "category_count": 0,
-      "updated_at": "2026-12-04T07:30:00Z"
-    }
-  ],
-  "next_cursor": null
-}
-```
-
-**PATCH /api/v1/spaces/{space_id}** — 重命名并恢复默认图标，JSON 请求，成功返回 200 SpaceDetail。
-
-```json
-{
-  "expected_updated_at": "2026-12-04T07:30:00Z",
-  "name": "技术笔记",
-  "icon": null
-}
-```
-
-**PUT /api/v1/spaces/order** — 调整两个空间的顺序，JSON 请求，成功返回 204，无响应体。
-
-```json
-{
-  "expected_order": [
-    "20000000-0000-4000-8000-000000000001",
-    "20000000-0000-4000-8000-000000000002"
-  ],
-  "ordered_ids": [
-    "20000000-0000-4000-8000-000000000002",
-    "20000000-0000-4000-8000-000000000001"
-  ]
-}
-```
-
-**DELETE /api/v1/spaces/{space_id}?expected_updated_at=2026-12-04T07:30:00Z** — 成功返回 204，无响应体。
-
-#### 分类
-
-**POST /api/v1/spaces/{space_id}/categories** — 创建根分类，JSON 请求
+**POST /api/v1/folders** — 创建顶层文件夹，JSON 请求
 
 ```json
 {
   "request_id": "10000000-0000-4000-8000-000000000002",
   "name": "前端开发",
+  "description": "",
   "parent_id": null,
   "icon": { "kind": "builtin", "value": "folder" }
 }
 ```
 
-**201 Created**（相同请求幂等重试返回 200）。CategoryDetail 同时适用于 GET 和 PATCH /api/v1/categories/{category_id} 的 200 响应。
+**201 Created**（相同请求幂等重试返回 200）。FolderDetail 同时适用于 GET 和 PATCH /api/v1/folders/{folder_id} 的 200 响应。
 
 ```json
 {
   "id": "30000000-0000-4000-8000-000000000001",
-  "space_id": "20000000-0000-4000-8000-000000000001",
+  "description": "",
   "parent_id": null,
   "name": "前端开发",
   "icon": { "kind": "builtin", "value": "folder" },
@@ -251,14 +169,14 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 }
 ```
 
-**GET /api/v1/spaces/{space_id}/categories?limit=30** — 200 OK
+**GET /api/v1/folders?limit=30** — 200 OK
 
 ```json
 {
   "items": [
     {
       "id": "30000000-0000-4000-8000-000000000001",
-      "space_id": "20000000-0000-4000-8000-000000000001",
+      "description": "",
       "parent_id": null,
       "name": "前端开发",
       "icon": { "kind": "builtin", "value": "folder" },
@@ -270,7 +188,7 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 }
 ```
 
-**PATCH /api/v1/categories/{category_id}** — 移到同空间的某个父分类下，置于其第一个子节点，JSON 请求，成功返回 200 CategoryDetail。
+**PATCH /api/v1/folders/{folder_id}** — 移到同一账号的其他文件夹下，置于其第一个子节点，JSON 请求，成功返回 200 FolderDetail。
 
 ```json
 {
@@ -283,7 +201,7 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 }
 ```
 
-**DELETE /api/v1/categories/{category_id}?expected_updated_at=2026-12-04T07:31:00Z** — 成功返回 204，无响应体。
+**DELETE /api/v1/folders/{folder_id}?expected_updated_at=2026-12-04T07:31:00Z** — 成功返回 204，无响应体。
 
 #### 图片图标
 
@@ -301,7 +219,7 @@ SpacePatch、CategoryPatch 和 TagPatch 仅修改实际提交的字段，expecte
 }
 ```
 
-随后 PATCH /api/v1/categories/{category_id} 设置图标，成功返回 200 CategoryDetail。
+随后 PATCH /api/v1/folders/{folder_id} 设置图标，成功返回 200 FolderDetail。
 
 ```json
 {
@@ -317,7 +235,7 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 
 #### 目录记录列表
 
-**GET /api/v1/contents?space_id=20000000-0000-4000-8000-000000000001&category_id=30000000-0000-4000-8000-000000000001&limit=30** — 200 OK
+**GET /api/v1/contents?folder_id=30000000-0000-4000-8000-000000000001&limit=30** — 200 OK
 
 ```json
 {
@@ -326,8 +244,7 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
       "id": "50000000-0000-4000-8000-000000000001",
       "title": "React 路由选型",
       "content_type": "knowledge",
-      "space_id": "20000000-0000-4000-8000-000000000001",
-      "category_id": "30000000-0000-4000-8000-000000000001",
+      "folder_id": "30000000-0000-4000-8000-000000000001",
       "display_name": "React 路由选型",
       "version": 1,
       "created_at": "2026-12-04T07:33:00Z",
@@ -364,7 +281,7 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 | GET | /api/v1/contents/{content_id}/history | history_list | 查询 offset、limit | 200 RevisionInfo 列表 |
 | GET | /api/v1/contents/{content_id}/history/{version} | history_detail | 无请求体 | 200 RevisionDetail |
 | POST | /api/v1/contents/{content_id}/history/{version}/restore | restore_revision | VersionRequest | 200 ContentDetail |
-| GET | /api/v1/contents | contents_list | 无请求体，查询 limit、cursor、space_id、category_id、tag_id、q、content_type、updated_after、updated_before、unclassified、sort | 200 ContentPage |
+| GET | /api/v1/contents | contents_list | 无请求体，查询 limit、cursor、folder_id、tag_id、q、content_type、updated_after、updated_before、unclassified、sort | 200 ContentPage |
 | GET | /api/v1/contents/{content_id} | contents_detail | 无请求体 | 200 ContentDetail |
 | PATCH | /api/v1/contents/{content_id} | contents_update | ContentPatch | 200 ContentDetail |
 
@@ -373,11 +290,11 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 - 新建允许空标题和未分类。不创建没有文字或附件的空记录，有文字或附件即可无标题保存。Schema 拒绝无文字且无附件的新建请求，标题不算正文。request_id 用于同所有者范围的创建幂等：首次成功返回 201，相同标识及载荷重试返回 200；载荷不同返回 409。创建摘要需基于规范化载荷计算；重试不覆盖用户后来编辑的内容。
 - owner_id 只能来自有效会话，客户端不能提交或覆盖。所有读写均限制所有者，已删除记录排除在本批接口之外；不属于当前用户的详情统一返回 404。
 - 正文使用 Tiptap JSON，纯文本由服务端生成。Document 根节点固定为 doc，EditorNode 约束受支持的节点类型和嵌套结构。文字节点必须含 text，文件与 HTML 展示节点必须含 attrs.attachment_id，外部嵌入必须含 HTTP(S) 的 attrs.url。服务端按受支持节点解释属性和 marks，不把它们当原始 HTML 执行。
-- PATCH 必须携带 expected_version 并实际修改至少一个字段。字段缺省表示不改；content_type、space_id、category_id 可以显式 null 清空，title、body、tag_ids、attachment_ids 不接受 null。空标签数组表示清除标签。服务层必须使用 exclude_unset，不能把模型默认值误当作更新。
+- PATCH 必须携带 expected_version 并实际修改至少一个字段。字段缺省表示不改；content_type、folder_id 可以显式 null 清空，title、body、tag_ids、attachment_ids 不接受 null。空标签数组表示清除标签。服务层必须使用 exclude_unset，不能把模型默认值误当作更新。
 - 更新通过 owner_id、id、expected_version 做条件更新；版本冲突返回 409，code=version_conflict 且 current_version 为最新版本。内容、正文、纯文本、归属、标签和索引任务在同一事务内保存，成功后 version 增加并更新 updated_at。
 - attachment_ids 是记录当前附件的完整 UUID 列表，新建缺省为空，更新缺省不改、空数组清除。只接受当前所有者已上传完成的附件，正文的所有文件节点引用须包含在此列表。提交新建前校验附件权限与状态；更新合并现有正文与附件后再次检查文字或附件至少有一项，禁止只清空正文或附件时绕过空记录规则。附件上传本身按附件接口独立处理。
 - 无标题记录的 display_name 由服务端取正文首个有文字的行，只有附件时取文件名；title 保持用户原值。多附件时按 attachment_ids 顺序取首个文件名。列表与详情均返回 display_name。
-- 归属和标签必须存在且属于当前用户。PATCH 合并已有值后重新校验空间、分类关系；不能仅靠请求字段验证最终状态。数据库复合外键作为第二层保护。
+- 归属和标签必须存在且属于当前用户。PATCH 合并已有值后重新校验文件夹关系；不能仅靠请求字段验证最终状态。数据库复合外键作为第二层保护。
 - 列表按 updated_at、id 倒序使用游标分页。游标绑定筛选条件，错误或不匹配的游标返回 422。每页默认 30、最多 100；列表不返回正文，不计算总数。编辑会改变排序，不承诺跨请求快照一致。
 - 公共错误字段为 code、message、details、current_version；业务错误使用稳定 code，不依赖中文文案判断。校验响应不返回原始输入、数据库异常或凭据。
 
@@ -387,9 +304,9 @@ GET /api/v1/attachments/{attachment_id}/download 返回 200 和图片二进制�
 
 | 方法 | 路径 | operationId | 请求 | 成功响应 |
 | --- | --- | --- | --- | --- |
-| GET | /api/v1/search | search_contents | 无请求体，查询 limit、cursor、q、space_id、category_id、tag_id、content_type、updated_after、updated_before、unclassified、sort | 200 SearchPage |
+| GET | /api/v1/search | search_contents | 无请求体，查询 limit、cursor、q、folder_id、tag_id、content_type、updated_after、updated_before、unclassified、sort | 200 SearchPage |
 
-私人搜索 q 必填且不能只有空白，匹配标题与正文，返回纯文本 snippet 与 matched_fields，前端转义显示。支持空间、分类、类型、标签、更新时间、未分类和排序组合。relevance 排序需要非空 q；updated_after 必须早于 updated_before。时间筛选为半开区间，按包含下界、排除上界处理。unclassified=true 表示 category_id 为空，包含无空间记录；与指定 category_id 冲突返回 422。范围始终排除回收站。
+私人搜索 q 必填且不能只有空白，匹配标题与正文，返回纯文本 snippet 与 matched_fields，前端转义显示。支持文件夹、类型、标签、更新时间、未分类和排序组合。relevance 排序需要非空 q；updated_after 必须早于 updated_before。时间筛选为半开区间，按包含下界、排除上界处理。unclassified=true 表示 folder_id 为空；与指定 folder_id 冲突返回 422。范围始终排除回收站。
 
 首页最近记录与双链候选复用 GET /api/v1/contents；组合搜索使用 GET /api/v1/search。中文分词或子串实现不改变请求结构，检索质量按 PRD 样本验收。
 
@@ -528,7 +445,7 @@ PublicationDetail 返回 publication_version、published_content_version、has_u
 
 Markdown 导出以非空 content_ids 选择单条或多条记录，服务端核验所有权并固定本次内容版本。include_metadata 控制来源、标签和组织属性。导出中不支持的节点进入 warnings，不能静默丢失。任务成功后下载文件，未完成返回 409；同 request_id 不重新生成另一份结果。
 
-完整备份包含正文、空间分类、标签、关系、人工脉络与成员、来源链、原件和附件、删除与发布状态以及已发布内容版本。会话令牌和账号密码不进入备份。数据库与文件使用一致性快照及清单校验，文件共享引用保持一致。备份格式版本由结果清单给出。
+完整备份包含正文、文件夹、标签、关系、人工脉络与成员、来源链、原件和附件、删除与发布状态以及已发布内容版本。会话令牌和账号密码不进入备份。数据库与文件使用一致性快照及清单校验，文件共享引用保持一致。备份格式版本由结果清单给出。
 
 恢复先上传备份，再执行 backup-inspections 检查格式、校验和、文件完整性和数量；响应含 inspection_id 对应的 id、expires_at 和 workspace_empty。用户确认后提交 RestoreCreate 的 inspection_id 与 expected_checksum。创建恢复任务时再次检查原件摘要与空工作区并锁定恢复范围。导入的临时备份文件、当前账号和任务本身不计作已有笔记数据。
 
@@ -624,43 +541,45 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | --- | --- | --- | --- | --- |
 | attachment_id | uuid | 是 | — | 附件ID |
 
-### CategoryCreate
+### FolderCreate
 
 | 字段 | 类型 | 必填 | 默认值 | 含义 |
 | --- | --- | --- | --- | --- |
 | request_id | uuid | 是 | — | 客户端生成的幂等请求标识 |
 | name | string | 是 | — | 名称 |
-| parent_id | uuid / null | 否 | None | 父分类ID，空值表示根分类 |
-| icon | DirectoryIcon / null | 否 | None | 分类图标 |
+| description | string | 否 | 空字符串 | 简介 |
+| parent_id | uuid / null | 否 | None | 父文件夹ID，空值表示顶层文件夹 |
+| icon | DirectoryIcon / null | 否 | None | 文件夹图标 |
 
-### CategoryDetail
+### FolderDetail
 
 | 字段 | 类型 | 必填 | 默认值 | 含义 |
 | --- | --- | --- | --- | --- |
 | id | uuid | 是 | — | 当前资源ID |
-| space_id | uuid | 是 | — | 空间ID |
-| parent_id | uuid / null | 是 | — | 父分类ID，空值表示根分类 |
+| description | string | 是 | — | 简介 |
+| parent_id | uuid / null | 是 | — | 父文件夹ID，空值表示顶层文件夹 |
 | name | string | 是 | — | 名称 |
-| icon | DirectoryIcon / null | 是 | — | 分类图标 |
+| icon | DirectoryIcon / null | 是 | — | 文件夹图标 |
 | sort_order | integer | 是 | — | 同级排序值 |
 | updated_at | date-time | 是 | — | 最近更新时间 |
 
-### CategoryPage
+### FolderPage
 
 | 字段 | 类型 | 必填 | 默认值 | 含义 |
 | --- | --- | --- | --- | --- |
-| items | CategoryDetail[] | 是 | — | 本页条目 |
+| items | FolderDetail[] | 是 | — | 本页条目 |
 | next_cursor | string / null | 是 | — | 下一页游标，无下一页时为空 |
 
-### CategoryPatch
+### FolderPatch
 
 | 字段 | 类型 | 必填 | 默认值 | 含义 |
 | --- | --- | --- | --- | --- |
 | name | string | 否 | '' | 名称 |
 | expected_updated_at | date-time | 是 | — | 客户端读取的更新时间，用于并发校验 |
-| parent_id | uuid / null | 否 | None | 父分类ID，空值表示根分类 |
+| description | string | 否 | 空字符串 | 简介 |
+| parent_id | uuid / null | 否 | None | 父文件夹ID，空值表示顶层文件夹 |
 | sort_order | integer，≥0 | 否 | 0 | 目标同级插入位置，省略表示移动时追加 |
-| expected_target_order | uuid[] | 移动或排序时必填 | [] | 目标同级完整 ID 顺序，排除当前分类 |
+| expected_target_order | uuid[] | 移动或排序时必填 | [] | 目标同级完整 ID 顺序，排除当前文件夹 |
 | icon | DirectoryIcon / null | 否 | None | 缺省不变，null 恢复默认 |
 
 ### DirectoryIcon
@@ -681,8 +600,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | title | string | 否 | '' | 标题原值 |
 | body | Document | 否 | — | 结构化正文 |
 | content_type | knowledge、experience、memory_note、thought / null | 否 | None | 内容类型代码 |
-| space_id | uuid / null | 否 | None | 空间ID |
-| category_id | uuid / null | 否 | None | 分类ID |
+| folder_id | uuid / null | 否 | None | 文件夹ID |
 | tag_ids | uuid[] | 否 | — | 记录标签ID完整列表 |
 | attachment_ids | uuid[] | 否 | — | 附件ID完整列表 |
 
@@ -693,8 +611,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | id | uuid | 是 | — | 当前资源ID |
 | title | string | 是 | — | 标题原值 |
 | content_type | knowledge、experience、memory_note、thought / null | 是 | — | 内容类型代码 |
-| space_id | uuid / null | 是 | — | 空间ID |
-| category_id | uuid / null | 是 | — | 分类ID |
+| folder_id | uuid / null | 是 | — | 文件夹ID |
 | display_name | string | 是 | — | 显示名称 |
 | version | integer | 是 | — | 资源并发版本号 |
 | created_at | date-time | 是 | — | 创建时间 |
@@ -718,8 +635,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | title | string | 否 | '' | 标题原值 |
 | body | Document | 否 | — | 结构化正文 |
 | content_type | knowledge、experience、memory_note、thought / null | 否 | None | 内容类型代码 |
-| space_id | uuid / null | 否 | None | 空间ID |
-| category_id | uuid / null | 否 | None | 分类ID |
+| folder_id | uuid / null | 否 | None | 文件夹ID |
 | tag_ids | uuid[] | 否 | — | 记录标签ID完整列表 |
 | attachment_ids | uuid[] | 否 | — | 附件ID完整列表 |
 
@@ -764,8 +680,7 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | id | uuid | 是 | — | 当前资源ID |
 | title | string | 是 | — | 标题原值 |
 | content_type | knowledge、experience、memory_note、thought / null | 是 | — | 内容类型代码 |
-| space_id | uuid / null | 是 | — | 空间ID |
-| category_id | uuid / null | 是 | — | 分类ID |
+| folder_id | uuid / null | 是 | — | 文件夹ID |
 | display_name | string | 是 | — | 显示名称 |
 | version | integer | 是 | — | 资源并发版本号 |
 | created_at | date-time | 是 | — | 创建时间 |
@@ -1004,13 +919,6 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | body | Document | 是 | — | 结构化正文 |
 | plain_text | string | 是 | — | 正文纯文本 |
 | warnings | string[] | 是 | — | 转换或处理警告 |
-
-### OrderRequest
-
-| 字段 | 类型 | 必填 | 默认值 | 含义 |
-| --- | --- | --- | --- | --- |
-| ordered_ids | uuid[] | 是 | — | 按目标顺序排列的完整ID列表 |
-| expected_order | uuid[] | 是 | — | 读取时的完整空间顺序 |
 
 ### PasswordChange
 
@@ -1303,44 +1211,6 @@ Site 首页和知识列表复用公开内容列表，默认按 published_at、sl
 | --- | --- | --- | --- | --- |
 | items | SourceVersionDetail[] | 是 | — | 本页条目 |
 | next_cursor | string / null | 是 | — | 下一页游标，无下一页时为空 |
-
-### SpaceCreate
-
-| 字段 | 类型 | 必填 | 默认值 | 含义 |
-| --- | --- | --- | --- | --- |
-| request_id | uuid | 是 | — | 客户端生成的幂等请求标识 |
-| name | string | 是 | — | 名称 |
-| description | string | 否 | '' | 说明 |
-| icon | DirectoryIcon / null | 否 | None | 空间图标 |
-
-### SpaceDetail
-
-| 字段 | 类型 | 必填 | 默认值 | 含义 |
-| --- | --- | --- | --- | --- |
-| id | uuid | 是 | — | 当前资源ID |
-| name | string | 是 | — | 名称 |
-| description | string | 是 | — | 说明 |
-| icon | DirectoryIcon / null | 是 | — | 空间图标 |
-| sort_order | integer | 是 | — | 同级排序值 |
-| content_count | integer | 是 | — | 记录数量 |
-| category_count | integer | 是 | — | 分类数量 |
-| updated_at | date-time | 是 | — | 最近更新时间 |
-
-### SpacePage
-
-| 字段 | 类型 | 必填 | 默认值 | 含义 |
-| --- | --- | --- | --- | --- |
-| items | SpaceDetail[] | 是 | — | 本页条目 |
-| next_cursor | string / null | 是 | — | 下一页游标，无下一页时为空 |
-
-### SpacePatch
-
-| 字段 | 类型 | 必填 | 默认值 | 含义 |
-| --- | --- | --- | --- | --- |
-| name | string | 否 | '' | 名称 |
-| expected_updated_at | date-time | 是 | — | 客户端读取的更新时间，用于并发校验 |
-| description | string | 否 | '' | 说明 |
-| icon | DirectoryIcon / null | 否 | None | 缺省不变，null 恢复默认 |
 
 ### TagDetail
 

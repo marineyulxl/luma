@@ -4,23 +4,25 @@ from uuid import uuid4
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import Connection, Engine, inspect, text
+from sqlalchemy import Connection, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from tests.database import temporary_schema_engine
 
-def test_directory_migration_preserves_rows_and_enforces_constraints(
-    database_engine: Engine,
-):
+
+def test_directory_migration_preserves_rows_and_enforces_constraints():
     migration = import_module(
         "app.alembic.versions.a2f7e9c4b610_directory_icons_and_order"
     )
+    folders = import_module("app.alembic.versions.b71ef213ae04_unify_folders")
     owner, other_owner, space, category, attachment, request = (
         uuid4() for _ in range(6)
     )
-    with database_engine.connect() as conn:
+    with temporary_schema_engine() as engine, engine.connect() as conn:
         assert conn.scalar(text("SELECT current_schema()")).startswith("luma_test_")
         context = MigrationContext.configure(conn)
         with Operations.context(context):
+            folders.downgrade()
             migration.downgrade()
             for user in (owner, other_owner):
                 conn.execute(
@@ -88,7 +90,7 @@ def test_directory_migration_preserves_rows_and_enforces_constraints(
                     f"UPDATE {table} SET icon_kind = 'builtin', icon_value = 'folder', "
                     "create_request_id = :request, create_request_hash = 'hash' WHERE id = :id"
                 ),
-                {"id": node, "request": request},
+                {"id": node, "request": request if node == space else uuid4()},
             )
         with pytest.raises(IntegrityError), conn.begin_nested():
             conn.execute(
@@ -113,6 +115,57 @@ def test_directory_migration_preserves_rows_and_enforces_constraints(
             conn.execute(
                 text("DELETE FROM attachments WHERE id = :id"), {"id": attachment}
             )
+
+        with Operations.context(context):
+            for sid, cid, deleted in [
+                (None, None, False),
+                (space, None, False),
+                (space, category, True),
+            ]:
+                conn.execute(
+                    text("""INSERT INTO contents
+                (id,owner_id,create_request_id,create_request_hash,space_id,category_id,deleted_at)
+                VALUES (:id,:owner,:id,'hash',:space,:category,CASE WHEN :deleted THEN now() END)"""),
+                    {
+                        "id": uuid4(),
+                        "owner": owner,
+                        "space": sid,
+                        "category": cid,
+                        "deleted": deleted,
+                    },
+                )
+            folders.upgrade()
+            assert set(
+                conn.execute(
+                    text("SELECT folder_id, deleted_at IS NOT NULL FROM contents")
+                ).all()
+            ) == {(None, False), (space, False), (category, True)}
+
+            assert (
+                conn.scalar(
+                    text("SELECT parent_id FROM folders WHERE id=:id"), {"id": category}
+                )
+                == space
+            )
+            assert (
+                conn.scalar(
+                    text("SELECT icon_attachment_id FROM folders WHERE id=:id"),
+                    {"id": category},
+                )
+                == attachment
+            )
+            folders.downgrade()
+            assert set(
+                conn.execute(text("SELECT space_id, category_id FROM contents")).all()
+            ) == {(None, None), (space, None), (space, category)}
+            assert (
+                conn.scalar(
+                    text("SELECT space_id FROM categories WHERE id=:id"),
+                    {"id": category},
+                )
+                == space
+            )
+            folders.upgrade()
 
 
 def reject_update(

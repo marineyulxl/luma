@@ -5,84 +5,35 @@ from httpx import Response
 
 from app.core.config import settings
 
-SPACES = f"{settings.API_V1_STR}/spaces"
-CATEGORIES = f"{settings.API_V1_STR}/categories"
+FOLDERS = f"{settings.API_V1_STR}/folders"
 
 
-def test_reorder_spaces_rejects_stale_and_foreign_orders(
-    client: TestClient,
-    superuser_token_headers: dict[str, str],
-    normal_user_token_headers: dict[str, str],
-) -> None:
-    headers = superuser_token_headers
-    for _ in range(2):
-        created = client.post(
-            SPACES,
-            headers=headers,
-            json={"request_id": str(uuid4()), "name": str(uuid4())},
-        )
-        assert created.status_code == 201
-
-    original = client.get(SPACES, headers=headers).json()["items"]
-    expected = [space["id"] for space in original]
-    ordered = [*expected[:-2], expected[-1], expected[-2]]
-    body = {"expected_order": expected, "ordered_ids": ordered}
-
-    response = client.put(f"{SPACES}/order", headers=headers, json=body)
-    assert response.status_code == 204, response.text
-    assert not response.content
-    current = client.get(SPACES, headers=headers).json()["items"]
-    assert [space["id"] for space in current] == ordered
-    assert current[-1]["updated_at"] != original[-2]["updated_at"]
-
-    for request_headers in (headers, normal_user_token_headers):
-        conflict = client.put(f"{SPACES}/order", headers=request_headers, json=body)
-        assert conflict.status_code == 409
-        assert conflict.json()["code"] == "order_conflict"
-    assert client.get(SPACES, headers=headers).json()["items"] == current
-
-    for space in current[-2:]:
-        response = client.delete(
-            f"{SPACES}/{space['id']}",
-            headers=headers,
-            params={"expected_updated_at": space["updated_at"]},
-        )
-        assert response.status_code == 204
-
-
-def test_move_category_checks_tree_order_and_version(
+def test_move_folder_checks_tree_order_and_version(
     client: TestClient,
     superuser_token_headers: dict[str, str],
     normal_user_token_headers: dict[str, str],
 ) -> None:
     headers = superuser_token_headers
 
-    def create_space() -> str:
+    def create(
+        name: str, parent: str | None = None, auth: dict[str, str] = headers
+    ) -> str:
         response = client.post(
-            SPACES,
-            headers=headers,
-            json={"name": str(uuid4()), "request_id": str(uuid4())},
+            FOLDERS,
+            headers=auth,
+            json={"name": name, "parent_id": parent, "request_id": str(uuid4())},
         )
         assert response.status_code == 201, response.text
         return str(response.json()["id"])
 
-    def create_category(space_id: str, name: str, parent_id: str | None = None) -> str:
-        response = client.post(
-            f"{SPACES}/{space_id}/categories",
-            headers=headers,
-            json={"name": name, "parent_id": parent_id, "request_id": str(uuid4())},
-        )
-        assert response.status_code == 201, response.text
-        return str(response.json()["id"])
-
-    space = create_space()
-    parent = create_category(space, "Parent")
-    moving = create_category(space, "Moving")
-    root_sibling = create_category(space, "Root sibling")
-    target_sibling = create_category(space, "Target sibling", parent)
-    descendant = create_category(space, "Descendant", moving)
-    foreign_parent = create_category(create_space(), "Other space")
-    url = f"{CATEGORIES}/{moving}"
+    root = create(str(uuid4()))
+    parent = create("Parent", root)
+    moving = create("Moving", root)
+    root_sibling = create("Root sibling", root)
+    target_sibling = create("Target sibling", parent)
+    descendant = create("Descendant", moving)
+    foreign_parent = create(str(uuid4()), auth=normal_user_token_headers)
+    url = f"{FOLDERS}/{moving}"
 
     def move(parent_id: str | None, expected: list[str], **fields: object) -> Response:
         current = client.get(url, headers=headers).json()
@@ -105,7 +56,7 @@ def test_move_category_checks_tree_order_and_version(
     duplicate = move(parent, [target_sibling], name="Target sibling")
     assert duplicate.status_code == 409
     assert duplicate.json()["code"] == "name_conflict"
-    assert client.get(url, headers=headers).json()["parent_id"] is None
+    assert client.get(url, headers=headers).json()["parent_id"] == root
 
     response = move(parent, [target_sibling], sort_order=0)
     assert response.status_code == 200, response.text
@@ -113,17 +64,15 @@ def test_move_category_checks_tree_order_and_version(
     assert moved["parent_id"] == parent
     assert moved["sort_order"] == 0
     assert (
-        client.get(f"{CATEGORIES}/{target_sibling}", headers=headers).json()[
-            "sort_order"
-        ]
+        client.get(f"{FOLDERS}/{target_sibling}", headers=headers).json()["sort_order"]
         == 1
     )
     assert (
-        client.get(f"{CATEGORIES}/{root_sibling}", headers=headers).json()["sort_order"]
+        client.get(f"{FOLDERS}/{root_sibling}", headers=headers).json()["sort_order"]
         == 1
     )
     assert (
-        client.get(f"{CATEGORIES}/{descendant}", headers=headers).json()["parent_id"]
+        client.get(f"{FOLDERS}/{descendant}", headers=headers).json()["parent_id"]
         == moving
     )
 
@@ -143,10 +92,26 @@ def test_move_category_checks_tree_order_and_version(
         client.patch(url, headers=headers, json=patch).json()["code"]
         == "timestamp_conflict"
     )
-    appended = move(None, [parent, root_sibling])
+    appended = move(root, [parent, root_sibling])
     assert appended.status_code == 200
-    assert appended.json()["parent_id"] is None
+    assert appended.json()["parent_id"] == root
     assert appended.json()["sort_order"] == 2
+    other = create(str(uuid4()))
+    assert move(other, []).status_code == 200
+    roots = [
+        item["id"]
+        for item in client.get(FOLDERS, headers=headers, params={"limit": 100}).json()[
+            "items"
+        ]
+        if item["parent_id"] is None
+    ]
+    assert move(None, roots[:-1]).status_code == 409
+    assert move(None, roots, sort_order=0).status_code == 200
+    assert move(None, roots, sort_order=len(roots)).status_code == 200
+    assert (
+        client.get(f"{FOLDERS}/{descendant}", headers=headers).json()["parent_id"]
+        == moving
+    )
 
 
 def test_directory_lifecycle(
@@ -156,19 +121,19 @@ def test_directory_lifecycle(
 ) -> None:
     headers = superuser_token_headers
     body = {"request_id": str(uuid4()), "name": f"Work-{uuid4()}"}
-    created = client.post(SPACES, headers=headers, json=body)
+    created = client.post(FOLDERS, headers=headers, json=body)
     assert created.status_code == 201, created.text
-    space = created.json()
-    url = f"{SPACES}/{space['id']}"
+    root = created.json()
+    url = f"{FOLDERS}/{root['id']}"
 
-    replay = client.post(SPACES, headers=headers, json=body)
+    replay = client.post(FOLDERS, headers=headers, json=body)
     assert replay.status_code == 200
-    assert replay.json()["id"] == space["id"]
-    conflict = client.post(SPACES, headers=headers, json={**body, "name": "Different"})
+    assert replay.json()["id"] == root["id"]
+    conflict = client.post(FOLDERS, headers=headers, json={**body, "name": "Different"})
     assert conflict.status_code == 409
     assert conflict.json()["code"] == "idempotency_conflict"
     duplicate = client.post(
-        SPACES,
+        FOLDERS,
         headers=headers,
         json={"request_id": str(uuid4()), "name": body["name"].upper()},
     )
@@ -176,34 +141,32 @@ def test_directory_lifecycle(
     assert duplicate.json()["code"] == "name_conflict"
     assert client.get(url, headers=normal_user_token_headers).status_code == 404
 
-    category = client.post(
-        f"{url}/categories",
+    result = client.post(
+        FOLDERS,
         headers=headers,
-        json={"request_id": str(uuid4()), "name": "Parent"},
+        json={"request_id": str(uuid4()), "name": "Parent", "parent_id": root["id"]},
     )
-    assert category.status_code == 201
-    parent = category.json()
-    category = client.post(
-        f"{url}/categories",
+    assert result.status_code == 201
+    parent = result.json()
+    result = client.post(
+        FOLDERS,
         headers=headers,
         json={"request_id": str(uuid4()), "name": "Child", "parent_id": parent["id"]},
     )
-    assert category.status_code == 201
-    child = category.json()
-    page = client.get(f"{url}/categories", headers=headers, params={"limit": 1}).json()
+    assert result.status_code == 201
+    child = result.json()
+    page = client.get(FOLDERS, headers=headers, params={"limit": 1}).json()
     next_page = client.get(
-        f"{url}/categories",
+        FOLDERS,
         headers=headers,
         params={"cursor": page["next_cursor"]},
     ).json()
-    assert {page["items"][0]["id"], next_page["items"][0]["id"]} == {
-        parent["id"],
-        child["id"],
-    }
-    assert client.get(url, headers=headers).json()["category_count"] == 2
+    ids = [item["id"] for item in page["items"] + next_page["items"]]
+    assert len(set(ids)) == len(ids)
+    assert {parent["id"], child["id"], root["id"]} <= set(ids)
 
-    parent_url = f"{CATEGORIES}/{parent['id']}"
-    child_url = f"{CATEGORIES}/{child['id']}"
+    parent_url = f"{FOLDERS}/{parent['id']}"
+    child_url = f"{FOLDERS}/{child['id']}"
     patch = {
         "name": "Renamed",
         "icon": {"kind": "emoji", "value": "📚"},
@@ -217,7 +180,7 @@ def test_directory_lifecycle(
     assert stale.status_code == 409
     assert stale.json()["current_updated_at"] == updated["updated_at"]
 
-    for target_url, directory in ((url, space), (parent_url, parent)):
+    for target_url, directory in ((url, root), (parent_url, parent)):
         blocked = client.delete(
             target_url,
             headers=headers,
@@ -228,7 +191,7 @@ def test_directory_lifecycle(
     for target_url, directory in (
         (child_url, updated),
         (parent_url, parent),
-        (url, space),
+        (url, root),
     ):
         deleted = client.delete(
             target_url,

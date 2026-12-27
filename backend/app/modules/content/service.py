@@ -138,8 +138,7 @@ def create(
             create_request_id=body.request_id,
             create_request_hash=digest,
             title=body.title,
-            space_id=body.space_id,
-            category_id=body.category_id,
+            folder_id=body.folder_id,
             parent_note_id=body.parent_note_id,
             content_type=body.content_type,
         )

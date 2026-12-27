@@ -130,7 +130,7 @@ def test_fallback_and_rollback(
 
     assert send(conversation_id="a?token=private").status_code == 422
     assert send(messages=[]).status_code == 422
-    assert send(space_id=str(uuid4())).status_code == 404
+    assert send(folder_id=str(uuid4())).status_code == 404
     assert send().json()["status"] == "saved"
     assert send(request_id=str(uuid4())).json()["status"] == "duplicate"
     assert (

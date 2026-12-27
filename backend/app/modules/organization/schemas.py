@@ -8,7 +8,6 @@ from pydantic import (
     AwareDatetime,
     Field,
     StringConstraints,
-    field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
@@ -50,11 +49,6 @@ class NamedCreate(ApiModel):
     name: DirectoryName
 
 
-class SpaceCreate(NamedCreate):
-    description: str = ""
-    icon: DirectoryIcon | None = None
-
-
 class NamedPatch(ApiModel):
     name: DirectoryName = ""
     expected_updated_at: AwareDatetime
@@ -66,52 +60,14 @@ class NamedPatch(ApiModel):
         return self
 
 
-class SpacePatch(NamedPatch):
+class FolderCreate(NamedCreate):
     description: str = ""
-    icon: DirectoryIcon | None = None
-
-
-class SpaceDetail(ApiModel):
-    id: UUID
-    name: str
-    description: str
-    icon: DirectoryIcon | None
-    sort_order: int
-    content_count: int = Field(ge=0)
-    category_count: int = Field(ge=0)
-    updated_at: AwareDatetime
-
-
-class SpacePage(Page[SpaceDetail]):
-    pass
-
-
-class OrderRequest(ApiModel):
-    ordered_ids: list[UUID]
-    expected_order: list[UUID]
-
-    @field_validator("ordered_ids", "expected_order")
-    @classmethod
-    def validate_unique(cls, ids: list[UUID]) -> list[UUID]:
-        if len(set(ids)) != len(ids):
-            raise PydanticCustomError("duplicate_order", "排序列表不能重复")
-        return ids
-
-    @model_validator(mode="after")
-    def validate_order_set(self) -> Self:
-        if set(self.ordered_ids) != set(self.expected_order):
-            raise PydanticCustomError(
-                "invalid_order_set", "排序只能调整同一集合，不能增加或移除空间"
-            )
-        return self
-
-
-class CategoryCreate(NamedCreate):
     parent_id: UUID | None = None
     icon: DirectoryIcon | None = None
 
 
-class CategoryPatch(NamedPatch):
+class FolderPatch(NamedPatch):
+    description: str = ""
     parent_id: UUID | None = None
     sort_order: int = Field(default=0, ge=0)
     expected_target_order: list[UUID] = Field(default_factory=list)
@@ -136,9 +92,9 @@ class CategoryPatch(NamedPatch):
         return self
 
 
-class CategoryDetail(ApiModel):
+class FolderDetail(ApiModel):
     id: UUID
-    space_id: UUID
+    description: str
     parent_id: UUID | None
     name: str
     icon: DirectoryIcon | None
@@ -146,7 +102,7 @@ class CategoryDetail(ApiModel):
     updated_at: AwareDatetime
 
 
-class CategoryPage(Page[CategoryDetail]):
+class FolderPage(Page[FolderDetail]):
     pass
 
 

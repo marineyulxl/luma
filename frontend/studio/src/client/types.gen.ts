@@ -97,146 +97,6 @@ export type BuiltinIcon = {
 };
 
 /**
- * CategoryCreate
- */
-export type CategoryCreate = {
-    /**
-     * Request Id
-     */
-    request_id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Parent Id
-     */
-    parent_id?: string | null;
-    /**
-     * Icon
-     */
-    icon?: ({
-        kind: 'emoji';
-    } & EmojiIcon) | ({
-        kind: 'builtin';
-    } & BuiltinIcon) | ({
-        kind: 'image';
-    } & ImageIcon) | null;
-};
-
-/**
- * CategoryDetail
- */
-export type CategoryDetail = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Space Id
-     */
-    space_id: string;
-    /**
-     * Parent Id
-     */
-    parent_id: string | null;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Icon
-     */
-    icon: ({
-        kind: 'emoji';
-    } & EmojiIcon) | ({
-        kind: 'builtin';
-    } & BuiltinIcon) | ({
-        kind: 'image';
-    } & ImageIcon) | null;
-    /**
-     * Sort Order
-     */
-    sort_order: number;
-    /**
-     * Updated At
-     */
-    updated_at: string;
-};
-
-/**
- * CategoryNode
- */
-export type CategoryNode = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Space Id
-     */
-    space_id: string;
-    /**
-     * Parent Id
-     */
-    parent_id: string | null;
-};
-
-/**
- * CategoryPage
- */
-export type CategoryPage = {
-    /**
-     * Items
-     */
-    items: Array<CategoryDetail>;
-    /**
-     * Next Cursor
-     */
-    next_cursor: string | null;
-};
-
-/**
- * CategoryPatch
- */
-export type CategoryPatch = {
-    /**
-     * Name
-     */
-    name?: string;
-    /**
-     * Expected Updated At
-     */
-    expected_updated_at: string;
-    /**
-     * Parent Id
-     */
-    parent_id?: string | null;
-    /**
-     * Sort Order
-     */
-    sort_order?: number;
-    /**
-     * Expected Target Order
-     */
-    expected_target_order?: Array<string>;
-    /**
-     * Icon
-     */
-    icon?: ({
-        kind: 'emoji';
-    } & EmojiIcon) | ({
-        kind: 'builtin';
-    } & BuiltinIcon) | ({
-        kind: 'image';
-    } & ImageIcon) | null;
-};
-
-/**
  * ClipMessage
  */
 export type ClipMessage = {
@@ -310,13 +170,9 @@ export type ContentCreate = {
      */
     content_type?: 'knowledge' | 'experience' | 'memory_note' | 'thought' | null;
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id?: string | null;
-    /**
-     * Category Id
-     */
-    category_id?: string | null;
+    folder_id?: string | null;
     /**
      * Parent Note Id
      */
@@ -336,13 +192,9 @@ export type ContentCreate = {
  */
 export type ContentDetail = {
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id: string | null;
-    /**
-     * Category Id
-     */
-    category_id: string | null;
+    folder_id: string | null;
     /**
      * Parent Note Id
      */
@@ -395,13 +247,9 @@ export type ContentDetail = {
  */
 export type ContentListItem = {
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id: string | null;
-    /**
-     * Category Id
-     */
-    category_id: string | null;
+    folder_id: string | null;
     /**
      * Parent Note Id
      */
@@ -478,13 +326,9 @@ export type ContentRestoreResult = {
  */
 export type ContentSummary = {
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id: string | null;
-    /**
-     * Category Id
-     */
-    category_id: string | null;
+    folder_id: string | null;
     /**
      * Parent Note Id
      */
@@ -560,13 +404,9 @@ export type ConversationClip = {
      */
     memo?: string;
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id?: string | null;
-    /**
-     * Category Id
-     */
-    category_id?: string | null;
+    folder_id?: string | null;
     /**
      * Tags
      */
@@ -721,6 +561,132 @@ export type ErrorResponse = {
      * Current Updated At
      */
     current_updated_at?: string | null;
+};
+
+/**
+ * FolderCreate
+ */
+export type FolderCreate = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Parent Id
+     */
+    parent_id?: string | null;
+    /**
+     * Icon
+     */
+    icon?: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+};
+
+/**
+ * FolderDetail
+ */
+export type FolderDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Icon
+     */
+    icon: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
+    /**
+     * Sort Order
+     */
+    sort_order: number;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * FolderPage
+ */
+export type FolderPage = {
+    /**
+     * Items
+     */
+    items: Array<FolderDetail>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * FolderPatch
+ */
+export type FolderPatch = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Parent Id
+     */
+    parent_id?: string | null;
+    /**
+     * Sort Order
+     */
+    sort_order?: number;
+    /**
+     * Expected Target Order
+     */
+    expected_target_order?: Array<string>;
+    /**
+     * Icon
+     */
+    icon?: ({
+        kind: 'emoji';
+    } & EmojiIcon) | ({
+        kind: 'builtin';
+    } & BuiltinIcon) | ({
+        kind: 'image';
+    } & ImageIcon) | null;
 };
 
 /**
@@ -883,13 +849,9 @@ export type NewPassword = {
  */
 export type NoteMove = {
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id: string | null;
-    /**
-     * Category Id
-     */
-    category_id: string | null;
+    folder_id: string | null;
     /**
      * Parent Note Id
      */
@@ -905,13 +867,9 @@ export type NoteMove = {
  */
 export type NoteNode = {
     /**
-     * Space Id
+     * Folder Id
      */
-    space_id: string | null;
-    /**
-     * Category Id
-     */
-    category_id: string | null;
+    folder_id: string | null;
     /**
      * Parent Note Id
      */
@@ -942,10 +900,6 @@ export type NoteOutline = {
      * Notes
      */
     notes: Array<NoteNode>;
-    /**
-     * Categories
-     */
-    categories: Array<CategoryNode>;
 };
 
 /**
@@ -961,20 +915,6 @@ export type NoteSave = {
      * Expected Version
      */
     expected_version: number;
-};
-
-/**
- * OrderRequest
- */
-export type OrderRequest = {
-    /**
-     * Ordered Ids
-     */
-    ordered_ids: Array<string>;
-    /**
-     * Expected Order
-     */
-    expected_order: Array<string>;
 };
 
 /**
@@ -1034,120 +974,6 @@ export type RevisionInfo = {
      * Created At
      */
     created_at: string;
-};
-
-/**
- * SpaceCreate
- */
-export type SpaceCreate = {
-    /**
-     * Request Id
-     */
-    request_id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Description
-     */
-    description?: string;
-    /**
-     * Icon
-     */
-    icon?: ({
-        kind: 'emoji';
-    } & EmojiIcon) | ({
-        kind: 'builtin';
-    } & BuiltinIcon) | ({
-        kind: 'image';
-    } & ImageIcon) | null;
-};
-
-/**
- * SpaceDetail
- */
-export type SpaceDetail = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Description
-     */
-    description: string;
-    /**
-     * Icon
-     */
-    icon: ({
-        kind: 'emoji';
-    } & EmojiIcon) | ({
-        kind: 'builtin';
-    } & BuiltinIcon) | ({
-        kind: 'image';
-    } & ImageIcon) | null;
-    /**
-     * Sort Order
-     */
-    sort_order: number;
-    /**
-     * Content Count
-     */
-    content_count: number;
-    /**
-     * Category Count
-     */
-    category_count: number;
-    /**
-     * Updated At
-     */
-    updated_at: string;
-};
-
-/**
- * SpacePage
- */
-export type SpacePage = {
-    /**
-     * Items
-     */
-    items: Array<SpaceDetail>;
-    /**
-     * Next Cursor
-     */
-    next_cursor: string | null;
-};
-
-/**
- * SpacePatch
- */
-export type SpacePatch = {
-    /**
-     * Name
-     */
-    name?: string;
-    /**
-     * Expected Updated At
-     */
-    expected_updated_at: string;
-    /**
-     * Description
-     */
-    description?: string;
-    /**
-     * Icon
-     */
-    icon?: ({
-        kind: 'emoji';
-    } & EmojiIcon) | ({
-        kind: 'builtin';
-    } & BuiltinIcon) | ({
-        kind: 'image';
-    } & ImageIcon) | null;
 };
 
 /**
@@ -2021,7 +1847,7 @@ export type itemsUpdateItemResponses = {
 
 export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
 
-export type spacesListData = {
+export type foldersListData = {
     body?: never;
     path?: never;
     query?: {
@@ -2034,64 +1860,134 @@ export type spacesListData = {
          */
         cursor?: string | null;
     };
-    url: '/api/v1/spaces';
+    url: '/api/v1/folders';
 };
 
-export type spacesListErrors = {
+export type foldersListErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type spacesListError = spacesListErrors[keyof spacesListErrors];
+export type foldersListError = foldersListErrors[keyof foldersListErrors];
 
-export type spacesListResponses = {
+export type foldersListResponses = {
     /**
      * Successful Response
      */
-    200: SpacePage;
+    200: FolderPage;
 };
 
-export type spacesListResponse = spacesListResponses[keyof spacesListResponses];
+export type foldersListResponse = foldersListResponses[keyof foldersListResponses];
 
-export type spacesCreateData = {
-    body: SpaceCreate;
+export type foldersCreateData = {
+    body: FolderCreate;
     path?: never;
     query?: never;
-    url: '/api/v1/spaces';
+    url: '/api/v1/folders';
 };
 
-export type spacesCreateErrors = {
+export type foldersCreateErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type spacesCreateError = spacesCreateErrors[keyof spacesCreateErrors];
+export type foldersCreateError = foldersCreateErrors[keyof foldersCreateErrors];
 
-export type spacesCreateResponses = {
+export type foldersCreateResponses = {
     /**
      * OK
      */
-    200: SpaceDetail;
+    200: FolderDetail;
     /**
      * Successful Response
      */
-    201: SpaceDetail;
+    201: FolderDetail;
 };
 
-export type spacesCreateResponse = spacesCreateResponses[keyof spacesCreateResponses];
+export type foldersCreateResponse = foldersCreateResponses[keyof foldersCreateResponses];
 
-export type spacesReorderData = {
-    body: OrderRequest;
-    path?: never;
+export type foldersDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Folder Id
+         */
+        folder_id: string;
+    };
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
+    url: '/api/v1/folders/{folder_id}';
+};
+
+export type foldersDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type foldersDeleteError = foldersDeleteErrors[keyof foldersDeleteErrors];
+
+export type foldersDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type foldersDeleteResponse = foldersDeleteResponses[keyof foldersDeleteResponses];
+
+export type foldersDetailData = {
+    body?: never;
+    path: {
+        /**
+         * Folder Id
+         */
+        folder_id: string;
+    };
     query?: never;
-    url: '/api/v1/spaces/order';
+    url: '/api/v1/folders/{folder_id}';
 };
 
-export type spacesReorderErrors = {
+export type foldersDetailErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type foldersDetailError = foldersDetailErrors[keyof foldersDetailErrors];
+
+export type foldersDetailResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderDetail;
+};
+
+export type foldersDetailResponse = foldersDetailResponses[keyof foldersDetailResponses];
+
+export type foldersUpdateData = {
+    body: FolderPatch;
+    path: {
+        /**
+         * Folder Id
+         */
+        folder_id: string;
+    };
+    query?: never;
+    url: '/api/v1/folders/{folder_id}';
+};
+
+export type foldersUpdateErrors = {
     /**
      * Conflict
      */
@@ -2102,283 +1998,16 @@ export type spacesReorderErrors = {
     422: HTTPValidationError;
 };
 
-export type spacesReorderError = spacesReorderErrors[keyof spacesReorderErrors];
+export type foldersUpdateError = foldersUpdateErrors[keyof foldersUpdateErrors];
 
-export type spacesReorderResponses = {
+export type foldersUpdateResponses = {
     /**
      * Successful Response
      */
-    204: void;
+    200: FolderDetail;
 };
 
-export type spacesReorderResponse = spacesReorderResponses[keyof spacesReorderResponses];
-
-export type spacesDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Space Id
-         */
-        space_id: string;
-    };
-    query: {
-        /**
-         * Expected Updated At
-         */
-        expected_updated_at: string;
-    };
-    url: '/api/v1/spaces/{space_id}';
-};
-
-export type spacesDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type spacesDeleteError = spacesDeleteErrors[keyof spacesDeleteErrors];
-
-export type spacesDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-
-export type spacesDeleteResponse = spacesDeleteResponses[keyof spacesDeleteResponses];
-
-export type spacesDetailData = {
-    body?: never;
-    path: {
-        /**
-         * Space Id
-         */
-        space_id: string;
-    };
-    query?: never;
-    url: '/api/v1/spaces/{space_id}';
-};
-
-export type spacesDetailErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type spacesDetailError = spacesDetailErrors[keyof spacesDetailErrors];
-
-export type spacesDetailResponses = {
-    /**
-     * Successful Response
-     */
-    200: SpaceDetail;
-};
-
-export type spacesDetailResponse = spacesDetailResponses[keyof spacesDetailResponses];
-
-export type spacesUpdateData = {
-    body: SpacePatch;
-    path: {
-        /**
-         * Space Id
-         */
-        space_id: string;
-    };
-    query?: never;
-    url: '/api/v1/spaces/{space_id}';
-};
-
-export type spacesUpdateErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type spacesUpdateError = spacesUpdateErrors[keyof spacesUpdateErrors];
-
-export type spacesUpdateResponses = {
-    /**
-     * Successful Response
-     */
-    200: SpaceDetail;
-};
-
-export type spacesUpdateResponse = spacesUpdateResponses[keyof spacesUpdateResponses];
-
-export type categoriesListData = {
-    body?: never;
-    path: {
-        /**
-         * Space Id
-         */
-        space_id: string;
-    };
-    query?: {
-        /**
-         * Limit
-         */
-        limit?: number;
-        /**
-         * Cursor
-         */
-        cursor?: string | null;
-    };
-    url: '/api/v1/spaces/{space_id}/categories';
-};
-
-export type categoriesListErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesListError = categoriesListErrors[keyof categoriesListErrors];
-
-export type categoriesListResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoryPage;
-};
-
-export type categoriesListResponse = categoriesListResponses[keyof categoriesListResponses];
-
-export type categoriesCreateData = {
-    body: CategoryCreate;
-    path: {
-        /**
-         * Space Id
-         */
-        space_id: string;
-    };
-    query?: never;
-    url: '/api/v1/spaces/{space_id}/categories';
-};
-
-export type categoriesCreateErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesCreateError = categoriesCreateErrors[keyof categoriesCreateErrors];
-
-export type categoriesCreateResponses = {
-    /**
-     * OK
-     */
-    200: CategoryDetail;
-    /**
-     * Successful Response
-     */
-    201: CategoryDetail;
-};
-
-export type categoriesCreateResponse = categoriesCreateResponses[keyof categoriesCreateResponses];
-
-export type categoriesDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Category Id
-         */
-        category_id: string;
-    };
-    query: {
-        /**
-         * Expected Updated At
-         */
-        expected_updated_at: string;
-    };
-    url: '/api/v1/categories/{category_id}';
-};
-
-export type categoriesDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesDeleteError = categoriesDeleteErrors[keyof categoriesDeleteErrors];
-
-export type categoriesDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-
-export type categoriesDeleteResponse = categoriesDeleteResponses[keyof categoriesDeleteResponses];
-
-export type categoriesDetailData = {
-    body?: never;
-    path: {
-        /**
-         * Category Id
-         */
-        category_id: string;
-    };
-    query?: never;
-    url: '/api/v1/categories/{category_id}';
-};
-
-export type categoriesDetailErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesDetailError = categoriesDetailErrors[keyof categoriesDetailErrors];
-
-export type categoriesDetailResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoryDetail;
-};
-
-export type categoriesDetailResponse = categoriesDetailResponses[keyof categoriesDetailResponses];
-
-export type categoriesUpdateData = {
-    body: CategoryPatch;
-    path: {
-        /**
-         * Category Id
-         */
-        category_id: string;
-    };
-    query?: never;
-    url: '/api/v1/categories/{category_id}';
-};
-
-export type categoriesUpdateErrors = {
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesUpdateError = categoriesUpdateErrors[keyof categoriesUpdateErrors];
-
-export type categoriesUpdateResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoryDetail;
-};
-
-export type categoriesUpdateResponse = categoriesUpdateResponses[keyof categoriesUpdateResponses];
+export type foldersUpdateResponse = foldersUpdateResponses[keyof foldersUpdateResponses];
 
 export type tagsListData = {
     body?: never;
@@ -2774,13 +2403,9 @@ export type contentListNotesData = {
     path?: never;
     query?: {
         /**
-         * Space Id
+         * Folder Id
          */
-        space_id?: string | null;
-        /**
-         * Category Id
-         */
-        category_id?: string | null;
+        folder_id?: string | null;
         /**
          * Unassigned
          */

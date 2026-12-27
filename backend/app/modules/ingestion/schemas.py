@@ -214,8 +214,7 @@ class ConversationClip(ApiModel):
     title: str = Field(min_length=1, max_length=255)
     messages: list[ClipMessage] = Field(min_length=1, max_length=500)
     memo: str = Field(default="", max_length=4000)
-    space_id: UUID | None = None
-    category_id: UUID | None = None
+    folder_id: UUID | None = None
     tags: list[str] = Field(default_factory=list, max_length=30)
     append_to: UUID | None = None
     expected_version: int | None = Field(default=None, ge=1)
@@ -230,7 +229,6 @@ class ConversationClip(ApiModel):
             or any(len(tag) > 80 for tag in self.tags)
             or "\0" in self.memo
             or sum(len(s.encode()) for s in fields) > 2_000_000
-            or (self.category_id is not None and self.space_id is None)
             or (self.append_to is None) != (self.expected_version is None)
         ):
             raise ValueError("请核对收藏内容、目录和消息编号")

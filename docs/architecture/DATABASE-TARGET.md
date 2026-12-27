@@ -33,9 +33,8 @@ erDiagram
     SESSIONS ||--o{ REFRESH_TOKENS : rotates
     REFRESH_TOKENS o|--o| REFRESH_TOKENS : predecessor
     USERS ||--o{ CONTENTS : owns
-    SPACES ||--o{ CATEGORIES : contains
-    SPACES o|--o{ CONTENTS : holds
-    CATEGORIES o|--o{ CONTENTS : groups
+    FOLDERS o|--o{ FOLDERS : parent
+    FOLDERS o|--o{ CONTENTS : holds
     CONTENTS ||--|| CONTENT_BODIES : has
     CONTENTS ||--o{ CONTENT_TAGS : tagged
     TAGS ||--o{ CONTENT_TAGS : labels
@@ -68,9 +67,8 @@ erDiagram
 | users（用户表） | id uuid PK、username text、password_hash text、display_name text、disabled_at timestamptz 可空 | lower(username) 唯一，密码仅保存安全哈希。单所有者由初始化流程控制，未来账号扩展不修改内容归属模型。 |
 | sessions（登录会话表） | id uuid PK、owner_id uuid、expires_at timestamptz、idle_expires_at timestamptz、last_refreshed_at timestamptz、revoked_at timestamptz 可空、revoked_reason text 可空 | 管理绝对与空闲到期、最近刷新和会话撤销；UNIQUE(owner_id,id)，时间与撤销状态有 CHECK。 |
 | refresh_tokens（刷新令牌表） | id uuid PK、owner_id uuid、session_id uuid、parent_id uuid 可空、token_hash text、created_at timestamptz、expires_at timestamptz、consumed_at timestamptz 可空 | 摘要全局唯一，复合外键约束同用户同会话的轮换链，每个会话最多一个未使用令牌。 |
-| spaces（知识空间表） | id uuid PK、owner_id uuid、name text、name_key text、description text 默认空、sort_order integer 默认 0 | UNIQUE(owner_id,name_key)。 |
-| categories（目录分类表） | id uuid PK、owner_id uuid、space_id uuid、parent_id uuid 可空、name text、name_key text、sort_order integer 默认 0 | 父分类必须同所有者同空间，使用复合外键。根分类与同父分类分别建立唯一索引。禁止自引用，移动事务检查循环。 |
-| contents（记录主表） | id uuid PK、owner_id uuid、create_request_id uuid、create_request_hash text、title text 默认空、content_type text 可空、space_id uuid 可空、category_id uuid 可空、learning_state text 可空、lifecycle_status text 默认 active、version bigint 默认 1、deleted_at timestamptz 可空 | lifecycle_status 仅 active/archived，version 大于 0；内容类型使用稳定代码校验；learning_state 为已取消能力的遗留字段。category_id 有值时 space_id 必填，且复合外键保证分类属于该空间。 |
+| folders（文件夹表） | id uuid PK、owner_id uuid、parent_id uuid 可空、name text、name_key text、description text 默认空、sort_order integer 默认 0 | 所有者与父级复合外键，同级规范名唯一，禁止自引用与循环。 |
+| contents（记录主表） | id uuid PK、owner_id uuid、create_request_id uuid、create_request_hash text、title text 默认空、content_type text 可空、folder_id uuid 可空、learning_state text 可空、lifecycle_status text 默认 active、version bigint 默认 1、deleted_at timestamptz 可空 | lifecycle_status 仅 active/archived，version 大于 0；内容类型使用稳定代码校验；learning_state 为已取消能力的遗留字段。文件夹必须属于同一账号。 |
 | content_bodies（记录正文表） | content_id uuid PK、owner_id uuid、body_json jsonb、plain_text text、schema_version integer 默认 1、updated_at timestamptz | 与内容一对一，删除内容时级联删除。JSON 顶层为 object 且 type=doc；节点白名单、非空正文和导出支持情况在服务端校验。plain_text 从 JSON 同步生成。 |
 | note_revisions（历史快照） | owner_id uuid、content_id uuid、version bigint、title text、body_json jsonb、created_at timestamptz | PK(content_id,version)，关联同账号笔记，永久删除级联。content_bodies.history_start 和 history_due 记录周期起点和下一次到期时间。 |
 | tags（标签表） | id uuid PK、owner_id uuid、name text、name_key text、color text、create_request_id uuid 可空 | 规范化名称与首次请求编号分别在账号内唯一。 |
@@ -78,7 +76,7 @@ erDiagram
 | content_relations（记录关系表） | id uuid PK、owner_id uuid、from_content_id uuid、to_content_id uuid、relation_type text、note text 默认空 | 禁止自关联，关系类型 CHECK。related_to 对称关系将较小 UUID 作为 from，唯一约束阻止反向重复。其他有向关系保留方向。 |
 | content_sources（记录来源引用表） | id uuid PK、owner_id uuid、content_id uuid、source_version_id uuid、normalized_document_id uuid 可空 | 引用原始来源版本与可选解析结果；原始元数据保存在 sources/source_versions。 |
 
-分类外键目标增加 UNIQUE(owner_id,space_id,id)，父分类外键 (owner_id,space_id,parent_id) 引用该键。内容的 (owner_id,space_id,category_id) 同样引用它。使用默认 MATCH SIMPLE 允许无分类；CHECK 保证有分类时空间非空。跨行的循环、内容正文存在性通过受控事务保证，不用跨表 CHECK。
+父文件夹 (owner_id,parent_id) 和笔记位置 (owner_id,folder_id) 均引用 folders(owner_id,id)，顶层文件夹的 parent_id 和未归类笔记的 folder_id 为空。
 
 ## 5. 导入与附件表
 
@@ -99,8 +97,8 @@ erDiagram
 | --- | --- |
 | 全部记录 | contents(owner_id,updated_at DESC,id DESC) WHERE deleted_at IS NULL，游标分页使用时间与 ID |
 | 回收站 | contents(owner_id,deleted_at DESC,id DESC) WHERE deleted_at IS NOT NULL |
-| 目录浏览 | contents(owner_id,space_id,category_id,updated_at DESC,id DESC) WHERE deleted_at IS NULL |
-| 分类树 | 已有根/同父名称唯一索引覆盖 owner_id、space_id 及 parent_id 的前缀查询；按 sort_order、id 的专用索引为候选，尚未建立 |
+| 目录浏览 | contents(owner_id,folder_id,updated_at DESC,id DESC) WHERE deleted_at IS NULL |
+| 文件夹树 | folders(owner_id,parent_id,sort_order,id) |
 | 标签筛选 | 已有 content_tags(owner_id,tag_id) 与 (owner_id,content_id)；PK(content_id,tag_id) 支持按记录查标签。三列覆盖索引尚未建立 |
 | 反向关联 | content_relations(owner_id,to_content_id)，正向唯一索引覆盖 from 前缀 |
 | 来源与附件 | content_sources(owner_id,content_id)，content_attachments(owner_id,attachment_id) |
@@ -119,12 +117,12 @@ erDiagram
 - 保存携带 expected_version，原子更新条件包含 owner_id、id、version 和 deleted_at IS NULL，同时 version 加一。未命中区分无权访问、已删除和版本冲突，不可见、已删除或不存在的记录返回 404；仅对当前用户有权访问的版本冲突返回 409，并保留客户端修改。
 - 更新正文与 plain_text、替换标签、调整位置均在同一事务；正文单独更新也必须递增 contents.version。SQLAlchemy ORM 版本检测不覆盖所有批量 SQL，批量操作必须显式带版本条件。
 - 单次事务短小，外部文件处理和网络调用放在事务之外。重试只针对可重试错误，唯一性和乐观锁仍在数据库检查。
-- 分类移动事务检查同空间父节点、环路和目标唯一性；并发移动按空间加事务级锁，重新读取树后校验。
-- 删除非空空间/分类默认阻止，用户先迁移或处理内容与子级。清空位置属于独立整理操作，同事务递增受影响记录版本；不能把确认删除解释为自动清空归属或级联删除正文。
+- 文件夹移动事务检查同账号父节点、环路和目标唯一性；并发移动按账号加事务级锁，重新读取树后校验。
+- 删除非空文件夹默认阻止，用户先迁移或处理内容与子级。清空位置属于独立整理操作，同事务递增受影响记录版本；不能把确认删除解释为自动清空归属或级联删除正文。
 
-### 目录管理待实现变更
+### 文件夹图标与排序
 
-Space、Category 复用现有表，模型与迁移 a2f7e9c4b610 已定义以下字段；实际应用数据库迁移状态见现行数据库设计。
+Folder 与迁移 b71ef213ae04 定义以下字段；实际应用数据库迁移状态见现行数据库设计。
 
 | 字段 | 类型 | 可空 | 备注 |
 | --- | --- | --- | --- |
@@ -134,15 +132,15 @@ Space、Category 复用现有表，模型与迁移 a2f7e9c4b610 已定义以下�
 | create_request_id | uuid | 是 | 新建幂等请求 ID；存量记录可为空 |
 | create_request_hash | text | 是 | 原始创建载荷摘要；存量记录可为空 |
 
-两表分别增加 UNIQUE(owner_id,create_request_id)，新建时请求 ID 与摘要同时填写并保持不变。增加 CHECK 保证两字段同时为空或同时有值；图标字段组合按 icon_kind 约束，图片以 (owner_id,icon_attachment_id) 复合外键引用 attachments(owner_id,id)，ON DELETE RESTRICT。关联时校验附件状态及媒体类型，替换图标仅解除旧引用。
+文件夹表增加 UNIQUE(owner_id,create_request_id)，新建时请求 ID 与摘要同时填写并保持不变。增加 CHECK 保证两字段同时为空或同时有值；图标字段组合按 icon_kind 约束，图片以 (owner_id,icon_attachment_id) 复合外键引用 attachments(owner_id,id)，ON DELETE RESTRICT。关联时校验附件状态及媒体类型，替换图标仅解除旧引用。
 
-空间按 (owner_id,sort_order,id)、分类按 (owner_id,space_id,parent_id,sort_order,id) 查询；模型已增加对应排序索引及两表的 (owner_id,icon_attachment_id) 外键查询索引。空间结构写入以所有者级事务锁协调，分类结构写入按空间加锁，涉及空间删除同时遵守目录锁顺序（所有者 → 空间）；记录归属、分类及附件引用事务遵守统一锁协议。排序锁内重读当前数据、校验版本和顺序，再更新受影响节点。
+文件夹按 (owner_id,parent_id,sort_order,id) 查询，同时索引 (owner_id,icon_attachment_id)。在账号锁内校验修改时间和目标同级顺序，移动时重排受影响的同级节点。
 
 ## 8. 删除、恢复与文件一致性
 
 软删除设置 `deleted_at` 并更新版本。回收站单独查询已删除记录，普通搜索、关联预览和附件入口均过滤这些记录。接入 Site 后，已发布记录移入回收站时须同时撤回发布。从回收站恢复只恢复私人访问。所有者须重新发布才能再次公开。
 
-恢复时保留仍有效的位置；位置已清除则保留无归属。永久删除内容级联清理正文、标签连接、来源与关系，保留其他内容。用户账号删除使用 RESTRICT，不提供隐式批量删库。空间、分类外键使用 RESTRICT，确认内容和子级已由用户另行处理后再删除。
+恢复时保留仍有效的位置；位置已清除则保留无归属。永久删除内容级联清理正文、标签连接、来源与关系，保留其他内容。用户账号删除使用 RESTRICT，不提供隐式批量删库。文件夹外键使用 RESTRICT，确认内容和子级已由用户另行处理后再删除。
 
 导入批次和项仍在历史中时，content_id 由清理事务先置空；不级联删除整个批次。会话原文删除范围必须随导入删除流程明确确认。附件连接随内容清理，原始导入附件可能仍被导入项引用，只有无引用的附件才能回收。
 
@@ -165,7 +163,7 @@ Space、Category 复用现有表，模型与迁移 a2f7e9c4b610 已定义以下�
 实施前验证清单：
 
 - 空库升级、重复部署、已有数据升级与恢复演练。
-- 无归属记录正常保存与搜索，分类跨空间或跨所有者引用被拒绝。
+- 无归属记录正常保存与搜索，文件夹跨所有者引用被拒绝。
 - 两个客户端同时保存只有一个版本成功，失败客户端修改可找回。
 - 重复标签与关系、目录环路和导入重试不会产生脏数据。
 - 正文、标签任一步失败都回滚；软删除记录不泄漏，恢复与永久删除符合规则。
@@ -194,10 +192,8 @@ erDiagram
     users ||--o{ sessions : authenticates
     sessions ||--o{ refresh_tokens : rotates
     refresh_tokens o|--o| refresh_tokens : predecessor
-    spaces ||--o{ categories : contains
-    categories o|--o{ categories : parent
-    spaces o|--o{ contents : location
-    categories o|--o{ contents : category
+    folders o|--o{ folders : parent
+    folders o|--o{ contents : location
     contents ||--|| content_bodies : body
     contents ||--o{ content_tags : tagged
     tags ||--o{ content_tags : labels
@@ -209,9 +205,8 @@ erDiagram
     users { uuid id PK string username string password_hash }
     sessions { uuid id PK uuid owner_id FK timestamptz expires_at timestamptz idle_expires_at timestamptz revoked_at }
     refresh_tokens { uuid id PK uuid session_id FK uuid parent_id FK text token_hash timestamptz consumed_at }
-    spaces { uuid id PK uuid owner_id FK string name_key }
-    categories { uuid id PK uuid owner_id FK uuid space_id FK uuid parent_id FK string name_key }
-    contents { uuid id PK uuid owner_id FK uuid space_id FK uuid category_id FK string title string lifecycle_status bigint version timestamptz deleted_at }
+    folders { uuid id PK uuid owner_id FK uuid parent_id FK string name_key }
+    contents { uuid id PK uuid owner_id FK uuid folder_id FK string title string lifecycle_status bigint version timestamptz deleted_at }
     content_bodies { uuid content_id PK,FK uuid owner_id FK jsonb body_json text plain_text }
     tags { uuid id PK uuid owner_id FK string name_key }
     content_tags { uuid content_id PK,FK uuid tag_id PK,FK uuid owner_id FK }
@@ -283,27 +278,16 @@ erDiagram
 | expires_at | timestamptz | 否 | 无 | 令牌到期时间 |
 | consumed_at | timestamptz | 是 | 无 | 使用时间 |
 
-### spaces｜知识空间表
+### folders｜文件夹表
 
 | 字段 | 类型 | 可空 | 默认值 | 备注 |
 | --- | --- | --- | --- | --- |
-| id | uuid PK | 否 | 服务端生成 | 空间ID |
+| id | uuid PK | 否 | 服务端生成 | 文件夹ID |
+| parent_id | uuid | 是 | 无 | 上级文件夹ID |
 | owner_id | uuid FK | 否 | 无 | 所有者ID |
 | name | text | 否 | 无 | 名称 |
 | name_key | text | 否 | 无 | 规范化名称 |
 | description | text | 否 | 空字符串 | 简介 |
-| sort_order | integer | 否 | 0 | 排序值 |
-
-### categories｜目录分类表
-
-| 字段 | 类型 | 可空 | 默认值 | 备注 |
-| --- | --- | --- | --- | --- |
-| id | uuid PK | 否 | 服务端生成 | 分类ID |
-| owner_id | uuid FK | 否 | 无 | 所有者ID |
-| space_id | uuid | 否 | 无 | 空间ID |
-| parent_id | uuid | 是 | 无 | 上级分类ID |
-| name | text | 否 | 无 | 名称 |
-| name_key | text | 否 | 无 | 规范化名称 |
 | sort_order | integer | 否 | 0 | 排序值 |
 
 ### contents｜记录主表
@@ -316,8 +300,7 @@ erDiagram
 | create_request_hash | text | 否 | 无 | 新建请求摘要 |
 | title | text | 否 | 空字符串 | 标题 |
 | content_type | text | 是 | 无 | 内容类型 |
-| space_id | uuid | 是 | 无 | 空间ID |
-| category_id | uuid | 是 | 无 | 分类ID |
+| folder_id | uuid | 是 | 无 | 文件夹ID |
 | learning_state | text | 是 | 无 | 学习状态 |
 | lifecycle_status | text | 否 | active | 生命周期状态 |
 | version | bigint | 否 | 1 | 并发版本号 |
@@ -460,8 +443,8 @@ erDiagram
 | 约束 | 规则 | 删除行为 |
 | --- | --- | --- |
 | fk_业务表_owner | owner_id 引用 users.id | RESTRICT |
-| fk_categories_space / parent | 同所有者，父节点同空间 | RESTRICT，树移动和删除先显式处理引用 |
-| fk_contents_space / category | 分类非空则空间非空，分类必须属于该空间 | RESTRICT，非空位置阻止直接删除。用户先显式迁移或处理记录及子分类，归属修改递增记录版本，位置清空后再允许删除 |
+| 文件夹父级 | 同一所有者 | RESTRICT，禁止删除含子文件夹的节点 |
+| fk_contents_folder | 同一所有者 | RESTRICT，正常及回收站记录都会阻止删除 |
 | fk_content_bodies_content | 同所有者一对一 | CASCADE，事务保证每条内容同时有正文 |
 | fk_content_tags_content / tag | 两端同所有者，PK(content_id,tag_id) | CASCADE |
 | fk_content_relations_from / to | 两端同所有者，禁止自己关联 | CASCADE，保留另一端内容 |
@@ -473,11 +456,11 @@ erDiagram
 | fk_conversation_messages_conversation | 同所有者，有序消息 | CASCADE |
 | fk_content_attachments_content / attachment | 同所有者，PK(content_id,attachment_id,role) | CASCADE |
 
-UNIQUE(owner_id,id) 支持同所有者复合外键。users 的 username 以 lower(username) 唯一索引实现；spaces、tags 使用 UNIQUE(owner_id,name_key)。categories 根节点用 UNIQUE(owner_id,space_id,name_key) WHERE parent_id IS NULL，非根节点用 UNIQUE(owner_id,space_id,parent_id,name_key) WHERE parent_id IS NOT NULL。
+UNIQUE(owner_id,id) 支持同所有者复合外键。users 的 username 以 lower(username) 唯一索引实现；tags 使用 UNIQUE(owner_id,name_key)。folders 根节点用 UNIQUE(owner_id,name_key) WHERE parent_id IS NULL，非根节点用 UNIQUE(owner_id,parent_id,name_key) WHERE parent_id IS NOT NULL。
 
 content_relations 唯一键为 (owner_id,from_content_id,to_content_id,relation_type)。related_to 关系以 UUID 固定大小排序，并增加 CHECK 保证规范方向。name_key 的 Unicode 规范化和大小写处理由接口统一实现，具体用户可见重名策略仍待评审。
 
-CHECK 覆盖 version/schema_version 大于零、byte_size/sequence/attempt_count 非负、分类与空间非空关系、JSONB 顶层结构和受控状态。ContentType 使用稳定值 knowledge/experience/memory_note/thought。现有学习状态检查值为遗留结构，后续迁移清理。消息 role 保留平台原值，未知角色不伪装成 user；正文 JSON 需版本化解析。
+CHECK 覆盖 version/schema_version 大于零、byte_size/sequence/attempt_count 非负、文件夹禁止自引用、JSONB 顶层结构和受控状态。ContentType 使用稳定值 knowledge/experience/memory_note/thought。现有学习状态检查值为遗留结构，后续迁移清理。消息 role 保留平台原值，未知角色不伪装成 user；正文 JSON 需版本化解析。
 
 ## 15. 状态流转
 
@@ -548,7 +531,7 @@ V1.0 业务接口已统一定义在 [API 契约](API.md)，请求、响应与权
 
 | 组 | 表 | 交付 |
 | --- | --- | --- |
-| A 基础记录 | users、sessions、refresh_tokens、spaces、categories、contents、content_bodies、tags、content_tags、content_sources | 登录、保存、目录标签、搜索、回收站 |
+| A 基础记录 | users、sessions、refresh_tokens、folders、contents、content_bodies、tags、content_tags、content_sources | 登录、保存、目录标签、搜索、回收站 |
 | B 人工关系 | content_relations | 原文链接和基础关系 |
 | C 导入与文件 | attachments、content_attachments、import_jobs、import_items、conversations、conversation_messages | 文件导入、AI 对话原文和附件 |
 
@@ -559,10 +542,9 @@ V1.0 业务接口已统一定义在 [API 契约](API.md)，请求、响应与权
 - contents 已有 UNIQUE(owner_id,create_request_id)。幂等创建遇唯一冲突须回滚失败事务，再读取同请求结果并验证摘要，不能在已失败事务内继续查询。
 - JSON 检查使用 COALESCE(body_json ->> 'type', '') = 'doc'，同时检查 jsonb_typeof(body_json) = 'object'。避免缺少 type 时 CHECK 结果为 NULL 而通过。
 - 正文一对一外键只能保证最多一份，不能单独保证每条记录必有正文；创建事务和写入口测试需保证这一点。
-- categories 除父分类复合外键，还需独立 (owner_id,space_id) 外键指向 spaces。parent_id 为空时复合父外键不会检查空间有效性。
 - 查询索引按执行计划核验。记录主键作为 content_bodies.content_id 已覆盖内容关联查询，避免重复索引。复合外键索引与主键是否重复按最左列前缀判断。
 - processing 租约与 token 必须同时设置；结束状态清空租约和 token。恢复任务重新领取后，旧处理进程因 token 变化无法写入。
-- 目录删除与归属写入按同一空间锁协议串行协调，锁后重新校验目录。无位置写入不需要空间锁。批量锁按稳定空间 ID 顺序取得。
+- 文件夹删除与归属写入通过账号锁串行协调，锁后重新校验目标。
 - 账号未授权和不存在统一返回不可访问结果；仅对有权查看的记录返回版本冲突详情。
 
 ### 尚未证明的部分

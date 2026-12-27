@@ -224,8 +224,7 @@ def save(db: Session, owner: UUID, clip: ConversationClip) -> ClipResult:
                 title=clip.title.strip(),
                 body=Document(content=blocks),
                 tag_ids=tag_ids(db, owner, clip.tags),
-                space_id=clip.space_id,
-                category_id=clip.category_id,
+                folder_id=clip.folder_id,
             ),
             commit=False,
         )

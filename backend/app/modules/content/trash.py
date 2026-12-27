@@ -107,10 +107,7 @@ def restore(
                     col(Content.deleted_at).is_(None),
                 )
             ).first()
-            if parent is None or (parent.space_id, parent.category_id) != (
-                note.space_id,
-                note.category_id,
-            ):
+            if parent is None or parent.folder_id != note.folder_id:
                 note.parent_note_id = None
                 note.location_version += 1
                 changed = True

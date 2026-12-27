@@ -24,7 +24,7 @@ def test_openapi_contract_valid_and_export_in_sync():
         for method, operation in path.items()
         if method in {"get", "post", "patch", "put", "delete"}
     ]
-    assert len(operations) == 99
+    assert len(operations) == 93
     implemented = set()
     assert {
         op["operationId"]
@@ -80,7 +80,7 @@ def test_patch_requires_version_and_actual_change():
     }
 
 
-def test_duplicate_tags_and_category_without_space_rejected():
+def test_duplicate_tags_and_obsolete_location_rejected():
     tag = uuid4()
     with pytest.raises(ValidationError):
         ContentCreate(request_id=uuid4(), tag_ids=[tag, tag])
@@ -228,39 +228,25 @@ def test_upload_and_async_jobs_have_transport_specific_responses():
 def test_organization_patch_preserves_omitted_values_and_allows_explicit_root():
     from datetime import UTC, datetime
 
-    from app.modules.organization.schemas import CategoryPatch, SpacePatch, TagPatch
+    from app.modules.organization.schemas import FolderPatch, TagPatch
 
     stamp = datetime.now(UTC)
-    patch = SpacePatch(expected_updated_at=stamp, description="changed")
+    patch = FolderPatch(expected_updated_at=stamp, description="changed")
     assert patch.model_dump(exclude_unset=True) == {
         "expected_updated_at": stamp,
         "description": "changed",
     }
-    category = CategoryPatch(
+    folder = FolderPatch(
         expected_updated_at=stamp, parent_id=None, expected_target_order=[]
     )
-    assert category.model_dump(exclude_unset=True)["parent_id"] is None
-    assert "name" not in category.model_fields_set
+    assert folder.model_dump(exclude_unset=True)["parent_id"] is None
+    assert "name" not in folder.model_fields_set
     with pytest.raises(ValidationError):
-        SpacePatch(expected_updated_at=stamp)
+        FolderPatch(expected_updated_at=stamp)
     with pytest.raises(ValidationError):
         TagPatch(expected_updated_at=stamp, name="   ")
     with pytest.raises(ValidationError):
-        SpacePatch.model_validate({"expected_updated_at": stamp, "description": None})
-
-
-def test_reordering_checks_a_complete_original_collection():
-    from app.modules.organization.schemas import OrderRequest
-
-    first, second = (uuid4(), uuid4())
-    request = OrderRequest(expected_order=[first, second], ordered_ids=[second, first])
-    assert request.ordered_ids == [second, first]
-    for payload in (
-        {"expected_order": [first, second], "ordered_ids": [second]},
-        {"expected_order": [first, first], "ordered_ids": [first, first]},
-    ):
-        with pytest.raises(ValidationError):
-            OrderRequest.model_validate(payload)
+        FolderPatch.model_validate({"expected_updated_at": stamp, "description": None})
 
 
 def test_preview_is_read_only_and_mutations_require_publication_revision():

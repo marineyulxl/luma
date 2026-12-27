@@ -36,8 +36,8 @@ def test_note_image_reference_is_private_and_retained_for_history(
     assert saved.status_code == 201, saved.text
     note = saved.json()
     assert note["attachment_ids"] == [attachment_id]
-    space = client.post(
-        "/api/v1/spaces",
+    root_folder = client.post(
+        "/api/v1/folders",
         headers=superuser_token_headers,
         json={"name": str(uuid4()), "request_id": str(uuid4())},
     ).json()
@@ -45,8 +45,7 @@ def test_note_image_reference_is_private_and_retained_for_history(
         f"/api/v1/contents/{note['id']}/location",
         headers=superuser_token_headers,
         json={
-            "space_id": space["id"],
-            "category_id": None,
+            "folder_id": root_folder["id"],
             "parent_note_id": None,
             "expected_location_version": note["location_version"],
         },
@@ -55,7 +54,11 @@ def test_note_image_reference_is_private_and_retained_for_history(
     reopened = client.get(
         f"/api/v1/contents/{note['id']}", headers=superuser_token_headers
     )
-    assert reopened.json() == {**note, "space_id": space["id"], "location_version": 2}
+    assert reopened.json() == {
+        **note,
+        "folder_id": root_folder["id"],
+        "location_version": 2,
+    }
     attachment_url = f"/api/v1/attachments/{attachment_id}"
     assert (
         client.delete(attachment_url, headers=superuser_token_headers).status_code
@@ -117,18 +120,18 @@ def test_save_reopen(client, superuser_token_headers, normal_user_token_headers)
 def test_directory_scope(client, superuser_token_headers, normal_user_token_headers):
     h = superuser_token_headers
 
-    def space():
+    def make_folder():
         return client.post(
-            "/api/v1/spaces",
+            "/api/v1/folders",
             headers=h,
             json={"request_id": str(uuid4()), "name": str(uuid4())},
         ).json()["id"]
 
-    sid = space()
+    sid = make_folder()
     cid = client.post(
-        f"/api/v1/spaces/{sid}/categories",
+        "/api/v1/folders",
         headers=h,
-        json={"request_id": str(uuid4()), "name": str(uuid4())},
+        json={"parent_id": sid, "request_id": str(uuid4()), "name": str(uuid4())},
     ).json()["id"]
     body = {
         "type": "doc",
@@ -164,13 +167,12 @@ def test_directory_scope(client, superuser_token_headers, normal_user_token_head
         "request_id": str(uuid4()),
         "title": "Title",
         "body": body,
-        "space_id": sid,
-        "category_id": cid,
+        "folder_id": cid,
     }
     saved = client.post("/api/v1/contents", headers=h, json=payload)
     assert saved.status_code == 201, saved.text
     note = saved.json()
-    assert note["body"] == body and note["category_id"] == cid
+    assert note["body"] == body and note["folder_id"] == cid
     assert (
         client.post("/api/v1/contents", headers=h, json=payload).json()["id"]
         == note["id"]
@@ -179,13 +181,13 @@ def test_directory_scope(client, superuser_token_headers, normal_user_token_head
     assert note["id"] in [
         n["id"]
         for n in client.get(
-            "/api/v1/contents", headers=h, params={"space_id": sid, "category_id": cid}
+            "/api/v1/contents", headers=h, params={"folder_id": cid}
         ).json()["items"]
     ]
     assert note["id"] not in [
         n["id"]
         for n in client.get(
-            "/api/v1/contents", headers=h, params={"space_id": sid}
+            "/api/v1/contents", headers=h, params={"folder_id": sid}
         ).json()["items"]
     ]
     assert (
@@ -194,8 +196,8 @@ def test_directory_scope(client, superuser_token_headers, normal_user_token_head
         ).status_code
         == 404
     )
-    payload.update(request_id=str(uuid4()), space_id=space())
-    assert client.post("/api/v1/contents", headers=h, json=payload).status_code == 422
+    payload.update(request_id=str(uuid4()), folder_id=str(uuid4()))
+    assert client.post("/api/v1/contents", headers=h, json=payload).status_code == 404
 
 
 def test_list_only_reads_summary(client, superuser_token_headers, database_engine):

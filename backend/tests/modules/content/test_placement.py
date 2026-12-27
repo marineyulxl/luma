@@ -3,8 +3,8 @@ from uuid import uuid4
 BASE = "/api/v1/contents"
 
 
-def location(space=None, category=None, parent=None):
-    return {"space_id": space, "category_id": category, "parent_note_id": parent}
+def location(folder=None, parent=None):
+    return {"folder_id": folder, "parent_note_id": parent}
 
 
 def create(client, headers, **fields):
@@ -14,9 +14,9 @@ def create(client, headers, **fields):
     return response.json()
 
 
-def space(client, headers):
+def make_folder(client, headers):
     return client.post(
-        "/api/v1/spaces",
+        "/api/v1/folders",
         headers=headers,
         json={"request_id": str(uuid4()), "name": str(uuid4())},
     ).json()["id"]
@@ -34,18 +34,18 @@ def test_subtree_move_is_atomic_and_independent_of_text(
     client, superuser_token_headers
 ):
     h = superuser_token_headers
-    a, b = space(client, h), space(client, h)
-    category = client.post(
-        f"/api/v1/spaces/{a}/categories",
+    a, b = make_folder(client, h), make_folder(client, h)
+    nested = client.post(
+        "/api/v1/folders",
         headers=h,
-        json={"request_id": str(uuid4()), "name": "分类"},
+        json={"parent_id": a, "request_id": str(uuid4()), "name": "分类"},
     ).json()["id"]
-    root = create(client, h, **location(a, category))
-    parent = create(client, h, **location(a, category, root["id"]))
+    root = create(client, h, **location(nested))
+    parent = create(client, h, **location(nested, root["id"]))
     child = create(
         client,
         h,
-        **location(a, category, parent["id"]),
+        **location(nested, parent["id"]),
         body={
             "type": "doc",
             "content": [
@@ -63,19 +63,17 @@ def test_subtree_move_is_atomic_and_independent_of_text(
             for item in client.get(BASE, headers=h, params=params).json()["items"]
         }
 
-    assert listing(space_id=a, category_id=category) == {root["id"]}
+    assert listing(folder_id=nested) == {root["id"]}
     for dest in [root, parent, child]:
-        assert (
-            move(client, h, root, location(a, category, dest["id"])).status_code == 422
-        )
-    assert move(client, h, root, location(b, category)).status_code == 422
-    assert move(client, h, root, location(b, None, parent["id"])).status_code == 409
+        assert move(client, h, root, location(nested, dest["id"])).status_code == 422
+    assert move(client, h, root, location(b, parent=root["id"])).status_code == 409
+    assert move(client, h, root, location(b, parent["id"])).status_code == 409
     assert read(root) == root
     assert move(client, h, parent, location(b)).status_code == 200
-    assert listing(space_id=b) == {parent["id"]}
+    assert listing(folder_id=b) == {parent["id"]}
     assert read(child) == {
         **child,
-        **location(b, None, parent["id"]),
+        **location(b, parent["id"]),
         "location_version": 2,
     }
     assert move(client, h, child, location()).status_code == 409
@@ -86,19 +84,18 @@ def test_subtree_move_is_atomic_and_independent_of_text(
         "body": child["body"],
     }
     edited = client.patch(f"{BASE}/{child['id']}", headers=h, json=payload).json()
-    assert edited["version"] == 2 and edited["space_id"] == b
+    assert edited["version"] == 2 and edited["folder_id"] == b
     assert move(client, h, read(parent), location()).status_code == 200
     assert {parent["id"], child["id"]} <= listing(unassigned=True)
-    assert read(child) == {**edited, "space_id": None, "location_version": 3}
+    assert read(child) == {**edited, "folder_id": None, "location_version": 3}
     assert (
-        move(client, h, read(parent), location(a, category, root["id"])).status_code
-        == 200
+        move(client, h, read(parent), location(nested, root["id"])).status_code == 200
     )
-    assert read(child)["category_id"] == category
+    assert read(child)["folder_id"] == nested
     assert child["id"] not in listing(unassigned=True)
     assert (
         client.get(
-            BASE, headers=h, params={"unassigned": True, "space_id": b}
+            BASE, headers=h, params={"unassigned": True, "folder_id": b}
         ).status_code
         == 422
     )
@@ -108,13 +105,15 @@ def test_placement_is_private_and_idempotent(
     client, superuser_token_headers, normal_user_token_headers
 ):
     h, other = superuser_token_headers, normal_user_token_headers
-    a = space(client, h)
-    folder = create(client, h, space_id=a)
+    a = make_folder(client, h)
+    folder = create(client, h, folder_id=a)
     foreign = create(client, other)
     payload = {"request_id": str(uuid4()), "title": "重复提交"}
     note = create(client, h, **payload)
     assert move(client, other, note, location()).status_code == 404
-    assert move(client, h, note, location(space(client, other))).status_code == 404
+    assert (
+        move(client, h, note, location(make_folder(client, other))).status_code == 404
+    )
     assert move(client, h, note, location(parent=foreign["id"])).status_code == 404
     assert (
         client.post(
@@ -128,7 +127,7 @@ def test_placement_is_private_and_idempotent(
         ).status_code
         == 404
     )
-    target = location(a, None, folder["id"])
+    target = location(a, folder["id"])
     assert move(client, h, note, target).status_code == 200
     assert create(client, h, **payload) == {**note, **target, "location_version": 2}
     assert client.post(BASE, headers=h, json={**payload, **target}).status_code == 409
@@ -145,10 +144,10 @@ def test_placement_is_private_and_idempotent(
 
 def test_nested_notes_in_all_records_and_time_sort(client, superuser_token_headers):
     h = superuser_token_headers
-    sid = space(client, h)
+    sid = make_folder(client, h)
     prefix = str(uuid4())
-    root = create(client, h, title=prefix + " A", space_id=sid)
-    child = create(client, h, title=prefix + " B", **location(sid, None, root["id"]))
+    root = create(client, h, title=prefix + " A", folder_id=sid)
+    child = create(client, h, title=prefix + " B", **location(sid, root["id"]))
     loose = create(client, h, title=prefix + " C")
 
     def page(**filters):
