@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { ExtensionConnection } from "@/components/ExtensionConnection"
 import { EditorHeaderContext } from "@/components/editor/EditorHeaderSlot"
 import {
   NoteCount,
@@ -69,7 +70,13 @@ function Layout() {
         {t("note.loading")}
       </div>
     )
-  return <Studio key={user.id} owner={user.id} />
+  return (
+    <Studio
+      key={user.id}
+      owner={user.id}
+      account={user.username ?? user.email ?? user.id}
+    />
+  )
 }
 
 function usePaneWidth(key: string, initial: number, min: number, max: number) {
@@ -95,7 +102,7 @@ function usePaneWidth(key: string, initial: number, min: number, max: number) {
   return { value, min, max, onChange: setValue, reset: () => setValue(initial) }
 }
 
-function Studio({ owner }: { owner: string }) {
+function Studio({ owner, account }: { owner: string; account: string }) {
   const { t } = useTranslation()
   const [searchOpen, setSearchOpen] = useState(false)
   const [focus, setFocus] = useState(false)
@@ -141,6 +148,7 @@ function Studio({ owner }: { owner: string }) {
         ownerId={owner}
         showNavigation={() => setFocus(false)}
       >
+        <ExtensionConnection owner={owner} account={account} />
         <AppSidebar onSearch={openSearch} />
         <NavDivider {...nav} label={t("workspace.resizeNav")} />
         <Workspace

@@ -1,4 +1,10 @@
 {
+  "extension": {
+    "connect": "Connect the Lingnao extension?",
+    "description": "Allow the extension to list folders and tags for {{account}} and privately save conversations you confirm. Keep this tab open. Reloading or closing it will disconnect the extension.",
+    "cancel": "Cancel",
+    "allow": "Connect"
+  },
   "brand": {
     "name": "Luma"
   },
