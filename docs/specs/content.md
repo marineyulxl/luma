@@ -106,14 +106,14 @@ Studio 使用 Tiptap Markdown 读写。每个 UTF-8 文件最多 2 MB，选择�
 - [x] P002 在 `backend/app/modules/content/` 和 Alembic 增加父笔记、位置版本、树查询与子树移动。
 - [x] P003 在 `frontend/studio/src/` 接入位置选择、未归类筛选、拖动与撤销、目录树及子笔记。
 - [x] P004 在 `backend/tests/modules/content/` 和 `frontend/studio/tests/` 验证迁移、权限、冲突和保存联动。
-- [x] P005 在 `frontend/studio/src/routes/_layout.tsx` 按入口控制布局，在 `frontend/studio/src/routes/_layout/records.tsx` 展示目录直属笔记，并验证导航、重开和移动。
+- [x] P005 在 `frontend/studio/src/layouts/StudioLayout.tsx` 按入口控制布局，在 `frontend/studio/src/pages/RecordsPage.tsx` 展示目录直属笔记，并验证导航、重开和移动。
 - [x] P006 将编辑器拆至 `frontend/studio/src/components/editor/NoteEditor.tsx`，验证按需加载、并行读取正文和同页复用，对比生产构建首次请求的脚本体积。
 - [x] P007 在 `frontend/studio/src/components/placement/NoteBranches.tsx` 与 `frontend/studio/src/components/editor/NoteEditor.tsx` 接入目录草稿行、名称同步和首次保存衔接，补充浏览器回归。
 - [x] P008 移除 `frontend/studio/src/components/editor/NoteEditor.tsx` 底部的子笔记区域，在 `frontend/studio/tests/note-save.spec.ts` 验证目录树和面包屑导航。
 
 - [x] P009 在 `frontend/studio/src/components/placement/TreeMenu.tsx` 统一笔记管理菜单和列表操作。
 - [x] P010 在 `backend/app/modules/content/trash.py` 实现按账号隔离的移入、列表、恢复和永久删除，验证版本与关联清理。
-- [x] P011 在 `frontend/studio/src/routes/_layout/trash.tsx` 提供回收站，验证保存衔接、删除确认和恢复。
+- [x] P011 在 `frontend/studio/src/pages/TrashPage.tsx` 提供回收站，验证保存衔接、删除确认和恢复。
 
 - [x] P012 在 `frontend/studio/src/components/placement/NoteBranches.tsx` 接入笔记行内重命名，在 `frontend/studio/tests/note-save.spec.ts` 验证保存与取消。
 
@@ -141,7 +141,7 @@ Studio 使用 Tiptap Markdown 读写。每个 UTF-8 文件最多 2 MB，选择�
 - [ ] 完成跨浏览器和真实移动设备回归。
 - [x] P020 在 `backend/app/modules/content/router.py` 和 `frontend/studio/src/components/NoteSearch.tsx` 接入正文检索与高亮，验证目录和键盘操作。
 - [x] P021 在 `backend/app/modules/ingestion/` 和 `frontend/studio/src/components/` 支持 Markdown 目录导入和单篇导出，验证重复和异常文件。
-- [x] P022 在 `frontend/studio/src/routes/_layout/n.$noteId.tsx` 注册已保存笔记路由，复用 `LazyNoteEditor.tsx` 加载编辑器，统一列表、目录、面包屑、正文链接和插件入口。沿用笔记详情接口与 UUID。
+- [x] P022 在 `frontend/studio/src/router.tsx` 注册已保存笔记路由，由 `pages/NotePage.tsx` 渲染详情，复用 `LazyNoteEditor.tsx` 加载编辑器，统一列表、目录、面包屑、正文链接和插件入口。沿用笔记详情接口与 UUID。
 - [x] H001 明确历史快照模型、接口、调度及去重方案，同步目标契约。
 - [x] H002 实现初始、周期、停笔及恢复快照和长期保留。
 - [x] H003 实现历史列表、预览及恢复，继承权限和并发检查。

@@ -1,29 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
-import {
-  createFileRoute,
-  Navigate,
-  notFound,
-  useLocation,
-} from "@tanstack/react-router"
+import { getRouteApi, Navigate, useLocation } from "@tanstack/react-router"
 import { isAxiosError } from "axios"
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
 import { ContentService } from "@/client"
-import {
-  LazyNoteEditor,
-  NoteLoadError,
-} from "@/components/editor/LazyNoteEditor"
+import { LazyNoteEditor } from "@/components/editor/LazyNoteEditor"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 
-export const Route = createFileRoute("/_layout/n/$noteId")({
-  component: SavedNote,
-  errorComponent: NoteLoadError,
-  beforeLoad: ({ params }) => {
-    if (!z.uuid().safeParse(params.noteId).success) throw notFound()
-  },
-})
+const Route = getRouteApi("/_layout/n/$noteId")
 
-function SavedNote() {
+export default function NotePage() {
   const { t } = useTranslation()
   const { ownerId } = usePlacement()
   const { noteId } = Route.useParams()

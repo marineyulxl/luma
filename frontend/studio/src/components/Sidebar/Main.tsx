@@ -1,4 +1,5 @@
 import {
+  type RegisteredRouter,
   Link as RouterLink,
   useRouterState,
   useSearch,
@@ -18,12 +19,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 
-import type { FileRouteTypes } from "@/routeTree.gen"
-
 export type Item = {
   icon: LucideIcon
   title: string
-  path: FileRouteTypes["to"]
+  path: keyof RegisteredRouter["routesByPath"]
 }
 
 interface MainProps {

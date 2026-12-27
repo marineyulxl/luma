@@ -37,6 +37,8 @@ prototypes/                   静态交互原型
 
 Studio 使用 React、Vite、Tailwind、shadcn/ui、TanStack Router/Query、React Hook Form 与 Zod。后端使用 FastAPI、Pydantic、SQLModel、PostgreSQL、psycopg 和 Alembic。Bun 和 uv 管理工作区与根目录锁文件。
 
+Studio 在 `frontend/studio/src/router.tsx` 用 TanStack Router 集中注册路由、校验参数并执行访问守卫。登录、找回密码和重置密码挂在根路由下，工作区页面共用无路径的 `_layout` 父路由和登录校验，管理页额外校验超级用户权限。布局和页面通过 `lazyRouteComponent` 按需加载，页面用 `getRouteApi` 读取类型化参数。
+
 开发时 Studio 和后端分别运行；Studio 生产构建输出到 backend/app/frontend，由 FastAPI 托管。Compose 配置保留在根目录。已用已有镜像挂载当前代码完成本机容器启动、迁移与健康检查；完整镜像重建因 Docker Hub 超时未完成，未完成生产部署验证。日常运行使用本机前后端和本机 PostgreSQL。启动见 [开发指南](../development/DEVELOPMENT.md)。
 
 ## 模型与实现范围

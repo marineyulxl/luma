@@ -1,21 +1,14 @@
-import { createFileRoute, Navigate, useLocation } from "@tanstack/react-router"
+import { getRouteApi, Navigate, useLocation } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import {
-  LazyNoteEditor,
-  NoteLoadError,
-} from "@/components/editor/LazyNoteEditor"
+import { LazyNoteEditor } from "@/components/editor/LazyNoteEditor"
 import useAuth from "@/hooks/useAuth"
 import { readLastStudioPage } from "@/lib/lastStudioPage"
-import { draftSearchSchema, noteLink } from "@/lib/noteNavigation"
+import { noteLink } from "@/lib/noteNavigation"
 
-export const Route = createFileRoute("/_layout/")({
-  component: NewNote,
-  errorComponent: NoteLoadError,
-  validateSearch: (search) => draftSearchSchema.parse(search),
-})
+const Route = getRouteApi("/_layout/")
 
-function NewNote() {
+export default function NewNotePage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const search = Route.useSearch()

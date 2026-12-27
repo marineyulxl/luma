@@ -50,7 +50,7 @@
 
 ### 前端
 
-沿用 Studio 的 TanStack Router、React Query、i18next 和 shadcn/ui。目录组件归入 frontend/studio/src/components/Sidebar/，目录浏览页面位于 `src/routes/_layout/f.$folderId.tsx`，复用已生成 API 客户端。
+沿用 Studio 的 TanStack Router、React Query、i18next 和 shadcn/ui。目录组件归入 frontend/studio/src/components/Sidebar/，目录浏览页面位于 `src/pages/FolderPage.tsx`，复用已生成 API 客户端。
 
 - 目录行左右各留 8px，展开箭头、标题与操作按钮共用一层背景。内容每级缩进 14px，最多五级，且不超过可用宽度的 30%。选中底色比悬停更明显，拖动时优先显示放置目标。
 - 「知识库」旁的「＋」直接新建顶层文件夹。文件夹行的「＋」提供「新建笔记」和「新建文件夹」。笔记行的「＋」直接新建子笔记。
@@ -61,7 +61,7 @@
 - 目录菜单新建笔记时预填该文件夹。侧栏主导航的「新建笔记」进入无归属编辑页。笔记保存和目录内记录列表见[笔记模块](content.md)。
 - 目录树使用服务端数据，获取完整文件夹分页后按 parent_id 组树并按 sort_order、id 排序。选中节点由路由确定。文件夹、父笔记的展开集合按账号保存在当前浏览器。刷新和关闭抽屉保留状态，存储不可用时退回内存。打开新笔记时展开路径，手动折叠后不因同一笔记保存或刷新而重新展开。
 - 编辑目录时点击「选择图标」打开贴近图标按钮的浮层，优先在按钮下方展示。浮层包含 Emoji Mart 表情选择、Lucide 内置图标及图片上传三个标签页。选中后关闭浮层，编辑界面保留预览，随目录一同保存。Emoji 数据和中英文面板文字随 Studio 打包。
-- 目录详情在 `frontend/studio/src/routes/_layout/f.$folderId.tsx` 展示当前图标、名称和新建笔记入口。按可用宽度排列直属子文件夹，无子文件夹时隐藏该区。下方复用 `NoteList` 分组展示直属笔记，空列表提示新建笔记的归属。点击记录进入编辑页。笔记的拖放、菜单移动和子笔记见[笔记规格](content.md)。
+- 目录详情在 `frontend/studio/src/pages/FolderPage.tsx` 展示当前图标、名称和新建笔记入口。按可用宽度排列直属子文件夹，无子文件夹时隐藏该区。下方复用 `NoteList` 分组展示直属笔记，空列表提示新建笔记的归属。点击记录进入编辑页。笔记的拖放、菜单移动和子笔记见[笔记规格](content.md)。
 - 目录拖动与笔记复用指针手势。拖到行上、下边缘表示插到前、后，拖到其他文件夹行中心时移到其下末尾。触屏可从图标起拖，长按名称仍打开菜单。禁止放到自身、后代、笔记或其他账号的文件夹，Esc 取消。移动成功展开目标路径并刷新目录，冲突提示并重新读取。
 - 拖动与菜单移动统一提交修改时间、目标同级顺序（排除当前节点）和插入位置。只改文件夹关系与受影响的排序，内部笔记无需改写。
 - 加载、空目录、失败、名称冲突、并发冲突均有可见反馈；新建或修改成功后刷新对应查询缓存。
@@ -83,7 +83,7 @@
 
 - [x] T011 在 `frontend/studio/src/components/Sidebar/DirectoryTree.tsx` 分离新建和管理菜单，统一行内命名，接入文件夹移动。
 - [x] T012 在 `frontend/studio/src/components/placement/` 接入空目录删除和非空保护。
-- [x] T013 在 `frontend/studio/src/routes/_layout/f.$folderId.tsx` 更新目录浏览布局，修正 `frontend/studio/src/index.css` 深色主按钮前景色，在 `frontend/studio/tests/directory-editor.spec.ts` 补充浏览器回归。
+- [x] T013 在 `frontend/studio/src/pages/FolderPage.tsx` 更新目录浏览布局，修正 `frontend/studio/src/index.css` 深色主按钮前景色，在 `frontend/studio/tests/directory-editor.spec.ts` 补充浏览器回归。
 - [x] T014 在 `frontend/studio/src/components/placement/` 复用目录拖动与菜单移动逻辑，在 `frontend/studio/tests/directory-order.spec.ts` 验证排序、跨层、冲突、取消和展开记忆。
 - [x] T015 在 `frontend/studio/src/components/Sidebar/directoryKeyboard.ts` 实现目录快捷键，在 `frontend/studio/tests/directory-keyboard.spec.ts` 验证焦点和保存。
 - [x] T016 在 `backend/app/modules/organization/` 和 `frontend/studio/src/components/` 接入标签、颜色和筛选，验证归属和删除保护。
