@@ -1,16 +1,14 @@
 import { ChevronDown, FolderClosed, Pencil, Plus, X } from "lucide-react"
-import { useEffect, useState } from "react"
-import { type Folder, type Link, type Options, studio } from "../../lib/studio"
+import { useMemo, useState } from "react"
+import type { Folder, Options } from "../../lib/studio"
 
 export type FieldsValue = {
-  space_id: string | null
-  category_id: string | null
+  folder_id: string | null
   tags: string[]
   memo: string
 }
 export const empty: FieldsValue = {
-  space_id: null,
-  category_id: null,
+  folder_id: null,
   tags: [],
   memo: "",
 }
@@ -31,41 +29,22 @@ function paths(folders: Folder[]) {
 }
 
 export function Fields({
-  link,
   options,
   title,
   setTitle,
   value,
   onChange,
 }: {
-  link: Link
   options: Options
   title: string
   setTitle: (s: string) => void
   value: FieldsValue
   onChange: (next: FieldsValue) => void
 }) {
-  const [categories, setCategories] = useState<Folder[]>([])
-  const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
   const [tag, setTag] = useState("")
-  const { space_id, category_id, tags, memo } = value
-  useEffect(() => {
-    let active = true
-    setCategories([])
-    setFailed(false)
-    if (space_id)
-      void studio<Folder[]>(link, { kind: "categories", space: space_id })
-        .then((list) => {
-          if (active) setCategories(paths(list))
-        })
-        .catch(() => {
-          if (active) setFailed(true)
-        })
-    return () => {
-      active = false
-    }
-  }, [space_id, link])
+  const { folder_id, tags, memo } = value
+  const folders = useMemo(() => paths(options.folders), [options.folders])
   function add(name: string) {
     const text = name.trim()
     if (text && !tags.includes(text))
@@ -91,17 +70,16 @@ export function Fields({
         <span className="field">
           <FolderClosed size={17} />
           <select
-            value={space_id ?? ""}
+            value={folder_id ?? ""}
             onChange={(e) =>
               onChange({
                 ...value,
-                space_id: e.target.value || null,
-                category_id: null,
+                folder_id: e.target.value || null,
               })
             }
           >
-            <option value="">未归入空间</option>
-            {options.spaces.map((s) => (
+            <option value="">未归类</option>
+            {folders.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -110,28 +88,6 @@ export function Fields({
           <ChevronDown size={16} />
         </span>
       </label>
-      {categories.length > 0 && (
-        <label>
-          分类
-          <span className="field">
-            <select
-              value={category_id ?? ""}
-              onChange={(e) =>
-                onChange({ ...value, category_id: e.target.value || null })
-              }
-            >
-              <option value="">空间根目录</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={16} />
-          </span>
-        </label>
-      )}
-      {failed && <p role="alert">分类加载失败，请重新选择空间</p>}
       <section>
         <strong>标签</strong>
         <div className="tags">

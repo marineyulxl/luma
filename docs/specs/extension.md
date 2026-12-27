@@ -26,7 +26,7 @@
 | 第一次使用 | 「连接灵脑」和将要连接的 Studio 地址 | 在 Studio 登录并确认账号，返回原标签页后主动点「读取当前对话」。未连接前不读取聊天。插件不接收用户的登录密码 |
 | 平时使用 | 点击工具栏灵脑图标才进入收藏模式，默认不在网页放常驻悬浮按钮 | 在已连接、已授权的适配页面，原页勾选与右侧面板联动，默认选中所有已加载、角色明确且已结束的文字消息。无须先选目录、标签或确认 AI 授权 |
 | 核对范围 | 来源、可改的收藏标题、范围、角色与原文、选中条数 | 默认「全部对话」，可切换「最近一轮」。点「自选消息」保留现有选择，可勾选不连续的消息、单独保留回答或清空。「全选已加载的 N 条」只作用于当前预览快照 |
-| 留给下次 | 可选输入「下次想接着问什么？」 | 一句话即可，也可以留空。单独保存为可编辑补记，不自动生成摘要。默认私有，存入「全部记录」下的「未归入空间」，可选空间、分类及已有或新建标签 |
+| 留给下次 | 可选输入「下次想接着问什么？」 | 一句话即可，也可以留空。单独保存为可编辑补记，不自动生成摘要。默认私有，存入「全部记录」下的「未归类」，可选文件夹及已有或新建标签 |
 | 确认 | 固定操作区显示当前灵脑账号、锁形图标、「仅自己可见」和「收藏 N 条消息」 | 仅提交确认过的内容。按钮进入「收藏中…」，防止重复点击。收到服务端确认后显示「已收藏 2 条消息」和「在灵脑打开」 |
 | 返回 | 「继续聊天」和「在灵脑打开」 | 前者关闭收藏界面，恢复原滚动位置与焦点。后者另开 Studio，直接定位收藏。保存成功不自动跳页，不改变聊天输入框草稿 |
 
@@ -60,7 +60,7 @@ Tab 可达所有操作，空格切换勾选，Esc 依次收起二级选项和预
 
 ### 模块边界与 API 清单
 
-在 `frontend/extension/` 使用 WXT、React 和 TypeScript。站点适配器负责识别当前页，插件负责本地预览和选择，`backend/app/modules/ingestion/` 负责持久化与去重，`frontend/studio/` 负责找回。沿用 [来源与会话模型](../../backend/app/modules/ingestion/models.py)，把原始消息和个人补记分开。Studio 通过 `/?note=<content_id>` 打开可编辑副本，原始消息表不写入补记。独立原文阅读器待开发。
+在 `frontend/extension/` 使用 WXT、React 和 TypeScript。站点适配器负责识别当前页，插件负责本地预览和选择，`backend/app/modules/ingestion/` 负责持久化与去重，`frontend/studio/` 负责找回。沿用 [来源与会话模型](../../backend/app/modules/ingestion/models.py)，把原始消息和个人补记分开。Studio 通过 `/n/<content_id>` 打开可编辑副本，原始消息表不写入补记。独立原文阅读器待开发。
 
 工具栏点击通过 `activeTab` 与 `scripting` 注入当前聊天页，适配 HTTPS 豆包 `/chat[/ID]` 与 ChatGPT `/`、`/c/ID`。Studio 连接脚本只在本机启动，校验 origin 与连接标识。用户在 Studio 明确同意后，`ExtensionConnection.tsx` 通过 MessageChannel 接收受限请求，调用现有生成客户端。绑定存放于 `chrome.storage.session`，按标签页、文档 ID 和账号核对，不转交令牌。关闭或刷新授权标签页后须重新连接。
 
@@ -69,7 +69,7 @@ Tab 可达所有操作，空格切换勾选，Esc 依次收起二级选项和预
 | 方法 | 路径 | 用途 | 契约 | 状态 |
 | --- | --- | --- | --- | --- |
 | GET | /api/v1/users/me | 在 Studio 核对账号 | 当前用户公开资料 | 已注册，不能代替插件授权 |
-| GET | /api/v1/spaces、/api/v1/spaces/{space_id}/categories、/api/v1/tags | 读取可选位置、标签 | 按账号分页 | 已注册 |
+| GET | /api/v1/folders、/api/v1/tags | 读取各级文件夹、标签 | 按账号分页，位置选项显示完整路径，收藏提交 folder_id | 已注册 |
 | POST | /api/v1/imports/extension | 保存或确认追加 | [ConversationClip → ClipResult](../../backend/app/modules/ingestion/schemas.py) | 已注册 |
 | GET | /api/v1/contents、/api/v1/contents/{content_id} | 检索和打开收藏 | 复用笔记接口 | 已注册 |
 | GET | /api/v1/conversations/{conversation_id}/messages | 在 Studio 回看消息 | 按游标分页读取本人消息 | [目标契约](../architecture/API-TARGET.md)，未注册 |
@@ -81,7 +81,7 @@ Tab 可达所有操作，空格切换勾选，Esc 依次收起二级选项和预
 - [x] EXT-01 在 `frontend/extension/` 验证 WXT 入口与首个站点样本，核对普通、长对话、重新生成和角色缺失场景。
 - [x] EXT-02 在 `frontend/extension/` 完成主动读取、范围预览与补记，验证取消无外发。
 - [x] EXT-03 在 `backend/app/modules/` 与 `frontend/extension/` 明确授权和收藏契约，验证断开、重试、去重、账号隔离。
-- [x] EXT-04 在 `frontend/studio/` 支持打开与搜索收藏，在 `frontend/studio/tests/` 验证 AC-20。
+- [x] EXT-04 在 `frontend/extension/entrypoints/sidepanel/main.tsx` 生成笔记路径，在 `frontend/studio/` 支持打开与搜索收藏，在 `frontend/studio/tests/` 验证 AC-20。
 - [ ] EXT-05 在 `frontend/extension/` 补充真实站点长聊天、虚拟列表与分支样本，实测 Chrome 工具栏授权、Edge，补齐英文与焦点恢复。
 - [x] EXT-06 在 `frontend/extension/lib/extract.ts` 兼容 ChatGPT 按轮次展示的消息，使用 `frontend/studio/tests/extension.spec.ts` 回归同一轮内独立勾选、生成状态、隐藏分支及旧版结构。
 - [x] EXT-07 在 `frontend/extension/lib/chatgpt.ts` 按发言人切分无特定类名的回复，在 `frontend/studio/tests/extension.spec.ts` 验证一问一答、预览后改写与多轮中只收藏回复。
@@ -92,7 +92,7 @@ Tab 可达所有操作，空格切换勾选，Esc 依次收起二级选项和预
 | --- | --- |
 | 已连接，默认全选已加载消息 | 打开插件、确认收藏两次主要操作完成保存，无须填写任何字段，原页输入草稿保留 |
 | ChatGPT 提问有样式类、回复只有发言人标题和普通正文 | 默认选中「我」和「AI」各一条。「最近一轮」展示完整问答，仅勾选 AI 时只提交一条 assistant 消息，包含本次回复全部段落和代码 |
-| 自选并返回 | 选 3 条不连续消息，Studio 中仅出现这 3 条，角色和顺序一致，跳过处有提示，补记可单独检索 |
+| 自选并返回 | 点击「在灵脑打开」通过 `/n/<content_id>` 进入对应笔记。选 3 条不连续消息，Studio 中仅出现这 3 条，角色和顺序一致，跳过处有提示，补记可单独检索 |
 | 未授权或取消 | 向服务端发送的消息正文为 0 条。未选消息不能从搜索结果、预览标题或日志中找回 |
 | 完整性 | 仅加载部分历史时明确标为片段。生成中内容不可误存为完整回复，切换分支不串联 |
 | 重复与重试 | 同一批消息重复确认或超时重试只产生一份。部分重叠时确认后只追加新增消息，旧补记不丢失 |

@@ -4,7 +4,15 @@ import path from "node:path"
 import { chromium, expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config"
 
-test("插件主动连接、选择、收藏和检索", async ({ baseURL }, info) => {
+import { directoryCreator } from "./utils/notes"
+
+test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, info) => {
+  const create = await directoryCreator(page)
+  const parent = await create("folders", { name: "收藏目标" })
+  const folder = await create("folders", {
+    name: "插件笔记",
+    parent_id: parent,
+  })
   test.setTimeout(60000)
   const output = info.outputPath("wxt")
   execFileSync("bun", ["run", "build"], {
@@ -76,6 +84,9 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL }, info) 
     await expect(panel.locator(".count")).toContainText("已选 2 条消息")
     await panel.getByText("自选消息").click()
     await expect(panel.getByLabel("标题")).toHaveValue("回到讨论")
+    await panel
+      .getByRole("combobox")
+      .selectOption({ label: "收藏目标 / 插件笔记" })
     await panel.getByRole("button", { name: "添加标签" }).click()
     await panel.getByLabel("标签名称").fill("灵脑")
     await panel.getByLabel("标签名称").press("Enter")
@@ -84,11 +95,13 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL }, info) 
     await panel.getByText("收藏 2 条消息", { exact: true }).click()
     await expect(panel.locator("main")).toContainText("已收藏 2 条消息")
     expect(submitted).toHaveLength(1)
+    expect(JSON.parse(submitted[0]).folder_id).toBe(folder)
     expect(submitted[0]).not.toMatch(/不应|复制|输入框草稿|private/)
     await expect(chat.locator("textarea")).toHaveValue("输入框草稿")
     const opened = context.waitForEvent("page")
     await panel.getByText("在灵脑打开").click()
     const note = await opened
+    await expect(note).toHaveURL(/\/n\/[0-9a-f-]{36}$/)
     await expect(note.locator(".tiptap").first()).toContainText(
       "从上次的问题开始",
     )

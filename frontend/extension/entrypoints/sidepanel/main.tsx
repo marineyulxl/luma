@@ -270,7 +270,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
       type="button"
       className="secondary"
       onClick={() =>
-        chrome.tabs.create({ url: `${origin}/?note=${result.content_id}` })
+        chrome.tabs.create({ url: `${origin}/n/${result.content_id}` })
       }
     >
       在灵脑打开
@@ -416,7 +416,6 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
               </details>
               {options && (
                 <Fields
-                  link={link}
                   options={options}
                   title={title}
                   setTitle={setEdited}

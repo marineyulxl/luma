@@ -14,10 +14,9 @@ export type Link = {
   account: string
 }
 export type Folder = { id: string; name: string; parent_id?: string | null }
-export type Options = { spaces: Folder[]; tags: string[] }
+export type Options = { folders: Folder[]; tags: string[] }
 export type Request =
   | { kind: "options" }
-  | { kind: "categories"; space: string }
   | { kind: "save"; body: ConversationClip }
 
 export async function studio<T>(link: Link, request: Request): Promise<T> {
