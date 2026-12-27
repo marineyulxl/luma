@@ -79,9 +79,7 @@ VITE_API_URL=https://my-domain.example.com
 | `frontend/studio/src/components` | 页面与通用组件，`ui` 子目录存放基础 UI 组件 |
 | `frontend/studio/src/hooks` | 自定义 Hook |
 | `frontend/studio/src/lib` | 共享工具 |
-| `frontend/studio/src/router.tsx` | 路由、参数校验和访问守卫 |
-| `frontend/studio/src/layouts` | 共享布局 |
-| `frontend/studio/src/pages` | 页面入口 |
+| `frontend/studio/src/routes` | 页面与路由 |
 
 ## Playwright 端到端测试
 

@@ -1,9 +1,19 @@
+import { createFileRoute } from "@tanstack/react-router"
 import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
+import { z } from "zod"
 import useAuth from "@/hooks/useAuth"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
 
-export default function RecordsPage() {
+export const Route = createFileRoute("/_layout/records")({
+  component: Records,
+  validateSearch: (search) =>
+    z
+      .object({ unassigned: z.boolean().optional().catch(undefined) })
+      .parse(search),
+})
+
+function Records() {
   const { t } = useTranslation()
   const { user } = useAuth()
   useEffect(() => {

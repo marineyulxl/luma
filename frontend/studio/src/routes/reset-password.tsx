@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation } from "@tanstack/react-query"
 import {
-  getRouteApi,
+  createFileRoute,
   Link as RouterLink,
+  redirect,
   useNavigate,
 } from "@tanstack/react-router"
 import { useForm } from "react-hook-form"
@@ -20,8 +21,13 @@ import {
 } from "@/components/ui/form"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
+import { isLoggedIn } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+
+const searchSchema = z.object({
+  token: z.string().catch(""),
+})
 
 const formSchema = z
   .object({
@@ -38,9 +44,27 @@ const formSchema = z
 
 type FormData = z.infer<typeof formSchema>
 
-const Route = getRouteApi("/reset-password")
+export const Route = createFileRoute("/reset-password")({
+  component: ResetPassword,
+  validateSearch: searchSchema,
+  beforeLoad: async ({ search }) => {
+    if (isLoggedIn()) {
+      throw redirect({ to: "/" })
+    }
+    if (!search.token) {
+      throw redirect({ to: "/login" })
+    }
+  },
+  head: () => ({
+    meta: [
+      {
+        title: "重置密码 · 灵脑",
+      },
+    ],
+  }),
+})
 
-export default function ResetPasswordPage() {
+function ResetPassword() {
   const { token } = Route.useSearch()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const navigate = useNavigate()

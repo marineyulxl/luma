@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
-  getRouteApi,
+  createFileRoute,
   Link,
   Navigate,
   useLocation,
@@ -27,9 +27,11 @@ import {
 import { Button } from "@/components/ui/button"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
 
-const Route = getRouteApi("/_layout/f/$folderId")
+export const Route = createFileRoute("/_layout/f/$folderId")({
+  component: FolderPage,
+})
 
-export default function FolderPage() {
+function FolderPage() {
   const { folderId } = Route.useParams()
   const { ownerId } = usePlacement()
   return <DirectoryDetails key={folderId} ownerId={ownerId} folder={folderId} />

@@ -4,7 +4,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query"
-import { RouterProvider } from "@tanstack/react-router"
+import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { AxiosError } from "axios"
 import { StrictMode } from "react"
 import ReactDOM from "react-dom/client"
@@ -14,7 +14,7 @@ import { initializeLanguage } from "./i18n"
 import { initializeAuth, setAccessToken } from "./lib/auth"
 import "./index.css"
 import "./studio.css"
-import { router } from "./router"
+import { routeTree } from "./routeTree.gen"
 
 const handleApiError = (error: Error) => {
   if (error instanceof AxiosError && error.response?.status === 401) {
@@ -30,6 +30,13 @@ const queryClient = new QueryClient({
     onError: handleApiError,
   }),
 })
+
+const router = createRouter({ routeTree })
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router
+  }
+}
 
 await Promise.all([initializeAuth(), initializeLanguage()])
 

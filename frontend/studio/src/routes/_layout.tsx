@@ -1,6 +1,8 @@
 import {
+  createFileRoute,
   Link,
   Outlet,
+  redirect,
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router"
@@ -40,7 +42,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
-import useAuth from "@/hooks/useAuth"
+import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 import { useNoteLocation } from "@/lib/noteNavigation"
 
 const titles: Record<string, import("i18next").ParseKeys> = {
@@ -52,7 +54,14 @@ const titles: Record<string, import("i18next").ParseKeys> = {
   "/threads": "nav.threads",
 }
 
-export default function StudioLayout() {
+export const Route = createFileRoute("/_layout")({
+  component: Layout,
+  beforeLoad: () => {
+    if (!isLoggedIn()) throw redirect({ to: "/login" })
+  },
+})
+
+function Layout() {
   const { user } = useAuth()
   const { t } = useTranslation()
   if (!user)

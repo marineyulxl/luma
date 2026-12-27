@@ -1,6 +1,8 @@
+import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-export default function ThreadsPage() {
+export const Route = createFileRoute("/_layout/threads")({ component: Threads })
+function Threads() {
   const { t } = useTranslation()
   return (
     <section>

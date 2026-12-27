@@ -3,6 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query"
+import { createFileRoute } from "@tanstack/react-router"
 import { FileText, RotateCcw, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -11,7 +12,9 @@ import { usePlacement } from "@/components/placement/PlacementProvider"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/utils"
 
-export default function TrashPage() {
+export const Route = createFileRoute("/_layout/trash")({ component: TrashPage })
+
+function TrashPage() {
   const { t, i18n } = useTranslation()
   const { ownerId, setRemoval, refreshCollections, tree, loading, failed } =
     usePlacement()
