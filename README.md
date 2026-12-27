@@ -90,6 +90,7 @@ Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>�
 | 功能范围、规则与验收要求 | [产品需求](docs/product/PRD.md) |
 | 颜色、排版、布局和组件 | [设计规范](docs/design/DESIGN.md) |
 | 当前工程与技术组织 | [系统设计](docs/architecture/ARCHITECTURE.md) |
+| 前端架构案例 | [Dify 为什么从 Next.js 迁到 Vite](docs/architecture/DIFY-VITE.md) |
 | 当前表结构 / 待迁入的业务表结构 | [数据库设计](docs/architecture/DATABASE-DESIGN.md) / [业务目标](docs/architecture/DATABASE-TARGET.md) |
 | 当前接口 / 待实现的业务契约 | [API](docs/architecture/API.md) / [业务目标](docs/architecture/API-TARGET.md) |
 | 环境、运行与构建 | [开发指南](docs/development/DEVELOPMENT.md) |
