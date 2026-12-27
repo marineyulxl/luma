@@ -1,0 +1,332 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --text: #161a23;
+  --muted: #666e7c;
+  --line: #d9dee7;
+  --soft: #f3f6fa;
+  --tint: #e6efff;
+  --blue: #0965df;
+  font:
+    14px / 1.5 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191e;
+    --text: #f0f2f6;
+    --muted: #a5aebb;
+    --line: #3a414c;
+    --soft: #252932;
+    --tint: #213954;
+    --blue: #2474e8;
+  }
+  header img {
+    filter: invert(1);
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+p,
+fieldset {
+  margin: 0;
+}
+#root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+header,
+.heading,
+.private,
+.count,
+.field,
+.tags,
+.modes,
+.picker form,
+button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header {
+  padding: 14px 20px;
+  font-size: 17px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: none;
+  min-width: 0;
+}
+button,
+summary,
+input[type="checkbox"],
+select {
+  cursor: pointer;
+}
+button {
+  justify-content: center;
+  border-radius: 7px;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+}
+body {
+  font: inherit;
+}
+header button,
+.heading button {
+  color: var(--muted);
+  height: 28px;
+  width: 28px;
+  margin-left: auto;
+}
+button:hover:not(:disabled) {
+  background: var(--soft);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+main {
+  flex: 1;
+  overflow: auto;
+  padding: 18px 20px;
+}
+main.intro {
+  display: grid;
+  gap: 15px;
+  align-content: center;
+  text-align: center;
+  justify-items: center;
+}
+
+.intro svg,
+.link {
+  color: var(--blue);
+}
+h1 {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  font-weight: 650;
+}
+.source,
+small,
+p,
+summary,
+.private {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.source {
+  margin: 2px 0 16px;
+}
+fieldset {
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.modes,
+.field,
+textarea,
+.picker,
+.secondary {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  width: 100%;
+}
+.modes {
+  padding: 3px;
+  gap: 2px;
+}
+.modes button {
+  flex: 1;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 13px;
+  padding: 6px 0;
+}
+.modes [aria-pressed="true"],
+.primary {
+  background: var(--blue);
+  color: white;
+}
+.modes [aria-pressed="true"]:hover:not(:disabled),
+.primary:hover:not(:disabled) {
+  background: #095cd4;
+}
+.count {
+  margin: 13px 0 5px;
+  font-weight: 400;
+}
+input[type="checkbox"] {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--blue);
+  flex: none;
+}
+details {
+  margin-top: 6px;
+}
+.preview,
+.picker {
+  max-height: 34vh;
+  overflow: auto;
+  margin-top: 8px;
+  background: var(--soft);
+  border-radius: 8px;
+}
+.preview label {
+  font-size: 13px;
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.preview label:has(:checked) {
+  background: var(--tint);
+}
+.preview input {
+  margin-top: 2px;
+}
+fieldset > label:not(.count),
+fieldset > section {
+  margin-top: 17px;
+  display: block;
+  font-weight: 600;
+}
+.field,
+textarea,
+.tags {
+  margin-top: 6px;
+  font-weight: 400;
+}
+.field,
+textarea {
+  padding: 8px 11px;
+}
+.field input,
+select,
+.picker input {
+  flex: 1;
+  padding: 0;
+}
+.field svg {
+  color: var(--muted);
+  pointer-events: none;
+}
+select {
+  appearance: none;
+  margin-right: -26px;
+  padding-right: 26px;
+}
+textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.field:focus-within {
+  outline: 2px solid var(--blue);
+}
+.field :focus-visible {
+  outline: none;
+}
+.tags {
+  flex-wrap: wrap;
+}
+.tag,
+.add {
+  background: var(--tint);
+  padding: 4px 9px;
+  font-size: 13px;
+  max-width: 100%;
+}
+.add {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 5px;
+}
+.picker {
+  padding: 8px;
+}
+.picker button,
+.link {
+  display: inline-flex;
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 12px 20px 18px;
+  max-height: 48vh;
+  overflow: auto;
+}
+.private {
+  margin-bottom: 10px;
+  white-space: nowrap;
+  gap: 5px;
+}
+.private button {
+  margin-left: auto;
+  font-size: 12px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.primary,
+.secondary {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 42px;
+  border-radius: 9px;
+}
+footer section {
+  padding-bottom: 10px;
+}
+footer .secondary,
+footer section > button[type="button"] {
+  margin: 6px auto;
+}
+p {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.intro p {
+  max-width: 300px;
+}
+[role="alert"] {
+  color: light-dark(#ad3d16, #ffad89);
+  margin-bottom: 8px;
+}
+@media (max-width: 340px) {
+  main,
+  header,
+  footer {
+    padding-inline: 12px;
+  }
+  .modes button {
+    font-size: 12px;
+  }
+}

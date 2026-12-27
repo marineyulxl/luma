@@ -4,6 +4,7 @@
 
 ## 按任务选择依据
 
+- 继续浏览器插件与 AI 开发或讨论下一步时，先核对[开发路线](docs/development/DEVELOPMENT.md#对话与-ai-开发路线)和实际进度。完成一个阶段后更新进度和下一步。
 - 现状从入口、调用方和测试取证。产品规则查 [PRD](docs/product/PRD.md)，模块边界查 [架构](docs/architecture/ARCHITECTURE.md)，命令与技能选用查 [开发指南](docs/development/DEVELOPMENT.md)。
 - 按改动范围遵循 [后端](backend/AGENTS.md) 或 [Studio](frontend/studio/AGENTS.md) 约定，跨端核对两端。项目约定优先于技能中的通用示例。
 - 业务开发或修复使用 [luma-spec-kit](.agents/skills/luma-spec-kit/SKILL.md)，按需读阶段参考。每个模块在 `docs/specs/` 维护唯一现行规格，含开发范围、实现方案与 API 清单、开发任务、验收标准。沿用原文件与有效编号，只读评审不落盘。

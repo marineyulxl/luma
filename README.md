@@ -13,7 +13,8 @@
 | 编辑器 | 支持 Tiptap 富文本、表格、结构化粘贴、正文图片、待办、折叠、提示框、目录和笔记链接，详见[笔记规格](docs/specs/content.md) |
 | 后端 | 账号、笔记、空间与分类、私有图片附件接口已接入统一认证。其余目标接口按模块实现，详见[当前 API](docs/architecture/API.md) |
 | 笔记管理 | 标题及正文搜索、彩色标签与筛选、历史版本预览和恢复、Markdown 批量与目录导入、单篇导出 |
-| 后续能力 | AI 对话导入、思考脉络、长期记忆、跨 AI 授权、独立附件、完整备份和 Site 仍待实现 |
+| 浏览器插件 | [Chrome 安装与首次收藏指南](frontend/extension/public/INSTALL.md) · [从源码构建](docs/development/DEVELOPMENT.md#浏览器插件本地试用)。可勾选已加载的网页对话并收藏到 Studio，真实平台兼容性待验证 |
+| 后续能力 | 思考脉络、长期记忆、跨 AI 授权、独立附件、完整备份和 Site 仍待实现 |
 
 [Studio 静态原型](prototypes/studio/index.html) 保留历史设计。正式产品规则以 [PRD](docs/product/PRD.md) 为准，当前实现与验收范围见模块规格。
 
@@ -28,6 +29,7 @@
 ## 工程目录
 
 ```text
+frontend/extension/        WXT 浏览器插件
 frontend/studio/           Studio 应用、API 客户端及 Playwright 测试
 backend/app/api/           路由汇总与共享请求依赖
 backend/app/core/          配置、数据库连接与认证基础
@@ -84,6 +86,7 @@ Studio：<http://localhost:5173>；接口文档：<http://localhost:8000/docs>�
 
 | 内容 | 文档 |
 | --- | --- |
+| 安装插件、连接账号、收藏对话与排查问题 | [灵脑浏览器插件使用指南](frontend/extension/public/INSTALL.md) |
 | 功能范围、规则与验收要求 | [产品需求](docs/product/PRD.md) |
 | 颜色、排版、布局和组件 | [设计规范](docs/design/DESIGN.md) |
 | 当前工程与技术组织 | [系统设计](docs/architecture/ARCHITECTURE.md) |

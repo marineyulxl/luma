@@ -59,6 +59,43 @@ uv run python -m scripts.run_studio_tests
 
 前端测试说明见 frontend/studio/README.md，验证结果统一放 TESTING.md。
 
+## 浏览器插件本地试用
+
+已有 ZIP 安装包时，直接阅读[安装与首次收藏指南](../../frontend/extension/public/INSTALL.md)。解压后也可以在 `manifest.json` 旁找到同一份 `INSTALL.md`。
+
+**从源码构建**需要先完成上文的依赖安装并启动 Studio 和后端。确认能在 `http://localhost:5173` 登录，再从项目根目录执行以下命令。
+
+```sh
+bun run --filter luma-extension build
+```
+
+本机试用时，按照安装指南第 1 节加载 `frontend/extension/.output/chrome-mv3`，跳过解压步骤。macOS 的文件选择窗口中可按 `⌘ + Shift + G`，输入项目的绝对路径并在末尾加上 `/frontend/extension/.output/chrome-mv3`。改动后重新构建，在 Chrome 扩展程序页面重新加载插件。
+
+需要给其他人试用时，从根目录运行 `bun run --filter luma-extension zip`。安装包位于 `frontend/extension/.output/luma-extension-<版本号>-chrome.zip`，其中包含安装指南。试用者的电脑也需要运行可登录的本地 Studio 和后端。
+
+开发时在 `frontend/extension` 运行 `bun run check`、`bun run test`、`bun run zip`。在 `backend` 运行 `uv run python -m scripts.run_studio_tests tests/extension.spec.ts`，用临时端口构建单独的测试副本，拦截模拟聊天页面，不连接真实账号。
+
+## 对话与 AI 开发路线
+
+**浏览器插件已进入本地试用。** 框架选用 WXT，详见[插件功能与交互规格](../specs/extension.md)。先按 [PRD 的 T-03](../product/PRD.md#待确定事项) 验证一个 AI 网页端，从用户主动选取消息到在 Studio 里重新打开收藏，全程无需导出文件。暂不安排 AI 对话导出包导入或后台自动同步。
+
+0.1.2 已在模拟页面复现并修复 0.1.1 只识别提问的问题。下一步在 Chrome 重新加载插件，刷新 ChatGPT 并重新连接。在真实单轮对话里确认「自选消息」有「我」和「AI」两条记录，可只选回复，再验证长聊天、分支和豆包页面。
+
+前两步服务于 Beta，之后接入大模型并搭建 RAG。后续按[首轮产品验证](../product/PRD.md#首轮产品验证)的结果调整。其他功能和版本验收仍按 [PRD 交付顺序](../product/PRD.md#交付顺序)执行。
+
+| 顺序 | 模块 | 做完后能看到什么 |
+| --- | --- | --- |
+| 1 | 浏览器插件 | 选择当前网页对话或部分消息，预览确认后私有保存到灵脑，保留来源和角色，重复收藏去重，内容不完整时明确提示 |
+| 2 | 对话阅读器 | 从笔记与对话的统一搜索结果定位到原消息，核对上下文和分支 |
+| 3 | 大模型接入 | 用 LangChain 接入模型，预览获准发送的材料，观察流式响应和 Token 用量 |
+| 4 | 向量化与索引 | 按消息和段落分块，用 Embedding 与 PostgreSQL 的 pgvector 建索引，验证增量更新与删除 |
+| 5 | 混合检索 | 对比关键词、向量和组合检索的命中结果，按实测需要加入重排序 |
+| 6 | RAG 知识问答 | 基于检索材料回答，逐条回到原文，证据不足时明确指出 |
+| 7 | 智能知识提炼 | 区分用户判断、AI 建议和未决问题，预览并纠正分类建议 |
+| 8 | 长期记忆 | 确认、纠正和停用记忆，保留观点的时间与适用范围 |
+| 9 | Agent | 对需要多轮补查和人工确认的任务，按需用 LangGraph 编排和恢复执行 |
+| 10 | 跨 AI 共享 | 先验证可编辑的背景交接，再按需通过 MCP 按范围授权和撤销访问 |
+
 ## 实现边界
 
 产品规则以 [PRD](../product/PRD.md) 为准，原型只供交互参考。运行接口从 [路由汇总](../../backend/app/api/main.py) 追到实现和测试，目标规格单独校验。根目录 `bash scripts/generate-client.sh` 使用运行时 OpenAPI，末尾还会执行带自动修复的前端 lint。生成前先检查工作区，生成后复核差异。

@@ -25,6 +25,7 @@ backend/app/alembic/          唯一迁移历史
 backend/tests/modules/        按业务组织的接口与服务测试
 backend/scripts/contracts/    目标契约生成工具
 frontend/studio/              React + Vite 工作台
+frontend/extension/           WXT + React 浏览器插件，经 Studio 授权收藏对话
 prototypes/                   静态交互原型
 ```
 
