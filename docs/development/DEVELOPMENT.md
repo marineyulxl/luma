@@ -57,7 +57,7 @@ uv run pytest -q
 uv run python -m scripts.run_studio_tests
 ```
 
-前端测试说明见 frontend/studio/README.md，验证结果统一放 TESTING.md。
+日常开发按[测试范围](TESTING.md#测试范围)筛选相关用例。前端测试说明见 [Studio README](../../frontend/studio/README.md)，阶段性验收结果记入 [TESTING.md](TESTING.md#验收记录)。
 
 ## 浏览器插件本地试用
 
