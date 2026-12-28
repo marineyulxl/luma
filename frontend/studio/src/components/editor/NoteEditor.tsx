@@ -36,7 +36,7 @@ import { getApiErrorCode } from "@/utils"
 import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { longNoteBlocks, NoteBlockStyle } from "./block-menu/noteBlockActions"
 import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
-import { NoteCodeBlock } from "./code-block/NoteCodeBlock"
+import { NativeCodeBlock } from "./code-block/NativeCodeBlock"
 import { clipboardImages } from "./content/clipboardImages"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
@@ -116,7 +116,7 @@ export default function NoteEditor({
         },
       }),
       NoteBlockStyle,
-      NoteCodeBlock,
+      NativeCodeBlock.configure({ enableTabIndentation: true, tabSize: 2 }),
       NoteSlashMenu.configure({ onAction: insertExternal }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -229,7 +229,11 @@ export default function NoteEditor({
     let cancelled = false
     queueMicrotask(() => {
       if (cancelled || editor.isDestroyed || hydrated.current) return
-      editor.commands.setContent(saved.body as JSONContent)
+      editor
+        .chain()
+        .setMeta("addToHistory", false)
+        .setContent(saved.body as JSONContent)
+        .run()
       editor.setEditable(true)
       hydrated.current = true
       persisted.current = saved

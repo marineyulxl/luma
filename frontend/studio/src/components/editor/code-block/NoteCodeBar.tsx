@@ -103,6 +103,7 @@ export function NoteCodeBar({
     function leaveBlock(event: FocusEvent) {
       if (
         event.target instanceof Node &&
+        event.target !== block.closest(".tiptap") &&
         !block.contains(event.target) &&
         !menu.current?.contains(event.target)
       )

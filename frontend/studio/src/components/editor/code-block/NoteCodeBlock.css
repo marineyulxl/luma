@@ -84,12 +84,6 @@ body:has(.note-code.is-fullscreen),
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-@media screen {
-  .tiptap[data-long-note="true"] .note-code-preview:not(.is-wrapped) {
-    content-visibility: auto;
-    contain-intrinsic-block-size: auto calc(var(--preview-lines) * 1lh);
-  }
-}
 .note-code-preview.has-lines {
   counter-reset: code-line;
   padding-inline-start: calc(2rem + var(--line-digits, 1ch));
@@ -106,4 +100,15 @@ body:has(.note-code.is-fullscreen),
   color: var(--muted-foreground);
   border-inline-end: 1px solid var(--border);
   padding-inline-end: 0.5rem;
+}
+
+.note-editor .native-code pre.note-code-host {
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  --line-digits: 3ch;
+}
+.native-code code {
+  font: inherit;
+  white-space: inherit;
 }
