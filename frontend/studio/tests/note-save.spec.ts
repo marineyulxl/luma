@@ -1,3 +1,4 @@
+/// <reference lib="es2021.weakref" />
 import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { directoryCreator, loginForNoteTest } from "./utils/notes"
@@ -59,6 +60,73 @@ test("从默认入口浏览列表时不加载编辑器，打开笔记时并行�
   await expect(page.locator(".tiptap")).toBeEditable()
   await expect(page.getByRole("textbox", { name: "标题" })).toBeEmpty()
   expect(requests).toBe(1)
+})
+
+type EditorElement = HTMLElement & { editor: import("@tiptap/react").Editor }
+
+function countMarkdownRules(page: Page) {
+  return page.evaluate(
+    () =>
+      document.querySelector<EditorElement>(".tiptap")?.editor.markdown
+        ?.instance.defaults.extensions?.block?.length,
+  )
+}
+
+async function trackEditor(page: Page) {
+  // Keep only a weak reference in the page. A reload must not pass this check.
+  const ref = await page.evaluateHandle(() => {
+    const dom = document.querySelector<EditorElement>(".tiptap")
+    if (!dom?.editor) throw new Error("未加载编辑器")
+    return new WeakRef(dom.editor)
+  })
+  return {
+    rules: await countMarkdownRules(page),
+    async expectReleased() {
+      try {
+        await expect
+          .poll(async () => {
+            await page.requestGC()
+            return ref.evaluate((value) => !value.deref())
+          })
+          .toBe(true)
+      } finally {
+        await ref.dispose()
+      }
+    },
+  }
+}
+
+test("反复切换笔记后旧编辑器可回收，Markdown 解析规则不累积", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const titles = ["回收验证甲", "回收验证乙"]
+  await create("contents", {
+    title: titles[0],
+    body: {
+      type: "doc",
+      content: [
+        { type: "codeBlock", content: [{ type: "text", text: "sample" }] },
+      ],
+    },
+  })
+  await create("contents", { title: titles[1] })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/records")
+  const open = async (title: string) => {
+    await page.locator(".note-row").filter({ hasText: title }).click()
+    await expect(
+      page.getByRole("textbox", { name: "标题", exact: true }),
+    ).toHaveText(title)
+    await expect(page.locator(".tiptap")).toBeEditable()
+  }
+  await open(titles[0])
+  await expect(page.locator(".note-code-bar")).toBeVisible()
+  const initial = await trackEditor(page)
+  for (const title of [titles[1], titles[0], titles[1]]) await open(title)
+  expect(initial.rules).toBeGreaterThan(0)
+  expect(await countMarkdownRules(page)).toBe(initial.rules)
+  await initial.expectReleased()
 })
 
 test("只有路径参数能指定已保存笔记，查询参数不能把草稿变为已有笔记", async ({
@@ -618,6 +686,10 @@ test("图片粘贴后可保存没有标题和文字的笔记", async ({ page }) 
     "naturalWidth",
     2,
   )
+  const initial = await trackEditor(page)
+  await page.getByRole("link", { name: "新建笔记", exact: true }).click()
+  await expect(body.locator("img")).toHaveCount(0)
+  await initial.expectReleased()
 })
 
 test("图片拖动等比缩放，重开后保留宽度，支持键盘调整和复位", async ({
@@ -850,9 +922,9 @@ test("代码块按需加载，选择语言并在保存后恢复", async ({ page 
   ).toBeVisible()
   await page.reload()
   await expect(language).toHaveText("Python")
-  await expect(body.locator(".cm-content")).toHaveText("print(42)")
+  await expect(body.locator(".note-code-preview")).toHaveText("print(42)")
   await expect(
-    body.locator(".cm-line span").filter({ hasText: /^42$/ }),
+    body.locator(".note-code-preview span").filter({ hasText: /^42$/ }),
   ).toHaveText("42")
   await language.click()
   await page.getByRole("menuitemradio", { name: "纯文本" }).click()
@@ -941,8 +1013,10 @@ test("CodeMirror 与正文之间用键盘进出，自动补全括号并同步保
     page.getByRole("status").filter({ hasText: /^已保存$/ }),
   ).toBeVisible()
   await page.reload()
-  await expect(field).toHaveText("foo(42);")
-  await field.click()
+  const preview = block.locator(".note-code-preview")
+  await expect(preview).toHaveText("foo(42);")
+  await preview.click()
+  await expect(field).toBeFocused()
   await page.keyboard.press("Home")
   await page.keyboard.press("ArrowRight")
   await expect(block).not.toHaveCSS("border-top-color", idleBorder)
@@ -989,7 +1063,63 @@ test("代码块组件加载失败时仍可编辑和保存", async ({ page }) => 
   await expect(body.getByRole("button", { name: "代码语言" })).toHaveText(
     "纯文本",
   )
-  await expect(body.locator(".cm-content")).toHaveText("keep_me()")
+  await expect(body.locator(".note-code-preview")).toHaveText("keep_me()")
+})
+
+test("长笔记代码块只在编辑时创建实例，离开后回收并保留修改", async ({
+  page,
+}) => {
+  const headers = await loginForNoteTest(page)
+  const content = Array.from({ length: 411 }, (_, i) => ({
+    type: "codeBlock",
+    content: [{ type: "text", text: `row${i}` }],
+  }))
+  const res = await page.request.post(`${api}/api/v1/contents`, {
+    headers,
+    data: {
+      request_id: crypto.randomUUID(),
+      title: "按需编辑",
+      body: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "上文" }] },
+          ...content,
+        ],
+      },
+    },
+  })
+  expect(res.ok()).toBeTruthy()
+  const { id } = await res.json()
+  await page.goto(`/n/${id}`)
+  const blocks = page.locator(".note-code")
+  const instances = page.locator(".cm-editor")
+  await expect(blocks).toHaveCount(411)
+  await expect(blocks.first().locator(".note-code-bar")).toBeVisible()
+  await expect(blocks.last().locator(".note-code-bar")).toHaveCount(0)
+  await expect(instances).toHaveCount(0)
+  await blocks.first().locator(".note-code-preview").click()
+  await expect(instances).toHaveCount(1)
+  await page.keyboard.press("End")
+  await page.keyboard.insertText("!")
+  await blocks.nth(1).locator(".note-code-preview").click()
+  await expect(blocks.nth(1).locator(".cm-content")).toBeFocused()
+  await expect(instances).toHaveCount(1)
+  await page.locator(".tiptap > p").first().click()
+  await expect(instances).toHaveCount(0)
+  await blocks.last().scrollIntoViewIfNeeded()
+  await expect(blocks.last().locator(".note-code-bar")).toBeVisible()
+  await expect(blocks.first().locator(".note-code-bar")).toHaveCount(0)
+  await blocks.first().scrollIntoViewIfNeeded()
+  await expect(blocks.first().locator(".note-code-preview")).toHaveText("row0!")
+  await expect(blocks.first().locator(".code-line-number")).toHaveCount(1)
+  await expect(instances).toHaveCount(0)
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(blocks.first().locator(".note-code-preview")).toHaveText("row0!")
+  await expect(instances).toHaveCount(0)
 })
 
 test("历史代码块保留语言与缩进，界面操作不写入笔记", async ({ page }) => {
@@ -1034,12 +1164,13 @@ test("历史代码块保留语言与缩进，界面操作不写入笔记", async
     "JavaScript",
   )
   await expect(
-    block.locator(".cm-line span").filter({ hasText: /^const$/ }),
+    block.locator(".note-code-preview span").filter({ hasText: /^const$/ }),
   ).toHaveText("const")
   await expect(
     blocks.last().getByRole("button", { name: "代码语言" }),
   ).toHaveText("custom-lang")
-  await expect(blocks.last().locator(".cm-content")).toHaveText(
+  await expect(block.locator(".code-line-number")).toHaveCount(4)
+  await expect(blocks.last().locator(".note-code-preview")).toHaveText(
     "a < b && c > d",
   )
   await page.mouse.move(0, 0)
@@ -1132,6 +1263,7 @@ test("CodeMirror 长代码局部编辑、批量缩进和普通笔记主题隔离
   await page.goto(`/n/${id}`)
   const field = page.locator(".cm-content")
   const block = page.locator(".note-code")
+  await page.locator(".note-code-preview").click({ position: { x: 64, y: 20 } })
   await expect(field).toBeVisible()
   const appTheme = await page.locator("html").getAttribute("class")
   await field.locator(".cm-line").first().click()
@@ -1230,6 +1362,60 @@ test("深色窄屏粘贴 Markdown 围栏代码按语言高亮并保留缩进", a
     animations: "disabled",
   })
   await expectCodeMenuColors(body.locator(".note-code"))
+})
+
+test("长正文保留屏外文本，跨屏定位后可以编辑并重开", async ({ page }) => {
+  const create = await directoryCreator(page)
+  const paragraph = (text: string) => ({
+    type: "paragraph",
+    content: [{ type: "text", text }],
+  })
+  const id = await create("contents", {
+    title: "长正文定位",
+    body: {
+      type: "doc",
+      content: Array.from({ length: 24 }, (_, index) => [
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: `第${index + 1}节` }],
+        },
+        ...Array.from({ length: 10 }, () =>
+          paragraph("这段正文有多行，跳转后标题仍需对齐。".repeat(12)),
+        ),
+      ])
+        .flat()
+        .concat(paragraph("全文结尾")),
+    },
+  })
+  await page.goto(`/n/${id}`)
+  const body = page.locator(".tiptap")
+  const end = body.locator("p").last()
+  await expect(body).toBeEditable()
+  await expect(end).toHaveText("全文结尾")
+  await expect(end).toHaveCSS("content-visibility", "auto")
+  await expect(end).not.toBeInViewport()
+  await page.getByRole("button", { name: "本文目录" }).click()
+  await page.getByRole("button", { name: "第20节", exact: true }).click()
+  const target = body.getByRole("heading", { name: "第20节" })
+  await expect(target).toBeInViewport()
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+  await expect(target).toBeInViewport()
+  await target.click()
+  await page.keyboard.press("End")
+  await page.keyboard.insertText("补充")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(target).toHaveText("第20节补充")
+  await expect(end).toHaveText("全文结尾")
 })
 
 test("本文目录按层级导航，跟随滚动并在窄屏定位同名标题", async ({
@@ -1793,7 +1979,7 @@ test("深色英文块菜单可连续切换类型且表格作为整体操作", as
     ["Callout", "aside"],
     ["Toggle block", "summary"],
     ["Heading 6", "h6"],
-    ["Code block", ".cm-content"],
+    ["Code block", ".note-code-host"],
     ["Paragraph", "p"],
   ] as const) {
     await body.locator(":scope > *").nth(1).hover()

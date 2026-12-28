@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import {
   Node,
   type NodeViewProps,
@@ -85,6 +85,25 @@ function imageWidth(value: unknown) {
     : null
 }
 
+// The cache retains queryFn after unmount. Keep it out of the node view's
+// closure so cached images cannot hold updateAttributes and the entire editor.
+function noteImageOptions(
+  ownerId: string | undefined,
+  attachmentId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["note-image", ownerId, attachmentId],
+    enabled: !!ownerId && !!attachmentId,
+    queryFn: async ({ signal }) =>
+      (
+        await AttachmentsService.attachmentsDownload({
+          path: { attachment_id: attachmentId! },
+          signal,
+        })
+      ).data,
+  })
+}
+
 function PrivateNoteImage({
   node,
   editor,
@@ -99,17 +118,7 @@ function PrivateNoteImage({
     data: blob,
     isError,
     refetch,
-  } = useQuery({
-    queryKey: ["note-image", user?.id, attachmentId],
-    enabled: !!user && !!attachmentId,
-    queryFn: async ({ signal }) =>
-      (
-        await AttachmentsService.attachmentsDownload({
-          path: { attachment_id: attachmentId! },
-          signal,
-        })
-      ).data,
-  })
+  } = useQuery(noteImageOptions(user?.id, attachmentId))
   const [image, setImage] = useState<{ blob: Blob; url: string }>()
   useEffect(() => {
     if (!blob) return

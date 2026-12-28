@@ -1,10 +1,13 @@
-import type { Extension } from "@codemirror/state"
+import type {
+  Language as CodeLanguage,
+  LanguageSupport,
+} from "@codemirror/language"
 
 type Language = {
   value: string
   label: string
   aliases: string[]
-  load: (tag: string) => Promise<Extension>
+  load: (tag: string) => Promise<CodeLanguage | LanguageSupport>
 }
 
 function language(

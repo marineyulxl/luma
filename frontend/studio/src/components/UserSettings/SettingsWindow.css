@@ -3,14 +3,13 @@
   height: min(515px, 90dvh);
   grid-template-rows: minmax(0, 1fr);
   border-radius: 20px;
-  background: var(--studio-paper);
+  background: var(--studio-glass);
+  backdrop-filter: var(--studio-panel-filter, none);
   color: var(--studio-ink);
-  box-shadow:
-    0 24px 90px #0003,
-    0 3px 12px #0001;
+  box-shadow: var(--studio-panel-shadow);
 }
 .settings-nav {
-  background: var(--studio-sidebar);
+  background: color-mix(in srgb, var(--studio-sidebar) 55%, transparent);
   padding: 18px 12px;
   border-right: 1px solid var(--studio-line);
   overflow: auto;
@@ -35,6 +34,7 @@
 }
 .settings-nav :where(nav) button[aria-pressed="true"] {
   background: var(--studio-selection);
+  box-shadow: var(--studio-selected-edge);
   font-weight: 600;
 }
 .settings-window svg {
@@ -45,6 +45,7 @@
   color: var(--studio-blue);
 }
 .settings-detail {
+  background: var(--studio-paper);
   overflow: auto;
   padding: 26px 30px;
 }
@@ -67,7 +68,7 @@
   background: var(--studio-sidebar);
 }
 .style-sample i:nth-child(2) {
-  background: var(--studio-shelf);
+  background: var(--studio-index);
 }
 .style-sample i:last-child {
   background: var(--studio-paper);
@@ -136,7 +137,7 @@
 }
 .settings-window .choices button[aria-pressed="true"] {
   background: var(--studio-paper);
-  box-shadow: 0 1px 4px #0002;
+  box-shadow: var(--studio-lift);
 }
 .swatch {
   background: linear-gradient(120deg, #3263ad, #9cbfff);

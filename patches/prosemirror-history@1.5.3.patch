@@ -1,0 +1,62 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -352,23 +352,18 @@
+     let newHist = new HistoryState(redo ? added : pop.remaining, redo ? pop.remaining : added, null, 0, -1, true);
+     return pop.transform.setSelection(selection).setMeta(historyKey, { redo, historyState: newHist });
+ }
+-let cachedPreserveItems = false, cachedPreserveItemsPlugins = null;
++let preserveItemsByPlugins = new WeakMap();
+ // Check whether any plugin in the given state has a
+ // `historyPreserveItems` property in its spec, in which case we must
+ // preserve steps exactly as they came in, so that they can be
+ // rebased.
+ function mustPreserveItems(state) {
+     let plugins = state.plugins;
+-    if (cachedPreserveItemsPlugins != plugins) {
+-        cachedPreserveItems = false;
+-        cachedPreserveItemsPlugins = plugins;
+-        for (let i = 0; i < plugins.length; i++)
+-            if (plugins[i].spec.historyPreserveItems) {
+-                cachedPreserveItems = true;
+-                break;
+-            }
+-    }
+-    return cachedPreserveItems;
++    let cached = preserveItemsByPlugins.get(plugins);
++    if (cached !== undefined) return cached;
++    let preserve = plugins.some(function (plugin) { return !!plugin.spec.historyPreserveItems; });
++    preserveItemsByPlugins.set(plugins, preserve);
++    return preserve;
+ }
+ /**
+ Set a flag on the given transaction that will prevent further steps
+diff --git a/dist/index.cjs b/dist/index.cjs
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -319,19 +319,14 @@
+     historyState: newHist
+   });
+ }
+-var cachedPreserveItems = false,
+-  cachedPreserveItemsPlugins = null;
++var preserveItemsByPlugins = new WeakMap();
+ function mustPreserveItems(state) {
+   var plugins = state.plugins;
+-  if (cachedPreserveItemsPlugins != plugins) {
+-    cachedPreserveItems = false;
+-    cachedPreserveItemsPlugins = plugins;
+-    for (var i = 0; i < plugins.length; i++) if (plugins[i].spec.historyPreserveItems) {
+-      cachedPreserveItems = true;
+-      break;
+-    }
+-  }
+-  return cachedPreserveItems;
++  var cached = preserveItemsByPlugins.get(plugins);
++  if (cached !== undefined) return cached;
++  var preserve = plugins.some(function (plugin) { return !!plugin.spec.historyPreserveItems; });
++  preserveItemsByPlugins.set(plugins, preserve);
++  return preserve;
+ }
+ function closeHistory(tr) {
+   return tr.setMeta(closeHistoryKey, true);

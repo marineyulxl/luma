@@ -16,6 +16,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { createMarkdownOptions } from "@/lib/markdown"
 import { getApiErrorMessage } from "@/utils"
 
 const extensions = [
@@ -24,7 +25,7 @@ const extensions = [
   TaskItem.configure({ nested: true }),
   TableKit,
 ]
-const parser = new MarkdownManager({ extensions, markedOptions: { gfm: true } })
+const parser = new MarkdownManager({ extensions, ...createMarkdownOptions() })
 const schema = getSchema(extensions)
 type Entry = {
   file: File

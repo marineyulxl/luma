@@ -9,6 +9,7 @@ RUN curl -fsSL https://bun.sh/install | bash
 ENV PATH="/root/.bun/bin:$PATH"
 
 COPY package.json bun.lock /app/
+COPY patches/ /app/patches/
 
 COPY frontend/studio/package.json /app/frontend/studio/
 

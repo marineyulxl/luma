@@ -1,0 +1,24 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -3295,6 +3295,8 @@
+ function destroyInput(view) {
+     if (view.input.mouseDown)
+         view.input.mouseDown.done();
++    if (view.input.hideSelectionGuard)
++        view.dom.ownerDocument.removeEventListener("selectionchange", view.input.hideSelectionGuard);
+     view.domObserver.stop();
+     for (let type in view.input.eventHandlers)
+         view.dom.removeEventListener(type, view.input.eventHandlers[type]);
+diff --git a/dist/index.cjs b/dist/index.cjs
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -3173,6 +3173,8 @@
+ }
+ function destroyInput(view) {
+   if (view.input.mouseDown) view.input.mouseDown.done();
++  if (view.input.hideSelectionGuard)
++    view.dom.ownerDocument.removeEventListener("selectionchange", view.input.hideSelectionGuard);
+   view.domObserver.stop();
+   for (var type in view.input.eventHandlers) view.dom.removeEventListener(type, view.input.eventHandlers[type]);
+   clearTimeout(view.input.composingTimeout);

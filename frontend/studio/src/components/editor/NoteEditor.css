@@ -16,10 +16,22 @@
   caret-color: var(--studio-blue);
 }
 .note-editor .tiptap > p + p {
-  margin-top: 0.45em;
+  margin-top: 0.58em;
+}
+/* Keep the editable DOM intact for selection, find and ProseMirror positions.
+   Never contain interactive block wrappers or their floating controls. */
+@media screen {
+  @container (min-width: 36rem) {
+    .tiptap > .note-short-line {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto 1lh;
+    }
+  }
 }
 .note-editor .tiptap > :is(h1, h2, h3) {
-  margin: 1em 0 0.35em;
+  margin: 1.25em 0 0.4em;
+  line-height: 1.4;
+  text-wrap: pretty;
   letter-spacing: -0.025em;
 }
 .note-editor .tiptap > :is(h4, h5, h6) {
@@ -41,6 +53,10 @@
   text-underline-offset: 3px;
 }
 .note-editor .tiptap blockquote {
+  margin-block: 0.8em;
+  padding: 0.6em 1em;
+  background: color-mix(in srgb, var(--studio-blue) 6%, transparent);
+  border-radius: 0 10px 10px 0;
   border-color: var(--studio-blue);
   color: var(--studio-subtle);
 }
@@ -75,13 +91,12 @@
   z-index: 50;
   width: min(260px, 100vw - 24px);
   padding: 8px;
-  background: var(--studio-paper);
+  background: var(--studio-glass);
+  backdrop-filter: var(--studio-panel-filter, none);
   color: var(--studio-subtle);
   border: 1px solid var(--studio-line);
   border-radius: 14px;
-  box-shadow:
-    0 12px 36px #0b183614,
-    0 2px 6px #0b183608;
+  box-shadow: var(--studio-panel-shadow);
 }
 .note-outline-popup nav {
   max-height: min(65dvh, var(--radix-popover-content-available-height) - 18px);

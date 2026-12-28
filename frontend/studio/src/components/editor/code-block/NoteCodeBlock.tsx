@@ -7,6 +7,8 @@ import type { NodeView } from "@tiptap/pm/view"
 import { type NodeViewRendererProps, ReactRenderer } from "@tiptap/react"
 import { type CodeSettings, NoteCodeBar } from "./NoteCodeBar"
 import type { CodeChange, CodeField } from "./noteCodeMirror"
+import { CodePreview } from "./noteCodePreview"
+import { observeCodeBlock } from "./noteCodeViewport"
 
 function languageOf(node: PMNode) {
   return typeof node.attrs.language === "string" ? node.attrs.language : ""
@@ -69,8 +71,16 @@ function enterCode(view: NodeViewRendererProps["view"], event: KeyboardEvent) {
 class CodeView implements NodeView {
   dom = document.createElement("div")
   private host = document.createElement("div")
-  private fallback = document.createElement("textarea")
-  private bar: ReactRenderer
+  private fallback?: HTMLTextAreaElement
+  private preview: CodePreview
+  private bar?: ReactRenderer
+  private unobserve: () => void
+  private nearby = false
+  private get editing() {
+    return !!(this.field || this.fallback)
+  }
+  private anchor = 0
+  private head = 0
   private field?: CodeField
   private settings?: CodeSettings
   private node: PMNode
@@ -91,36 +101,101 @@ class CodeView implements NodeView {
     }
     this.dom.addEventListener("focusout", () => {
       delete this.dom.dataset.pointerLeft
+      // Radix moves focus to a portal and restores it after closing the menu.
+      requestAnimationFrame(() => this.release())
     })
     this.host.className = "note-code-host min-h-16 overflow-hidden"
-    this.fallback.className =
+    this.preview = new CodePreview(
+      () => this.setSelection(this.anchor, this.head),
+      (anchor, head) => {
+        this.setSelection(anchor, head)
+        this.forward([], anchor, head)
+      },
+    )
+    this.host.append(this.preview.dom)
+    this.dom.append(this.host)
+    this.renderPreview()
+    this.unobserve = observeCodeBlock(this.dom, (nearby) => {
+      this.nearby = nearby
+      if (nearby) this.showBar()
+      else this.release()
+    })
+  }
+
+  private createFallback() {
+    const input = document.createElement("textarea")
+    input.className =
       "block size-full min-h-16 resize-y bg-transparent p-3 font-mono text-sm whitespace-pre [&[wrap=soft]]:whitespace-pre-wrap [&[wrap=soft]]:wrap-anywhere"
-    this.fallback.value = this.node.textContent
-    this.fallback.spellcheck = false
-    this.fallback.oninput = () => this.syncFallback()
-    this.fallback.onselect = () => this.syncFallback()
-    this.fallback.addEventListener("compositionstart", () => {
+    input.spellcheck = false
+    input.oninput = () => this.syncFallback()
+    input.onselect = () => this.syncFallback()
+    input.addEventListener("compositionstart", () => {
       this.composing = true
     })
-    this.fallback.addEventListener("compositionend", () => {
+    input.addEventListener("compositionend", () => {
       this.composing = false
-      this.mount()
+      if (input === document.activeElement) this.mount()
+      else this.release()
     })
-    this.host.append(this.fallback)
+    input.value = this.node.textContent
+    // Preserve the scroll position of a long preview during the async import.
+    input.style.height = `${this.preview.dom.offsetHeight}px`
+    return input
+  }
+
+  private renderPreview() {
+    this.preview.render(
+      this.node.textContent,
+      languageOf(this.node),
+      this.nearby && !this.dom.classList.contains("is-collapsed")
+        ? this.settings
+        : undefined,
+    )
+  }
+
+  private stopEditing() {
+    if (!this.editing) return
+    this.fallback = undefined
+    this.field?.destroy()
+    this.field = undefined
+    this.host.replaceChildren(this.preview.dom)
+    this.renderPreview()
+  }
+
+  private release() {
+    if (
+      this.destroyed ||
+      this.composing ||
+      this.dom.matches(":focus-within, .is-fullscreen, :has([data-state=open])")
+    )
+      return
+    this.stopEditing()
+    if (!this.nearby && this.bar) {
+      this.bar.destroy()
+      this.bar = undefined
+      this.renderPreview()
+    }
+  }
+
+  private showBar() {
+    if (this.bar || this.destroyed) return
+    const props = this.props
     this.bar = new ReactRenderer(NoteCodeBar, {
       editor: props.editor,
       className:
         "note-code-bar flex items-center gap-0.5 border-b px-2 py-1.5 text-muted-foreground",
       props: {
         block: this.dom,
-        collapsed: false,
+        collapsed: this.dom.classList.contains("is-collapsed"),
+        initialSettings: this.settings,
         setCollapsed: (value: boolean) => this.setCollapsed(value),
         language: languageOf(this.node),
         focusCode: () => {
           if (this.destroyed || this.dom.classList.contains("is-collapsed"))
             return false
           if (this.field) this.field.focus()
-          else this.fallback.focus({ preventScroll: true })
+          else if (this.fallback) this.fallback.focus({ preventScroll: true })
+          else this.setSelection(this.anchor, this.head)
           return true
         },
         read: () => this.node.textContent,
@@ -137,25 +212,32 @@ class CodeView implements NodeView {
         },
         configure: (settings: CodeSettings) => {
           this.settings = settings
-          this.fallback.wrap = settings.wrap ? "soft" : "off"
-          this.fallback.setAttribute("aria-label", settings.label)
           if (this.field) this.field.configure(settings)
-          else this.mount()
+          else if (this.fallback) this.mount()
+          else this.renderPreview()
         },
       },
     })
-    this.dom.append(this.bar.element, this.host)
+    this.dom.prepend(this.bar.element)
   }
 
   private mount() {
-    if (!this.settings || this.field || this.destroyed) return
+    const input = this.fallback
+    if (!input || !this.settings || this.destroyed) return
+    input.wrap = this.settings.wrap ? "soft" : "off"
+    input.setAttribute("aria-label", this.settings.label)
     void import("./noteCodeMirror")
       .then(({ createCodeField }) => {
-        if (this.destroyed || this.field || !this.settings || this.composing)
+        if (
+          input !== this.fallback ||
+          this.destroyed ||
+          this.field ||
+          !this.settings ||
+          this.composing
+        )
           return
-        const active = document.activeElement === this.fallback
-        const { selectionStart, selectionEnd, selectionDirection } =
-          this.fallback
+        const active = document.activeElement === input
+        const { selectionStart, selectionEnd, selectionDirection } = input
         const field = createCodeField({
           parent: this.host,
           text: this.node.textContent,
@@ -175,7 +257,8 @@ class CodeView implements NodeView {
         })
         this.field = field
         this.separateHistory = true
-        this.fallback.remove()
+        input.remove()
+        this.fallback = undefined
         if (active) {
           if (selectionDirection === "backward")
             field.select(selectionEnd, selectionStart)
@@ -186,7 +269,7 @@ class CodeView implements NodeView {
   }
 
   private syncFallback() {
-    if (this.field || this.destroyed) return
+    if (!this.fallback || this.destroyed) return
     const { value, selectionStart, selectionEnd } = this.fallback
     const changes =
       value === this.node.textContent
@@ -201,6 +284,8 @@ class CodeView implements NodeView {
     const { view, getPos, editor } = this.props
     const pos = getPos()
     if (pos == null || this.destroyed || !editor.isEditable) return
+    this.anchor = anchor
+    this.head = head
     const base = pos + 1
     const tr = view.state.tr
     if (changes.length) {
@@ -253,17 +338,28 @@ class CodeView implements NodeView {
   private setCollapsed(value: boolean) {
     if (this.dom.classList.contains("is-collapsed") === value) return
     this.dom.classList.toggle("is-collapsed", value)
-    this.bar.updateProps({ collapsed: value })
+    this.bar?.updateProps({ collapsed: value })
+    if (value && this.editing) this.stopEditing()
+    else this.renderPreview()
   }
 
   setSelection(anchor: number, head: number) {
+    this.showBar()
     this.setCollapsed(false)
-    if (this.field) this.field.select(anchor, head)
-    else {
+    this.anchor = Math.min(anchor, this.node.content.size)
+    this.head = Math.min(head, this.node.content.size)
+    if (!this.editing) {
+      this.preview.cancel()
+      this.fallback = this.createFallback()
+      this.host.replaceChildren(this.fallback)
+      this.mount()
+    }
+    if (this.field) this.field.select(this.anchor, this.head)
+    else if (this.fallback) {
       this.fallback.focus({ preventScroll: true })
       this.fallback.setSelectionRange(
-        Math.min(anchor, head),
-        Math.max(anchor, head),
+        Math.min(this.anchor, this.head),
+        Math.max(this.anchor, this.head),
         anchor > head ? "backward" : "forward",
       )
     }
@@ -275,12 +371,13 @@ class CodeView implements NodeView {
     const changedText = !node.content.eq(this.node.content)
     this.node = node
     if (changedLanguage) {
-      this.bar.updateProps({ language: languageOf(node) })
+      this.bar?.updateProps({ language: languageOf(node) })
       this.field?.language(languageOf(node))
     }
+    if (!this.editing && (changedText || changedLanguage)) this.renderPreview()
     if (changedText && !this.forwarding) {
       if (this.field) this.field.update(node.textContent)
-      else if (this.fallback.value !== node.textContent)
+      else if (this.fallback && this.fallback.value !== node.textContent)
         this.fallback.value = node.textContent
     }
     return true
@@ -294,6 +391,8 @@ class CodeView implements NodeView {
   destroy() {
     this.destroyed = true
     this.field?.destroy()
-    this.bar.destroy()
+    this.unobserve()
+    this.preview.cancel()
+    this.bar?.destroy()
   }
 }

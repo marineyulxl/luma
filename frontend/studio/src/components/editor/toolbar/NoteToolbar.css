@@ -9,13 +9,16 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  background: var(--popover);
+  background: var(--studio-pill, var(--popover));
+  backdrop-filter: var(--studio-pill-filter, none);
   min-width: 0;
   border: 1px solid var(--studio-line);
   flex-wrap: wrap;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 4px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  box-shadow:
+    var(--studio-pill-shadow),
+    0 10px 28px light-dark(#10284e14, #0004);
   color: var(--studio-ink);
 }
 .format-strip button {
@@ -35,6 +38,7 @@
 .format-strip button[aria-pressed="true"] {
   color: var(--studio-blue);
   background: var(--studio-selection);
+  box-shadow: var(--studio-selected-edge);
 }
 .format-strip button:disabled {
   opacity: 0.35;

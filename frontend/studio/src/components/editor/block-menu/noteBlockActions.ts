@@ -9,6 +9,7 @@ import type { Item } from "../noteCommands"
 
 export type Block = { pos: number; node: PMNode }
 export const maxIndent = 6
+export const longNoteBlocks = 200
 const activeBlock = new PluginKey<DecorationSet>("noteBlock")
 const indentTypes = [
   "paragraph",
@@ -34,11 +35,23 @@ function blockDecorations(doc: PMNode, pos?: number | null) {
   const marks: Decoration[] = []
   doc.forEach((node, offset) => {
     const indent = indentOf(node)
-    if (!indent && pos !== offset) return
+    // Only defer plain, short lines on wide paper. Estimating wrapped text
+    // as one line shifts selection and outline targets when scrolling.
+    const singleLine =
+      doc.childCount >= longNoteBlocks &&
+      !indent &&
+      (node.type.name === "paragraph" || node.type.name === "heading") &&
+      node.childCount === 1 &&
+      node.firstChild?.isText &&
+      !node.firstChild.marks.length &&
+      node.content.size <= (node.type.name === "heading" ? 20 : 30) &&
+      !/[\r\n\t]/.test(node.firstChild.text ?? "")
+    if (!indent && pos !== offset && !singleLine) return
     const attrs: { class?: string; style?: string } = {}
     if (indent)
       attrs.style = `margin-inline-start:min(${indent * 2}em,${indent * 5}%)`
     if (pos === offset) attrs.class = "note-block-active"
+    else if (singleLine) attrs.class = "note-short-line"
     marks.push(Decoration.node(offset, offset + node.nodeSize, attrs))
   })
   return DecorationSet.create(doc, marks)

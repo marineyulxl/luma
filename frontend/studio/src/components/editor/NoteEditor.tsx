@@ -30,10 +30,11 @@ import { usePlacement } from "@/components/placement/PlacementProvider"
 import { NoteMenu } from "@/components/placement/TreeMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
+import { createMarkdownOptions } from "@/lib/markdown"
 import { type EditorContext, noteLink, noteOrigin } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
 import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
-import { NoteBlockStyle } from "./block-menu/noteBlockActions"
+import { longNoteBlocks, NoteBlockStyle } from "./block-menu/noteBlockActions"
 import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
 import { NoteCodeBlock } from "./code-block/NoteCodeBlock"
 import { clipboardImages } from "./content/clipboardImages"
@@ -97,6 +98,9 @@ export default function NoteEditor({
     if (action === "image") chooser.current?.click()
     else setLinkOpen(true)
   }
+  const [markdownExtension] = useState(() =>
+    Markdown.configure(createMarkdownOptions()),
+  )
   const editor: Editor | null = useEditor({
     // Suspense can delay the commit past Tiptap's cleanup of unmounted views.
     immediatelyRender: false,
@@ -138,7 +142,7 @@ export default function NoteEditor({
       NoteCallout,
       NoteToc,
       NoteImage,
-      Markdown.configure({ markedOptions: { gfm: true } }),
+      markdownExtension,
       TableKit.configure({
         table: {
           renderWrapper: true,
@@ -208,17 +212,23 @@ export default function NoteEditor({
           return false
         }
       },
-      attributes: {
+      attributes: ({ doc }) => ({
+        "data-long-note": String(doc.childCount >= longNoteBlocks),
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": t("workspace.paragraph"),
         class:
           "min-h-72 [&_.tableWrapper]:overflow-x-auto px-2 py-1 leading-7 outline-none [&_ul]:list-disc [&_ol]:list-decimal [&_li]:ms-6 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_hr]:my-3 [&_hr]:border-border [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:pointer-events-none [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:float-start [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:h-0 [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:text-muted-foreground [&>:is(h1,h2,h3,h4,h5,h6).is-empty]:before:content-[attr(data-placeholder)]",
-      },
+      }),
     },
   })
   useEffect(() => {
-    if (saved && editor && !hydrated.current) {
+    if (!saved || !editor || hydrated.current) return
+    // Strict Mode remounts EditorContent and resets its node views. Wait until
+    // that cycle finishes so it only rebuilds the empty document.
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled || editor.isDestroyed || hydrated.current) return
       editor.commands.setContent(saved.body as JSONContent)
       editor.setEditable(true)
       hydrated.current = true
@@ -231,14 +241,19 @@ export default function NoteEditor({
       setSaveState("saved")
       setTitle(saved.title)
       if (titleElement.current) titleElement.current.textContent = saved.title
+    })
+    return () => {
+      cancelled = true
     }
   }, [saved, editor])
+  const canEdit = !noteId || hydrated.current
   const { renameId, setRenameId } = placement
   useEffect(() => {
     const element = titleElement.current
     if (
       !element ||
       !editor ||
+      !canEdit ||
       !renameId ||
       (saved?.id ?? persisted.current?.id) !== renameId
     )
@@ -246,13 +261,12 @@ export default function NoteEditor({
     element.focus()
     window.getSelection()?.selectAllChildren(element)
     setRenameId(undefined)
-  }, [renameId, setRenameId, editor, saved?.id])
+  }, [renameId, setRenameId, editor, saved?.id, canEdit])
   const savedId = saved?.id
   useEffect(() => {
     if (savedId)
       rememberStudioPage(ownerId, { note: savedId, ...noteOrigin(search) })
   }, [ownerId, savedId, search])
-  const canEdit = !noteId || hydrated.current
   const readChanges = () => {
     if (!editor || !canEdit || editor.isDestroyed) return null
     const payload = {

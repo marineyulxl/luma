@@ -65,3 +65,45 @@ body:has(.note-code.is-fullscreen),
 .studio-stage:has(.note-code.is-fullscreen) {
   overflow: hidden;
 }
+
+.note-code:not(:has(.note-code-bar))::before {
+  display: block;
+  content: "";
+  height: 45px;
+}
+.note-code-preview {
+  min-height: 4rem;
+  padding: 0.75rem;
+  overflow: auto;
+  white-space: pre;
+  cursor: text;
+  font: 0.875rem / 1.65 var(--font-mono);
+  tab-size: 4;
+}
+.note-code-preview.is-wrapped {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media screen {
+  .tiptap[data-long-note="true"] .note-code-preview:not(.is-wrapped) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--preview-lines) * 1lh);
+  }
+}
+.note-code-preview.has-lines {
+  counter-reset: code-line;
+  padding-inline-start: calc(2rem + var(--line-digits, 1ch));
+}
+.code-line-number {
+  counter-increment: code-line;
+  position: relative;
+  user-select: none;
+}
+.code-line-number::before {
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  content: counter(code-line);
+  color: var(--muted-foreground);
+  border-inline-end: 1px solid var(--border);
+  padding-inline-end: 0.5rem;
+}

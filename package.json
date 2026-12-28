@@ -1,6 +1,10 @@
 {
   "name": "fastapi-full-stack-template",
   "private": true,
+  "patchedDependencies": {
+    "prosemirror-history@1.5.3": "patches/prosemirror-history@1.5.3.patch",
+    "prosemirror-view@1.44.2": "patches/prosemirror-view@1.44.2.patch"
+  },
   "workspaces": [
     "frontend/*",
     "packages/*"

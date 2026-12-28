@@ -40,6 +40,7 @@ export function NoteCodeBar({
   block,
   collapsed,
   setCollapsed,
+  initialSettings,
   configure,
   changeLanguage,
   focusCode,
@@ -49,6 +50,7 @@ export function NoteCodeBar({
   block: HTMLElement
   collapsed: boolean
   setCollapsed: (value: boolean) => void
+  initialSettings?: CodeSettings
   configure: (settings: CodeSettings) => void
   changeLanguage: (value: string) => void
   focusCode: () => boolean
@@ -56,11 +58,11 @@ export function NoteCodeBar({
 }) {
   const { t } = useTranslation()
   const { resolved, change } = useCodeTheme()
-  const [lines, setLines] = useState(true)
+  const [lines, setLines] = useState(initialSettings?.lines ?? true)
   const [full, setFull] = useState(false)
   const [copiedText, copy] = useCopyToClipboard()
   const copied = copiedText !== null
-  const [wrap, setWrap] = useState(false)
+  const [wrap, setWrap] = useState(initialSettings?.wrap ?? false)
   const restoreFocus = useRef(false)
   const menu = useRef<HTMLDivElement>(null)
   const dark = resolved === "dark"

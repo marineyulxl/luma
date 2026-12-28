@@ -6,6 +6,8 @@
 
 ## 实现方案
 
+A003 沿用 [Studio 材质规范](../design/DESIGN.md)，仅调整 CSS，接口和数据结构不变。
+
 Studio 开发环境在 `frontend/studio/vite.config.ts` 中对 React 与 React DOM 去重并统一预构建。隔离测试入口设置 `PLAYWRIGHT_BASE_URL` 时使用独立的 Vite 缓存目录。登录表单与主题提供器沿用现有实现，认证接口不变。
 
 外观偏好沿用 `Common/Appearance.tsx` 的账号本地存储。`studio.css` 统一提供浅色和深色的默认蓝色，风格不覆盖强调色与选中背景。`UserSettings/SettingsWindow.css` 按手动选择的颜色更新两者，设置预览复用选中背景。
@@ -44,7 +46,11 @@ Studio 开发环境在 `frontend/studio/vite.config.ts` 中对 React 与 React D
 
 - [x] A002 在 `frontend/studio/src/studio.css` 和 `frontend/studio/src/components/UserSettings/SettingsWindow.css` 统一默认强调色，在 `frontend/studio/tests/workspace.spec.ts` 验证实际配色。
 
+- [x] A003 在 Studio 共用样式与设置窗口区分面板和胶囊材质，保留强调色和简约风格。
+
 ## 验收标准
+
+- A003 Chromium 模拟数据验证了切换简约和 macOS 风格时设置窗口关闭和恢复模糊，降低透明度时侧栏搜索与顶栏回退实底。未跑真实账号联调。
 
 - 登录页首次打开、刷新和开发服务重启后，账号与密码输入框可编辑，登录按钮可见，无未捕获页面异常或 `Invalid hook call`。
 

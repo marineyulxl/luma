@@ -3,6 +3,7 @@ FROM oven/bun:1 AS frontend-build
 WORKDIR /app
 
 COPY package.json bun.lock /app/
+COPY patches/ /app/patches/
 COPY frontend/studio/package.json /app/frontend/studio/
 
 WORKDIR /app/frontend/studio
