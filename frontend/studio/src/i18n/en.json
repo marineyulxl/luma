@@ -1,4 +1,8 @@
 {
+  "reader": {
+    "original": "View original",
+    "back": "Back to editing"
+  },
   "extension": {
     "connect": "Connect the Lingnao extension?",
     "description": "Allow the extension to list folders and tags for {{account}} and privately save conversations you confirm. Keep this tab open. Reloading or closing it will disconnect the extension.",
@@ -338,13 +342,13 @@
     "diff": "The note has changed. Reopen version history.",
     "export": "Export Markdown",
     "limited": "Images, toggles, outlines or custom styles were converted to text or markers. The original note is unchanged.",
-    "import": "Import Markdown",
+    "import": "Import Markdown / HTML",
     "choose": "Choose files",
     "folder": "Choose folder",
-    "guide": "Choose UTF-8 .md or .markdown files. Folder structure is preserved. Identical files at the same path are skipped.",
+    "guide": "Choose UTF-8 .md, .markdown, .html or .htm files. HTML keeps a static original and an editable copy without scripts or external resources. Folder structure is preserved. Identical files at the same path are skipped.",
     "filesInfo": "Individual files are unassigned. Up to 2 MB each. Image links are preserved as text.",
     "importNow": "Import {{count}} notes",
-    "noFiles": "No Markdown files found",
+    "noFiles": "No Markdown or HTML files found",
     "working": "Importing…",
     "done": "Done",
     "imported": "Imported",

@@ -159,13 +159,15 @@ test("窄屏 Markdown 部分失败后只重试失败项", async ({ page }) => {
     if (attempts.length === 2) await route.abort("failed")
     else await route.continue()
   })
-  await dialog.locator('input[accept=".md,.markdown"]').setInputFiles(
-    ["英语.md", "历史.md"].map((name) => ({
-      name,
-      mimeType: "text/markdown",
-      buffer: Buffer.from("## 一段文字\n\n- [ ] 未完成"),
-    })),
-  )
+  await dialog
+    .locator('input[accept=".md,.markdown,.html,.htm"]')
+    .setInputFiles(
+      ["英语.md", "历史.md"].map((name) => ({
+        name,
+        mimeType: "text/markdown",
+        buffer: Buffer.from("## 一段文字\n\n- [ ] 未完成"),
+      })),
+    )
   await dialog.getByRole("button", { name: "导入 2 篇" }).click()
   await dialog.getByRole("button", { name: "重试失败项" }).click()
   await expect(dialog.getByText("已导入", { exact: true })).toHaveCount(2)
@@ -173,4 +175,73 @@ test("窄屏 Markdown 部分失败后只重试失败项", async ({ page }) => {
   expect(
     await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true)
+})
+
+test("HTML 导入保留安全原文，编辑稿独立保存", async ({ page }) => {
+  await loginForNoteTest(page)
+  await page.setViewportSize({ width: 1360, height: 1000 })
+  const requests: string[] = []
+  await page.route("https://snapshot.invalid/**", (r) => {
+    requests.push(r.request().url())
+    return r.abort()
+  })
+  await page.goto("/records")
+  await page.getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: /导入 Markdown/ }).click()
+  const dialog = page.getByRole("dialog")
+  const source = await readFile("tests/fixtures/html-study.html", "utf8")
+  const unsafe =
+    '<script>document.title="script executed"</script><img src="https://snapshot.invalid/img"><iframe src="https://snapshot.invalid/frame"></iframe><p onclick="alert(1)" style="background-image:url(https://snapshot.invalid/bg)"></p>'
+  await dialog.locator("input[accept]").setInputFiles({
+    name: "study.html",
+    mimeType: "text/html",
+    buffer: Buffer.from(source + unsafe),
+  })
+  await dialog.getByRole("button", { name: "导入 1 篇" }).click()
+  await expect(dialog.getByText("已导入", { exact: true })).toBeVisible({
+    timeout: 15000,
+  })
+  await dialog.getByRole("button", { name: "完成" }).click()
+  await page
+    .locator(".notes-pane")
+    .getByRole("link", { name: "四小时学习计划", exact: true })
+    .click()
+  const editor = page.locator(".tiptap").first()
+  await expect(editor.locator("h1")).toHaveText("四小时学习计划", {
+    timeout: 15000,
+  })
+  await expect(editor.locator("table")).toHaveCount(2)
+  const chart = editor.locator("table").first()
+  await expect(chart.locator("th").nth(1)).toHaveText("独立编程实践")
+  await expect(chart.locator("td").nth(1)).toHaveText("120 分")
+  await editor.screenshot({
+    path: test.info().outputPath("html-editor.png"),
+    animations: "disabled",
+  })
+  await editor.locator("h1").click()
+  await page.keyboard.press("End")
+  const saved = page.waitForResponse(
+    (r) =>
+      r.url().includes("/contents/") &&
+      ["PUT", "PATCH"].includes(r.request().method()),
+  )
+  await page.keyboard.insertText("·我的修改")
+  expect((await saved).ok()).toBeTruthy()
+  await page.reload()
+  await expect(editor.locator("h1")).toContainText("我的修改")
+  await page.getByRole("button", { name: "查看原文" }).click()
+  const html = page.getByTestId("html-snapshot")
+  await expect(html.locator("h1")).toHaveText("四小时学习计划")
+  await expect(html.getByText("120 分", { exact: true })).toHaveCSS(
+    "background-color",
+    "rgb(57, 132, 118)",
+  )
+  await expect(html.locator("iframe,img,script,[onclick]")).toHaveCount(0)
+  expect(requests).toEqual([])
+  await dialog.screenshot({
+    path: test.info().outputPath("html-preview.png"),
+    animations: "disabled",
+  })
+  await page.getByRole("button", { name: "返回编辑" }).click()
+  await expect(editor.locator("h1")).toContainText("我的修改")
 })

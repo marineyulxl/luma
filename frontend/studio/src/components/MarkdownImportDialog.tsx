@@ -16,6 +16,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { parseHtml } from "@/lib/htmlImport"
 import { createMarkdownOptions } from "@/lib/markdown"
 import { getApiErrorMessage } from "@/utils"
 
@@ -90,7 +91,7 @@ export default function MarkdownImportDialog({ close }: { close: () => void }) {
   const folder = useRef<HTMLInputElement>(null)
   function choose(input: HTMLInputElement) {
     const files = Array.from(input.files ?? []).filter((item) =>
-      /\.(md|markdown)$/i.test(item.name),
+      /\.(md|markdown|html?)$/i.test(item.name),
     )
     input.value = ""
     if (!files.length) toast.info(t("library.noFiles"))
@@ -113,14 +114,22 @@ export default function MarkdownImportDialog({ close }: { close: () => void }) {
           const source = new TextDecoder("utf-8", { fatal: true }).decode(
             await item.file.arrayBuffer(),
           )
-          const { data } = await IngestionService.importMarkdown({
-            body: {
-              batch_id: batch,
-              path: item.path,
-              source,
-              ...parse(source, item.file.name),
-            },
-          })
+          const { data } = /\.html?$/i.test(item.file.name)
+            ? await IngestionService.importHtml({
+                body: {
+                  batch_id: batch,
+                  path: item.path,
+                  ...parseHtml(source, item.file.name),
+                },
+              })
+            : await IngestionService.importMarkdown({
+                body: {
+                  batch_id: batch,
+                  path: item.path,
+                  source,
+                  ...parse(source, item.file.name),
+                },
+              })
           update = {
             status: data.skipped ? "skipped" : "imported",
             error: undefined,
@@ -164,7 +173,7 @@ export default function MarkdownImportDialog({ close }: { close: () => void }) {
           multiple
           type="file"
           ref={file}
-          accept=".md,.markdown"
+          accept=".md,.markdown,.html,.htm"
           onChange={(e) => choose(e.currentTarget)}
         />
         <input

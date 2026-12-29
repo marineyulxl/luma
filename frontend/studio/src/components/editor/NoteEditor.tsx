@@ -29,10 +29,16 @@ import { type Location, outlineKey } from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 import { NoteMenu } from "@/components/placement/TreeMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
+import {
+  DialogContent as SnapshotContent,
+  Dialog as SnapshotDialog,
+  DialogTitle as SnapshotTitle,
+} from "@/components/ui/dialog"
 import { rememberStudioPage } from "@/lib/lastStudioPage"
 import { createMarkdownOptions } from "@/lib/markdown"
 import { type EditorContext, noteLink, noteOrigin } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
+import { HtmlSnapshot } from "../HtmlSnapshot"
 import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { longNoteBlocks, NoteBlockStyle } from "./block-menu/noteBlockActions"
 import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
@@ -266,6 +272,7 @@ export default function NoteEditor({
     window.getSelection()?.selectAllChildren(element)
     setRenameId(undefined)
   }, [renameId, setRenameId, editor, saved?.id, canEdit])
+  const [reading, setReading] = useState(false)
   const savedId = saved?.id
   useEffect(() => {
     if (savedId)
@@ -610,6 +617,37 @@ export default function NoteEditor({
       </EditorHeaderSlot>
       <EditorHeaderSlot side="trailing">
         <div className="flex min-h-6 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1 text-xs text-muted-foreground">
+          {saved?.html_snapshot && (
+            <>
+              <button
+                type="button"
+                className="hover:text-foreground"
+                onClick={() => setReading(true)}
+              >
+                {t("reader.original")}
+              </button>
+              <SnapshotDialog open={reading} onOpenChange={setReading}>
+                <SnapshotContent
+                  aria-describedby={undefined}
+                  className="flex max-h-[90dvh] flex-col gap-3 overflow-hidden sm:max-w-4xl"
+                >
+                  <SnapshotTitle className="truncate pe-10">
+                    {t("reader.original")} · {saved.title}
+                  </SnapshotTitle>
+                  <div className="overflow-auto">
+                    <HtmlSnapshot html={saved.html_snapshot} />
+                  </div>
+                  <button
+                    type="button"
+                    className="self-end text-sm"
+                    onClick={() => setReading(false)}
+                  >
+                    {t("reader.back")}
+                  </button>
+                </SnapshotContent>
+              </SnapshotDialog>
+            </>
+          )}
           {saveState !== "idle" && (
             <span
               key={saveFeedback}
