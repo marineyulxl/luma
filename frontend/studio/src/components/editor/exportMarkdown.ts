@@ -28,6 +28,9 @@ export async function exportMarkdown(
   function convert(node: JSONContent): JSONContent {
     const content = node.content?.map(convert)
     switch (node.type) {
+      case "conversationLayout":
+        limited = true
+        return { type: "paragraph", content }
       case "noteToc":
       case "image":
         limited = true

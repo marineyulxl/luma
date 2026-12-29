@@ -1,7 +1,24 @@
 {
   "reader": {
     "original": "查看原文",
-    "back": "返回编辑"
+    "back": "返回编辑",
+    "open": "查看原对话",
+    "matches": "对话消息",
+    "notes": "笔记",
+    "more": "更多消息",
+    "me": "我",
+    "ai": "AI",
+    "unknown": "未知角色",
+    "error": "无法加载对话，请重试",
+    "loading": "正在读取对话…",
+    "fragment": "片段收藏于",
+    "count": "条消息",
+    "noTree": "未记录分支关系，按收藏顺序显示",
+    "gap": "中间有未收藏的消息",
+    "parent": "上级消息",
+    "absent": "上级消息未收藏",
+    "reply": "回复",
+    "media": "部分媒体未保存"
   },
   "extension": {
     "connect": "连接灵脑浏览器插件？",

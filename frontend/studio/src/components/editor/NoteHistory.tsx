@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { getApiErrorMessage } from "@/utils"
+import { ConversationBlock } from "./ConversationBlock"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
 
 function Preview({ body }: { body: JSONContent }) {
@@ -28,6 +29,7 @@ function Preview({ body }: { body: JSONContent }) {
     editable: false,
     content: body,
     extensions: [
+      ConversationBlock,
       StarterKit.configure({ link: { openOnClick: false } }),
       TaskList,
       TaskItem.configure({ nested: true }),

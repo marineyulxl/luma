@@ -1,0 +1,97 @@
+.conversation-layout {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  font-size: 15px;
+  line-height: 1.8;
+  padding: 0.25rem 0;
+}
+.conversation-layout .clip-p {
+  margin: 0.5em 0;
+  white-space: pre-line;
+}
+.conversation-layout
+  :is(.clip-h1, .clip-h2, .clip-h3, .clip-h4, .clip-h5, .clip-h6) {
+  font-size: 1.08em;
+  font-weight: 700;
+  margin: 1.3em 0 0.5em;
+  line-height: 1.5;
+}
+.conversation-layout :is(.clip-h1, .clip-h2) {
+  font-size: 1.24em;
+}
+.conversation-layout .clip-card {
+  margin: 0.9em 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1em;
+}
+.conversation-layout .clip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0.35em 0;
+}
+.conversation-layout .clip-row > * {
+  min-width: 0;
+  margin-block: 0;
+}
+.conversation-layout .clip-row > .clip-column {
+  flex: 1;
+}
+.conversation-layout
+  .clip-row
+  > :last-child:not(:first-child, .clip-bar, .clip-column) {
+  margin-inline-start: auto;
+}
+.conversation-layout .clip-bar {
+  flex-basis: 0;
+  text-align: center;
+  color: white;
+  padding: 0.35em 0;
+  border-radius: 5px;
+  font-weight: 600;
+  font-size: 0.85em;
+  text-shadow: 0 1px 3px #0008;
+  min-height: 1.6em;
+}
+.conversation-layout .clip-dot {
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  flex: none;
+}
+.conversation-layout :is(.clip-checked, .clip-unchecked) {
+  font-size: 1.3em;
+  margin-inline-end: 0.35em;
+}
+.conversation-layout :is(.clip-ul, .clip-ol) {
+  padding-inline-start: 1em;
+}
+.conversation-layout .clip-li {
+  margin: 0.25em 0;
+}
+.conversation-layout .clip-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.75rem 0;
+}
+.conversation-layout :is(.clip-td, .clip-th) {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.6rem;
+}
+.conversation-layout .clip-th {
+  background: var(--muted);
+}
+.conversation-layout .clip-pre {
+  white-space: pre;
+  overflow: auto;
+  padding: 1em;
+  border-radius: 10px;
+  background: var(--muted);
+}
+.conversation-layout .clip-blockquote {
+  border-inline-start: 3px solid var(--border);
+  padding-inline-start: 1em;
+}

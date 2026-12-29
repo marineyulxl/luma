@@ -38,9 +38,11 @@ import { rememberStudioPage } from "@/lib/lastStudioPage"
 import { createMarkdownOptions } from "@/lib/markdown"
 import { type EditorContext, noteLink, noteOrigin } from "@/lib/noteNavigation"
 import { getApiErrorCode } from "@/utils"
+import { ConversationReader } from "../ConversationReader"
 import { HtmlSnapshot } from "../HtmlSnapshot"
 import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { longNoteBlocks, NoteBlockStyle } from "./block-menu/noteBlockActions"
+import { ConversationBlock } from "./ConversationBlock"
 import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
 import { NativeCodeBlock } from "./code-block/NativeCodeBlock"
 import { clipboardImages } from "./content/clipboardImages"
@@ -113,6 +115,7 @@ export default function NoteEditor({
     editable: !noteId,
     onUpdate: () => setRevision((value) => value + 1),
     extensions: [
+      ConversationBlock,
       StarterKit.configure({
         codeBlock: false,
         dropcursor: {
@@ -646,6 +649,24 @@ export default function NoteEditor({
                   </button>
                 </SnapshotContent>
               </SnapshotDialog>
+            </>
+          )}
+          {saved?.has_conversation && (
+            <>
+              <button
+                type="button"
+                className="hover:text-foreground"
+                onClick={() => setReading(true)}
+              >
+                {t("reader.open")}
+              </button>
+              {reading && (
+                <ConversationReader
+                  key={saved.id}
+                  note={saved.id}
+                  close={() => setReading(false)}
+                />
+              )}
             </>
           )}
           {saveState !== "idle" && (

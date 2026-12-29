@@ -1,7 +1,24 @@
 {
   "reader": {
     "original": "View original",
-    "back": "Back to editing"
+    "back": "Back to editing",
+    "open": "View conversation",
+    "matches": "Messages",
+    "notes": "Notes",
+    "more": "More messages",
+    "me": "Me",
+    "ai": "AI",
+    "unknown": "Unknown",
+    "error": "Could not load conversation. Try again.",
+    "loading": "Loading conversation…",
+    "fragment": "Fragment saved",
+    "count": "messages",
+    "noTree": "No branch information. Shown in saved order.",
+    "gap": "Some messages were skipped",
+    "parent": "Parent message",
+    "absent": "Parent unavailable",
+    "reply": "Reply",
+    "media": "Some media was omitted"
   },
   "extension": {
     "connect": "Connect the Lingnao extension?",

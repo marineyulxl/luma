@@ -2,11 +2,13 @@ import { Search, X } from "lucide-react"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { ConversationReader, MessageResults } from "./ConversationReader"
 import { NoteList, useNoteSummaries } from "./NoteList"
 import { useTagFilter } from "./NoteTags"
 
 export function NoteSearch({ close }: { close: () => void }) {
   const { t } = useTranslation()
+  const [target, setTarget] = useState<{ note: string; message: string }>()
   const [value, setValue] = useState("")
   const term = useDeferredValue(value.trim())
   const { filter, tag } = useTagFilter()
@@ -15,6 +17,8 @@ export function NoteSearch({ close }: { close: () => void }) {
     tag,
     preview: true,
   })
+  if (target)
+    return <ConversationReader {...target} close={() => setTarget(undefined)} />
   return (
     <Dialog
       open
@@ -67,6 +71,7 @@ export function NoteSearch({ close }: { close: () => void }) {
           {!term && !tag && (
             <h3 className="note-group">{t("workspace.recent")}</h3>
           )}
+          <MessageResults setTarget={setTarget} term={term} tag={tag} />
           <NoteList query={query} term={term} onSelect={close} search />
         </div>
         <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground">
