@@ -94,7 +94,11 @@ def detail(
         )
     ).one()
     document = Document.model_validate(body.body_json)
+    from app.modules.ingestion.reader import file_snapshot, has_conversation
+
     return ContentDetail(
+        has_conversation=has_conversation(db, owner, content_id),
+        html_snapshot=file_snapshot(db, owner, content_id),
         **row.model_dump(
             include=set(ContentDetail.model_fields) & set(Content.model_fields)
         ),

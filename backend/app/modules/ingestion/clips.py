@@ -84,7 +84,19 @@ def render(
         label = ROLES[msg.role]
         if msg.occurred_at:
             label += " · " + msg.occurred_at.isoformat()
-        nodes.extend([paragraph(label, bold=True), paragraph(msg.text)])
+        nodes.append(paragraph(label, bold=True))
+        if msg.html and msg.editable:
+            nodes.extend(msg.editable.content)
+        elif msg.layout:
+            nodes.append(
+                EditorNode(
+                    type="conversationLayout",
+                    attrs={"layout": json.loads(json.dumps(msg.layout))},
+                    content=[EditorNode(type="text", text=msg.text)],
+                )
+            )
+        else:
+            nodes.append(paragraph(msg.text))
         if msg.missing_media:
             nodes.append(paragraph("〔图片或附件未收藏〕"))
     if clip.memo.strip():
@@ -139,7 +151,15 @@ def previous_messages(
 
 
 def original(message: ClipMessage) -> dict[str, object]:
-    return {"text": message.text, "missing_media": message.missing_media}
+    result: dict[str, object] = {
+        "text": message.text,
+        "missing_media": message.missing_media,
+    }
+    if message.html:
+        result["html"] = message.html
+    if message.layout:
+        result["layout"] = [list(span) for span in message.layout]
+    return result
 
 
 def save(db: Session, owner: UUID, clip: ConversationClip) -> ClipResult:
@@ -147,7 +167,12 @@ def save(db: Session, owner: UUID, clip: ConversationClip) -> ClipResult:
         raise ApiError(403, "account_changed", "账号已变更，请重新连接")
     lock_owner(db, owner)
     request = f"clip:{clip.request_id}"
-    fingerprint = digest(clip.model_dump(mode="json"))
+    payload = clip.model_dump(mode="json")
+    for row in payload["messages"]:
+        for field in ("html", "editable", "layout"):
+            if row[field] is None:
+                del row[field]
+    fingerprint = digest(payload)
     replay = db.exec(
         select(ImportItem)
         .join(ImportJob, col(ImportJob.id) == ImportItem.job_id)
@@ -170,7 +195,10 @@ def save(db: Session, owner: UUID, clip: ConversationClip) -> ClipResult:
 
     key = f"clip:{clip.platform}:{clip.conversation_id or clip.page_id}"
     checksum = digest(
-        [m.model_dump(mode="json", exclude={"occurred_at"}) for m in clip.messages]
+        [
+            {k: v for k, v in row.items() if k not in {"occurred_at", "editable"}}
+            for row in payload["messages"]
+        ]
     )
     target, pending = previous_messages(db, owner, clip, key, checksum)
     if clip.append_to and clip.append_to != target:

@@ -13,7 +13,7 @@ from app.modules.content.models import ContentSource
 from app.modules.content.schemas import ContentCreate
 from app.modules.content.service import create
 from app.modules.ingestion.models import ImportItem, ImportJob, Source, SourceVersion
-from app.modules.ingestion.schemas import MarkdownImport, MarkdownResult
+from app.modules.ingestion.schemas import HtmlImport, MarkdownImport, MarkdownResult
 from app.modules.organization.models import Folder
 from app.modules.organization.schemas import FolderCreate
 from app.modules.organization.service import (
@@ -50,6 +50,18 @@ def directories(db: Session, owner: UUID, names: list[str]) -> UUID | None:
 def import_markdown(
     db: SessionDep, user: CurrentUser, body: MarkdownImport
 ) -> MarkdownResult:
+    return import_file(db, user.id, body, "markdown")
+
+
+@router.post("/imports/html", operation_id="import_html")
+def import_html(db: SessionDep, user: CurrentUser, body: HtmlImport) -> MarkdownResult:
+    return import_file(db, user.id, body, "html")
+
+
+def import_file(
+    db: Session, owner: UUID, body: MarkdownImport, kind: str
+) -> MarkdownResult:
+    extensions = (".html", ".htm") if kind == "html" else (".md", ".markdown")
     parts = body.path.split("/")
     if (
         len(parts) > 64
@@ -57,13 +69,12 @@ def import_markdown(
             not x.strip() or x.strip() in {".", ".."} or "\\" in x or "\0" in x
             for x in parts
         )
-        or not parts[-1].lower().endswith((".md", ".markdown"))
+        or not parts[-1].lower().endswith(extensions)
         or len(body.source.encode()) > 2_000_000
         or "\0" in body.source
         or "\0" in body.title
     ):
-        raise ApiError(422, "invalid_file", "Markdown 文件名或内容无效")
-    owner = user.id
+        raise ApiError(422, "invalid_file", "文件名或内容无效")
     lock_owner(db, owner)
     digest = sha256(body.source.encode()).hexdigest()
     previous = db.exec(
@@ -77,7 +88,7 @@ def import_markdown(
     if previous and previous.content_id:
         return MarkdownResult(content_id=previous.content_id, skipped=True)
     now = get_datetime_utc()
-    key = f"markdown:{body.batch_id}"
+    key = f"{kind}:{body.batch_id}"
     job = db.exec(
         select(ImportJob).where(
             ImportJob.owner_id == owner, ImportJob.idempotency_key == key
@@ -123,7 +134,7 @@ def import_markdown(
         source_id=source.id,
         revision=1,
         checksum=digest,
-        metadata_json={"path": body.path, "markdown": body.source},
+        metadata_json={"path": body.path, kind: body.source},
         captured_at=now,
         created_at=now,
     )

@@ -1,12 +1,14 @@
 """ingestion 业务数据模型。"""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, HttpUrl, model_validator
+from pydantic import AfterValidator, AwareDatetime, Field, HttpUrl, model_validator
 
 from app.core.schemas import ApiModel, Page
 from app.modules.content.schemas import Document
+
+from .snapshot import clean_html
 
 
 class MarkdownImport(ApiModel):
@@ -15,6 +17,13 @@ class MarkdownImport(ApiModel):
     source: str = Field(max_length=2000000)
     title: str = Field(max_length=1024)
     body: Document
+
+
+SnapshotHTML = Annotated[str, AfterValidator(clean_html)]
+
+
+class HtmlImport(MarkdownImport):
+    source: SnapshotHTML
 
 
 class MarkdownResult(ApiModel):
@@ -196,13 +205,82 @@ class ConversationMessagePage(Page[ConversationMessage]):
     pass
 
 
+# UTF-16 offsets match browser String.slice, including emoji.
+Layout = list[tuple[int, int, str, int, str]]
+
+
 class ClipMessage(ApiModel):
+    html: SnapshotHTML | None = None
+    editable: Document | None = None
+    layout: Layout | None = Field(default=None, max_length=5000)
     role: Literal["user", "assistant", "unknown"]
     text: str = Field(min_length=1, max_length=200_000)
     message_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,128}$")
     occurred_at: AwareDatetime | None = None
     gap: bool = False
     missing_media: bool = False
+
+    @model_validator(mode="after")
+    def valid_layout(self) -> Self:
+        if self.editable is not None and (
+            not self.html or self.editable.image_ids() or not self.editable.has_text()
+        ):
+            raise ValueError("原文编辑稿无效")
+        if self.layout is None:
+            return self
+        length = len(self.text.encode("utf-16-le")) // 2
+        stack = [length]
+        previous = 0
+        for start, end, kind, size, color in self.layout:
+            while len(stack) > 1 and start >= stack[-1]:
+                stack.pop()
+            if not (
+                previous <= start <= end <= stack[-1]
+                and len(stack) <= 48
+                and 0 <= size <= 1000
+                and kind
+                in {
+                    "p",
+                    "h1",
+                    "h2",
+                    "h3",
+                    "h4",
+                    "h5",
+                    "h6",
+                    "strong",
+                    "em",
+                    "del",
+                    "code",
+                    "pre",
+                    "blockquote",
+                    "ol",
+                    "ul",
+                    "li",
+                    "table",
+                    "thead",
+                    "tbody",
+                    "tr",
+                    "td",
+                    "th",
+                    "card",
+                    "row",
+                    "column",
+                    "bar",
+                    "dot",
+                    "checked",
+                    "unchecked",
+                    "hr",
+                }
+                and (
+                    not color
+                    or (len(color) == 6 and all(c in "0123456789abcdef" for c in color))
+                )
+            ):
+                raise ValueError("消息排版无效")
+            previous = start
+            if end > start:
+                stack.append(end)
+        return self
 
 
 class ConversationClip(ApiModel):
@@ -228,7 +306,10 @@ class ConversationClip(ApiModel):
             or any(not s.strip() or "\0" in s for s in fields)
             or any(len(tag) > 80 for tag in self.tags)
             or "\0" in self.memo
-            or sum(len(s.encode()) for s in fields) > 2_000_000
+            or sum(len(s.encode()) for s in fields)
+            + sum(len(m.html.encode()) for m in self.messages if m.html)
+            + sum(len(str(m.layout).encode()) for m in self.messages if m.layout)
+            > 2_000_000
             or (self.append_to is None) != (self.expected_version is None)
         ):
             raise ValueError("请核对收藏内容、目录和消息编号")

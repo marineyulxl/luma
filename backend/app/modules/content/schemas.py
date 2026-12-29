@@ -32,6 +32,7 @@ class EditorNode(ApiModel):
         "detailsSummary",
         "detailsContent",
         "callout",
+        "conversationLayout",
         "noteToc",
         "blockquote",
         "codeBlock",
@@ -188,6 +189,8 @@ class ContentSummary(NoteHeader):
 
 
 class ContentDetail(ContentSummary):
+    has_conversation: bool = False
+    html_snapshot: str | None = None
     body: Document
     tag_ids: list[UUID]
     attachment_ids: list[UUID]

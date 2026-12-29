@@ -101,6 +101,21 @@ export type BuiltinIcon = {
  */
 export type ClipMessage = {
     /**
+     * Html
+     */
+    html?: string | null;
+    editable?: Document_Input | null;
+    /**
+     * Layout
+     */
+    layout?: Array<[
+        number,
+        number,
+        string,
+        number,
+        string
+    ]> | null;
+    /**
      * Role
      */
     role: 'user' | 'assistant' | 'unknown';
@@ -231,6 +246,14 @@ export type ContentDetail = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Has Conversation
+     */
+    has_conversation?: boolean;
+    /**
+     * Html Snapshot
+     */
+    html_snapshot?: string | null;
     body: Document_Output;
     /**
      * Tag Ids
@@ -456,7 +479,7 @@ export type EditorNode_Input = {
     /**
      * Type
      */
-    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
+    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'conversationLayout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
     /**
      * Text
      */
@@ -486,7 +509,7 @@ export type EditorNode_Output = {
     /**
      * Type
      */
-    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
+    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'conversationLayout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
     /**
      * Text
      */
@@ -690,6 +713,32 @@ export type FolderPatch = {
 };
 
 /**
+ * Fragment
+ */
+export type Fragment = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Platform
+     */
+    platform: string;
+    /**
+     * Captured At
+     */
+    captured_at: string;
+    /**
+     * Messages
+     */
+    messages: Array<Turn>;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -697,6 +746,55 @@ export type HTTPValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * Hit
+ */
+export type Hit = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Message Id
+     */
+    message_id: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+};
+
+/**
+ * HtmlImport
+ */
+export type HtmlImport = {
+    /**
+     * Batch Id
+     */
+    batch_id: string;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Title
+     */
+    title: string;
+    body: Document_Input;
 };
 
 /**
@@ -1085,6 +1183,58 @@ export type TrashPage = {
      * Next Cursor
      */
     next_cursor: string | null;
+};
+
+/**
+ * Turn
+ */
+export type Turn = {
+    /**
+     * Html
+     */
+    html?: string | null;
+    /**
+     * Layout
+     */
+    layout?: Array<[
+        number,
+        number,
+        string,
+        number,
+        string
+    ]> | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Occurred At
+     */
+    occurred_at: string | null;
+    /**
+     * Gap
+     */
+    gap: boolean;
+    /**
+     * Missing Media
+     */
+    missing_media: boolean;
+    /**
+     * External Id
+     */
+    external_id: string | null;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
 };
 
 /**
@@ -2235,6 +2385,31 @@ export type importMarkdownResponses = {
 
 export type importMarkdownResponse = importMarkdownResponses[keyof importMarkdownResponses];
 
+export type importHtmlData = {
+    body: HtmlImport;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/html';
+};
+
+export type importHtmlErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type importHtmlError = importHtmlErrors[keyof importHtmlErrors];
+
+export type importHtmlResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkdownResult;
+};
+
+export type importHtmlResponse = importHtmlResponses[keyof importHtmlResponses];
+
 export type saveConversationClipData = {
     body: ConversationClip;
     path?: never;
@@ -2259,6 +2434,78 @@ export type saveConversationClipResponses = {
 };
 
 export type saveConversationClipResponse = saveConversationClipResponses[keyof saveConversationClipResponses];
+
+export type searchMessagesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Tag Id
+         */
+        tag_id?: string | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/api/v1/conversations/messages';
+};
+
+export type searchMessagesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type searchMessagesError = searchMessagesErrors[keyof searchMessagesErrors];
+
+export type searchMessagesResponses = {
+    /**
+     * Response Searchmessages
+     *
+     * Successful Response
+     */
+    200: Array<Hit>;
+};
+
+export type searchMessagesResponse = searchMessagesResponses[keyof searchMessagesResponses];
+
+export type readConversationData = {
+    body?: never;
+    path: {
+        /**
+         * Content Id
+         */
+        content_id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/by-note/{content_id}';
+};
+
+export type readConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type readConversationError = readConversationErrors[keyof readConversationErrors];
+
+export type readConversationResponses = {
+    /**
+     * Response Readconversation
+     *
+     * Successful Response
+     */
+    200: Array<Fragment>;
+};
+
+export type readConversationResponse = readConversationResponses[keyof readConversationResponses];
 
 export type attachmentsUploadData = {
     body: Body_attachments_upload;

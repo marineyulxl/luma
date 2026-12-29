@@ -10,7 +10,11 @@
 
 标签管理及单项关联见[目录规格](../specs/organization.md#api-接口)。历史列表、历史详情和恢复在 /contents/{content_id}/history 下，恢复需 expected_version。POST /imports/markdown 接收单篇原文、相对路径、批次和结构化正文。Markdown 下载由 Studio 本地生成。
 
-`POST /imports/extension` 由 Studio 当前账号提交[网页对话收藏](../specs/extension.md)。`account_id` 必须与登录账号相同，`request_id` 用于重试。一次最多 500 条纯文字消息，单条最多 20 万字符，标题、标签及消息合计不超过 2 MB。响应包含 `content_id`、`version`、`added`，状态为 `saved`、`duplicate` 或 `partial`。部分重复的 `pending` 返回从零开始的待添加消息下标。确认追加需附上 `append_to` 和 `expected_version`，冲突返回 409。按平台和会话 ID 构造来源链接。
+`POST /imports/html` 与 Markdown 导入使用相同批次、路径和编辑稿字段，路径以 .html 或 .htm 结尾。`source` 是客户端清洗的静态 HTML（至多 2 MB），服务端限制标签、样式及深度，非法输入返回 422。返回 content_id 和 skipped。仅所有者可从笔记详情 `html_snapshot` 读取文件快照。网页收藏的消息可另带 `html` 与 `editable`，分别保存为原始消息快照与独立笔记正文。原对话接口返回消息 html。没有新增表或迁移。
+
+[对话阅读器](../specs/conversation-reader.md)沿用当前账号认证。笔记详情的 `has_conversation` 表示是否有关联的原始对话。`GET /conversations/messages` 以 `q`（1–255 字符）搜索原消息文字，可传 `tag_id` 和非负 `offset`，每次至多 10 条，返回笔记 ID、标题、消息 ID、角色和摘要。`GET /conversations/by-note/{content_id}` 返回按收藏时间排列的片段，含平台、标题、采集时间和有序消息。消息保留原文、角色、原时间、缺口及媒体标记，外部 ID 和父 ID 可为空。无对话、已删除或不属于当前用户均返回 404。
+
+`POST /imports/extension` 由 Studio 当前账号提交[网页对话收藏](../specs/extension.md)。`account_id` 必须与登录账号相同，`request_id` 用于重试。一次最多 500 条消息，单条文字最多 20 万字符，标题、标签、文字及排版合计预算 2 MB。消息可带 `layout`，最多 5000 个按先序排列的区间，每项为 [起点, 终点, 类型, 千分比, 颜色]。起止为正文 UTF-16 偏移，左闭右开，允许嵌套或并列，禁止交叉。类型限 ClipMessage 白名单，颜色为空或六位小写十六进制。读取原对话时一并返回。笔记以 `conversationLayout` 块保留文字和区间。响应包含 `content_id`、`version`、`added`，状态为 `saved`、`duplicate` 或 `partial`。部分重复的 `pending` 返回从零开始的待添加消息下标。确认追加需附上 `append_to` 和 `expected_version`，冲突返回 409。按平台和会话 ID 构造来源链接。
 
 目录树返回正文版本供删除校验。`DELETE /contents/{content_id}` 将单篇笔记移入回收站。`GET /trash` 和 `GET /trash/{content_id}` 仅返回本人的已删除笔记。`POST /trash/{content_id}/restore` 恢复为私人笔记，`DELETE /trash/{content_id}` 永久删除。两个删除操作通过查询参数提交 expected_version，恢复通过请求体提交。
 
