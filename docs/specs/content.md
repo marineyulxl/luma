@@ -30,6 +30,7 @@ P023 沿用 [Studio 材质规范](../design/DESIGN.md)，仅调整 CSS，接口�
 | GET | /api/v1/contents/{content_id}/history | 版本列表 | offset、limit，按版本倒序 | 已实现 |
 | GET | /api/v1/contents/{content_id}/history/{version} | 版本详情 | RevisionDetail 含结构化正文 | 已实现 |
 | POST | /api/v1/contents/{content_id}/history/{version}/restore | 恢复选定版本 | VersionRequest → ContentDetail | 已实现 |
+| POST | /api/v1/imports/html | 导入静态 HTML 和编辑稿 | HtmlImport → content_id、skipped，详见 [API](../architecture/API.md) | 已实现 |
 | POST | /api/v1/imports/markdown | 批量中单项导入 | batch_id、path、source、title、body → content_id、skipped | 已实现 |
 | PATCH | /api/v1/contents/{content_id} | 保存编辑 | title、body、expected_version；版本不符返回 409，越权返回 404 | 已实现 |
 | DELETE | /api/v1/contents/{content_id} | 移入回收站 | 查询 expected_version，成功返回 204 | 已实现 |
@@ -96,6 +97,10 @@ P023 沿用 [Studio 材质规范](../design/DESIGN.md)，仅调整 CSS，接口�
 - 网页选区粘贴到正文时，优先使用剪贴板图片文件。仅有 HTML 图片时，Studio 从 `img` 的 `src` 读取内嵌图片或允许跨域读取的 HTTP(S) 图片，请求省略凭据和来源页地址。每张图片最大 5 MiB。上传成功后按原顺序插入私有图片，读取失败时保留一同复制的文字并提示改用「复制图片」或上传文件。
 - 正文图片右侧手柄支持拖动或左右方向键等比缩放，双击或按回车恢复原始大小。拖动时预览，松手后将像素宽度保存到图片节点的 `attrs.width`。旧图片和复位后的图片按原始尺寸显示，显示宽度始终受正文容器限制。历史预览只读。
 
+### HTML 原文与编辑稿
+
+通过账号菜单导入 UTF-8 的 .html、.htm 文件或目录。每份文件最多 2 MB。frontend/shared/htmlSnapshot.ts 在惰性模板中读取，按白名单重建元素和基础样式，移除脚本、外部资源、事件与链接。仅处理内联样式和部分简单 CSS 选择器。Studio 用 Tiptap 将安全内容转为可编辑文档。后端 snapshot.py 再核验，复用文件导入事务，将清洗后的原文写入来源版本。详情查看原文时重新过滤并隔离样式。色条和标签两行宽度逐项匹配时，编辑稿转成配对表格。修改笔记保留原文，原文不参与 Markdown 导出。重复判断基于相对路径及清洗后内容摘要。
+
 ### 搜索与 Markdown 交换
 
 标题和正文按中文连续短语或混合词检索，保留原有仅搜标题的调用。目录与命中片段随结果显示。Markdown 批量选择文件或目录，逐项报告结果，保留路径和来源，单篇导出可编辑文本。全局搜索保留方向键和 Enter 打开，Esc 退出。中文跨行内格式匹配，按账号隔离并排除回收站。
@@ -159,7 +164,10 @@ Studio 使用 Tiptap Markdown 读写。每个 UTF-8 文件最多 2 MB，选择�
 - [x] H003 实现历史列表、预览及恢复，继承权限和并发检查。
 - [x] H004 增加历史面板，完成计时、权限与恢复验收。公开发布未上线，隔离联调待后续完成。
 
+- [x] P024 HTML 文件导入、目录复用、原文只读、编辑稿保存与隔离验证。
 - [x] P023 调整笔记列表选中描边、段落与标题间距、引用底色。工具栏、大纲和位置菜单复用工作区材质，正文保持实底。
+
+- [x] 支持[对话阅读器](conversation-reader.md)的新收藏块 conversationLayout。笔记保存保留文本及布局，用户可移动、删除整个静态块或在块外编辑。
 
 ## 验收标准
 
@@ -169,6 +177,7 @@ Studio 使用 Tiptap Markdown 读写。每个 UTF-8 文件最多 2 MB，选择�
 - B017 在同一页面反复切换带代码块的笔记和普通笔记，Markdown 块规则数保持不变。纯图片笔记切至新草稿后，即使没有新的编辑操作，旧实例也应可回收。`tests/note-save.spec.ts` 用 WeakRef 配合 Chromium 请求回收来验证，刷新页面不能代替切换。对照测试记录固定笔记往返后的小笔记 JS 堆和节点数，另测不干预回收时的进程峰值与静置占用。
 - B017 隔离 Chromium 回归 53 项通过。Chrome 159 本机回放同一份 411 个代码块的正文及小笔记，拦截接口和附件请求。生产构建往返 15 轮，回到小笔记并主动回收后，JS 堆从 46.34 降至 13.92 MiB，节点从 21,857 降至 419。另跑 50 轮，节点保持 419，JS 堆为 14.81 MiB。进程占用仍随轮次波动和增长，以上是单机观察值。
 
+- P024 模拟 HTML 样例应展示四色时间条与表格。编辑后刷新正文持久，原文标题不变。脚本和外部请求被过滤。保留 Markdown 导入、导出和失败重试的浏览器回归。
 - P023 Chromium 模拟笔记验证三栏选中、选文字浮栏、搜索及深色阅读，390px 窄屏无横向溢出。未覆盖真实保存流程。
 
 - P022 从目录和全部记录打开同一笔记时地址相同且无查询参数，刷新、前进和后退保留对应的列表状态。首次保存期间继续输入或切换页面后，按新地址重开仍为同一篇。隔离 Chromium 已覆盖这些路径、直接打开、正文插入链接及插件打开收藏。未验证真机浏览器。
