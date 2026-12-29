@@ -104,6 +104,12 @@ export function ExtensionConnection({
           request.kind === "save" &&
           request.body.account_id === owner
         ) {
+          if (request.body.messages.some((m) => m.html)) {
+            const { parseHtml } = await import("@/lib/htmlImport")
+            for (const message of request.body.messages) {
+              if (message.html) message.editable = parseHtml(message.html).body
+            }
+          }
           const { data: result } = await IngestionService.saveConversationClip({
             body: request.body,
           })

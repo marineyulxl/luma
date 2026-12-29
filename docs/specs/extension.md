@@ -83,6 +83,10 @@ Tab 可达所有操作，空格切换勾选，Esc 依次收起二级选项和预
 - [x] EXT-03 在 `backend/app/modules/` 与 `frontend/extension/` 明确授权和收藏契约，验证断开、重试、去重、账号隔离。
 - [x] EXT-04 在 `frontend/extension/entrypoints/sidepanel/main.tsx` 生成笔记路径，在 `frontend/studio/` 支持打开与搜索收藏，在 `frontend/studio/tests/` 验证 AC-20。
 - [ ] EXT-05 在 `frontend/extension/` 补充真实站点长聊天、虚拟列表与分支样本，实测 Chrome 工具栏授权、Edge，补齐英文与焦点恢复。
+- [x] EXT-10 0.1.7 在自动读取和手动划选时从已预览的文字提取静态 HTML 和有限计算样式。Studio 将快照转换成编辑稿，原消息独立保存快照。超出单条 50 万字符快照上限时退回排版标记或纯文本。实际网页结构待复验。
+- [x] EXT-09 新 ChatGPT 回复自动读取及手动划选共用 layout.ts，从预览文字定位标题、强调、清单、表格和部分卡片色条。接口仍用 POST /imports/extension，排版字段见[运行契约](../architecture/API.md)。不存网页 HTML 或脚本，不追溯改写已有收藏。Edge 模拟页覆盖两条采集路径和四色条比例，未验证真实站点控件。
+- [x] EXT-08 ChatGPT 同轮无角色普通段落按未知角色供手选。自动漏读可显式划选并单独预览一条 AI 片段，替换当前选择，保留提交前原文复核。结构提示仅在本地显示固定标记名，不发送给 Studio。真实页面待验。
+- [x] EXT-07 在正文区识别独立 article 下的回复和新增中英文发言人标题。同轮明确问题之后的无标记 dir=auto 段落按未知角色供手选。构建后运行 `node frontend/extension/tests/capture.mjs`，Edge 模拟页面 7 例通过，真实页面待复验。
 - [x] EXT-06 在 `frontend/extension/lib/extract.ts` 兼容 ChatGPT 按轮次展示的消息，使用 `frontend/studio/tests/extension.spec.ts` 回归同一轮内独立勾选、生成状态、隐藏分支及旧版结构。
 - [x] EXT-07 在 `frontend/extension/lib/chatgpt.ts` 按发言人切分无特定类名的回复，在 `frontend/studio/tests/extension.spec.ts` 验证一问一答、预览后改写与多轮中只收藏回复。
 - [x] EXT-08 将多级文件夹和笔记地址改动打入 0.1.3，核对 ZIP 与本地加载目录，补测未归类收藏和旧归属字段移除。

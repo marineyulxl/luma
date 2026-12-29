@@ -25,7 +25,29 @@ function speaker(el: HTMLElement): Role | undefined {
     .replace(/[：:]$/, "")
     .replace(/\s+/g, " ")
   if (/^(你\s*[说說]|You said)$/i.test(label)) return "user"
-  if (/^(ChatGPT\s*[说說]|ChatGPT said)$/i.test(label)) return "assistant"
+  if (
+    /^(ChatGPT\s*(?:[说說]|回复|回覆|回答)|ChatGPT said|ChatGPT replied)$/i.test(
+      label,
+    )
+  )
+    return "assistant"
+}
+
+function isCard(el: HTMLElement) {
+  if (!el.matches("div,section,article") || !el.textContent?.trim())
+    return false
+  if (
+    el.querySelector(
+      'input[type="checkbox"],[role="checkbox"],[role="progressbar"],table',
+    )
+  )
+    return true
+  const style = getComputedStyle(el)
+  return (
+    parseFloat(style.borderTopWidth) > 0 &&
+    parseFloat(style.borderRadius) >= 6 &&
+    el.getBoundingClientRect().width > 100
+  )
 }
 
 function fromAuthor(el: HTMLElement, excluded: string): Message {
@@ -38,6 +60,34 @@ function fromAuthor(el: HTMLElement, excluded: string): Message {
       !part.parentElement?.closest(selector) &&
       part.checkVisibility(),
   )
+  if (role === "assistant" && parts.length) {
+    // ChatGPT can insert a standalone widget between Markdown containers.
+    const containers = new Set(parts)
+    for (const part of parts) {
+      const parent = part.parentElement
+      if (!parent || !el.contains(parent)) continue
+      for (const child of parent.children) {
+        if (
+          child instanceof HTMLElement &&
+          !containers.has(child) &&
+          !child.closest(`${excluded},${chatControls}`) &&
+          !child.querySelector(selector) &&
+          child.checkVisibility() &&
+          isCard(child)
+        )
+          containers.add(child)
+      }
+    }
+    if (containers.size !== parts.length)
+      return {
+        role,
+        parts: Array.from(containers).sort((a, b) =>
+          a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+            ? -1
+            : 1,
+        ),
+      }
+  }
   return { role, parts: parts.length ? parts : [el] }
 }
 
@@ -70,6 +120,7 @@ function splitTurn(root: HTMLElement, excluded: string): Message[] {
     )
       wrappers.add(parent)
   }
+  let prose: Message | undefined
   let current: Message | undefined
   function begin(role: Role) {
     const message: Message = { role, parts: [] }
@@ -99,6 +150,24 @@ function splitTurn(root: HTMLElement, excluded: string): Message[] {
       node.matches(`${excluded},${chatControls}`)
     )
       return
+    // Some turns have a tagged question followed by unlabelled prose.
+    // Never assign an author solely from its position after the question.
+    if (
+      !current &&
+      node instanceof HTMLElement &&
+      (messages.at(-1)?.role === "user" ||
+        (prose && messages.at(-1) === prose)) &&
+      (node.matches("p,pre,ul,ol,h1,h2,h3,h4,h5,h6,table") ||
+        isCard(node) ||
+        (node.matches("div,section,article") &&
+          node.querySelector("p,pre,ul,ol"))) &&
+      !node.matches(body) &&
+      !node.querySelector(body)
+    ) {
+      if (!prose || messages.at(-1) !== prose) prose = begin("unknown")
+      prose.parts.push(node)
+      return
+    }
     if (current) {
       if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) return
       current.parts.push(node)
@@ -132,12 +201,35 @@ function splitTurn(root: HTMLElement, excluded: string): Message[] {
 export function chatGptMessages(excluded: string): Message[] {
   const selector = `${author},${turn}`
   const messages: Message[] = []
-  for (const root of document.querySelectorAll<HTMLElement>(selector)) {
+  // Keep fallback articles inside the transcript. Never scan standalone
+  // Markdown across the page or shadow an already recognised turn.
+  const article = "main article,[role=main] article"
+  const grouped = new Set<HTMLElement>()
+  for (const root of document.querySelectorAll<HTMLElement>(
+    `${selector},${article}`,
+  )) {
     if (
+      !root.matches(selector) &&
+      (root.querySelector(turn) ||
+        root.parentElement?.closest("article") ||
+        (!Array.from(root.querySelectorAll<HTMLElement>(heading)).some(
+          (el) => speaker(el) === "assistant",
+        ) &&
+          !root.querySelector(
+            '[data-message-author-role="user"],.markdown,.markdown-body',
+          )))
+    )
+      continue
+    if (
+      grouped.has(root) ||
       root.parentElement?.closest(selector) ||
       root.closest(`${excluded},${chatControls}`)
     )
       continue
+    if (!root.matches(selector)) {
+      for (const child of root.querySelectorAll<HTMLElement>(author))
+        grouped.add(child)
+    }
     if (root.matches(author)) {
       messages.push(fromAuthor(root, excluded))
     } else {

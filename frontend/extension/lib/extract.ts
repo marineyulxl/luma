@@ -1,5 +1,7 @@
+import { captureHtml } from "../../shared/htmlSnapshot"
 import { type Item, source } from "./chat"
 import { chatControls, chatGptMessages } from "./chatgpt"
+import { captureLayout } from "./layout"
 
 const skip =
   '[inert],button,[role="button"],textarea,input,select,script,style,svg,nav,[hidden],[aria-hidden="true"],[contenteditable="true"],[data-testid="attachment_file_item"]'
@@ -118,6 +120,11 @@ export function extract() {
       const item: Item = {
         role,
         text,
+        html: role !== "user" ? captureHtml(parts, text, excluded) : undefined,
+        layout:
+          !doubao && role !== "user"
+            ? captureLayout(parts, text, excluded)
+            : undefined,
         message_id: /^[\w-]{1,128}$/.test(raw) ? raw : null,
         occurred_at:
           time &&

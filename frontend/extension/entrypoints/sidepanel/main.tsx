@@ -101,6 +101,8 @@ function Header({ close }: { close: () => void }) {
   )
 }
 function Panel({ link, auto }: { link: Link; auto: boolean }) {
+  const [structure, setStructure] = useState("")
+  const [noReply, setNoReply] = useState(false)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [ids, setIds] = useState<number[]>([])
   const [mode, setMode] = useState<Mode>("all")
@@ -150,7 +152,14 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
       setOptions(choices)
       port.current?.close()
       const opened = await capture((e) => {
+        if (e.type === "noReply") {
+          setNoReply(true)
+          return
+        }
         if (e.type === "snapshot") {
+          setNoReply(false)
+          setStructure(e.structure ?? "")
+          if (e.structure) setEdited(undefined)
           setError("")
           setSnapshot(e.snapshot)
           setResult(undefined)
@@ -276,6 +285,33 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
       在灵脑打开
     </button>
   )
+  const manualReply = snapshot?.platform === "chatgpt" && !locked && (
+    <div>
+      <p>
+        {structure
+          ? "仅预览划选的 AI 回复。重新读取可返回全部对话。"
+          : "漏了回复？用鼠标在网页划选一条已生成的 GPT 回复，再点下方按钮。将替换当前选择。"}
+      </p>
+      <button
+        className="link"
+        type="button"
+        onClick={() => port.current?.reply()}
+      >
+        只选划线内容作为 AI 回复
+      </button>
+      {noReply && (
+        <p role="alert">
+          请等生成结束，只划选回复正文（最多 20 万字），不要包含提问或输入框。
+        </p>
+      )}
+      {structure && (
+        <details>
+          <summary>页面结构（不含正文）</summary>
+          <p style={{ overflowWrap: "anywhere" }}>{structure}</p>
+        </details>
+      )}
+    </div>
+  )
   const disconnect = () => {
     if (!fields.memo || confirm("断开连接并放弃未保存的补记？"))
       void chrome.storage.session.remove("link")
@@ -288,6 +324,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
           <h1>{snapshot ? "未识别到消息" : "收藏对话"}</h1>
           <p>已连接 {link.account}。请保持 Studio 标签页打开。</p>
           {status}
+          {manualReply}
           <button
             type="button"
             className="primary"
@@ -347,6 +384,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                   </button>
                 ))}
               </div>
+              {manualReply}
               <label className="count">
                 <input
                   type="checkbox"
@@ -404,6 +442,11 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                         />
                         <span>
                           <b>{roles[m.role]}</b>
+                          {m.html
+                            ? " · 原文快照"
+                            : m.layout?.length
+                              ? " · 保留排版"
+                              : ""}
                           {m.busy ? " · 生成中" : ""}
                           {m.missing_media ? " · 不含附件" : ""}
                           {"\n"}

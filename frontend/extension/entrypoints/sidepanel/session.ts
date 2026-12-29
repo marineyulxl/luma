@@ -17,7 +17,8 @@ export async function connect() {
 }
 
 type Event =
-  | { type: "snapshot"; snapshot: Snapshot; ids?: number[] }
+  | { type: "snapshot"; snapshot: Snapshot; ids?: number[]; structure?: string }
+  | { type: "noReply" }
   | { type: "toggle"; index: number }
   | { type: "all"; checked: boolean; ids: number[] }
   | { type: "exit" }
@@ -56,6 +57,7 @@ export async function capture(receive: (event: Event) => void) {
       disconnected = true
       port.disconnect()
     },
+    reply: () => port.postMessage({ type: "reply" }),
     read: (ids: number[]) => port.postMessage({ type: "read", ids }),
     update: (ids: number[], locked: boolean) =>
       !disconnected && port.postMessage({ type: "update", ids, locked }),

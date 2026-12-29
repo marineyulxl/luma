@@ -2,6 +2,7 @@ import { defineUnlistedScript } from "wxt/utils/define-unlisted-script"
 import { reselect, unchanged } from "../lib/chat"
 import { extract } from "../lib/extract"
 import { overlay } from "../lib/overlay"
+import { selectedReply } from "../lib/reply"
 
 export default defineUnlistedScript(() => {
   const scope = globalThis as typeof globalThis & {
@@ -22,7 +23,9 @@ export default defineUnlistedScript(() => {
     let view: ReturnType<typeof overlay> | undefined
     let items: ReturnType<typeof extract>["rows"][number]["item"][] = []
     const send = (message: object) => port.postMessage(message)
+    let manual: ReturnType<typeof selectedReply>
     function read(ids?: number[]) {
+      manual = undefined
       const { site, rows } = extract()
       const next = rows.map((r) => r.item)
       view?.destroy()
@@ -56,7 +59,34 @@ export default defineUnlistedScript(() => {
       }
       if (message.type === "update") view?.update(message.ids, message.locked)
       if (message.type === "read") read(message.ids)
+      if (message.type === "reply" && location.hostname === "chatgpt.com") {
+        const reply = selectedReply()
+        if (!reply) {
+          send({ type: "noReply" })
+          return
+        }
+        const { site } = extract()
+        manual = reply
+        items = [reply.item]
+        view?.destroy()
+        view = undefined
+        send({
+          type: "snapshot",
+          snapshot: { ...site, page_id, items },
+          ids: [0],
+          structure: reply.structure,
+        })
+      }
       if (message.type === "verify") {
+        if (manual) {
+          send({
+            type:
+              manual.valid() && message.ids.length === 1 && message.ids[0] === 0
+                ? "verified"
+                : "stale",
+          })
+          return
+        }
         const now = extract().rows.map((r) => r.item)
         send({
           type: unchanged(items, now, message.ids) ? "verified" : "stale",
