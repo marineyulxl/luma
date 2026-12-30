@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.modules.ai.agent import chat
-from app.modules.ai.deepseek import DeepSeekError, validated_key
+from app.modules.ai.model import ModelConfig, ModelError, resolve_model
 from app.modules.ai.schemas import MAX_HISTORY, ChatRequest, Turn
 
 DEMO = (
@@ -16,9 +16,9 @@ DEMO = (
 )
 
 
-async def ask_turn(request: ChatRequest) -> Turn:
+async def ask_turn(request: ChatRequest, config: ModelConfig) -> Turn:
     answer = ""
-    async with aclosing(chat(request, settings.DEEPSEEK_API_KEY)) as events:
+    async with aclosing(chat(request, config)) as events:
         async for event in events:
             data = event.data
             if event.kind == "step":
@@ -41,17 +41,17 @@ async def ask_turn(request: ChatRequest) -> Turn:
             elif event.kind == "done":
                 print("本轮完成。")
                 return Turn(question=request.question, answer=answer)
-    raise DeepSeekError("对话意外中断。")
+    raise ModelError("对话意外中断。")
 
 
 def main(*, demo: bool) -> int:
     try:
-        validated_key(settings.DEEPSEEK_API_KEY)
-    except DeepSeekError as exc:
+        config = resolve_model(settings)
+    except ModelError as exc:
         print(str(exc), file=sys.stderr)
         return 1
     print(
-        f"问题和最近 {MAX_HISTORY} 轮问答将发给 DeepSeek，可能计费。仅输入公开练习材料。"
+        f"问题和最近 {MAX_HISTORY} 轮问答将发给 {config.provider}（{config.model}），可能计费。仅输入公开练习材料。"
     )
     if not demo:
         print("/new 清空上下文，/exit 退出，生成时按 Ctrl+C 停止本轮。")
@@ -78,7 +78,7 @@ def main(*, demo: bool) -> int:
             continue
         try:
             request = ChatRequest(question=question, history=history)
-            turn = asyncio.run(ask_turn(request))
+            turn = asyncio.run(ask_turn(request, config))
         except KeyboardInterrupt:
             print("\n已取消，本轮未加入历史。")
             if demo:
@@ -90,7 +90,7 @@ def main(*, demo: bool) -> int:
             )
             if demo:
                 return 1
-        except DeepSeekError as exc:
+        except ModelError as exc:
             print(f"\n{exc}", file=sys.stderr)
             if demo:
                 return 1
@@ -99,7 +99,7 @@ def main(*, demo: bool) -> int:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="运行 DeepSeek 流式对话与样例搜索")
+    parser = argparse.ArgumentParser(description="运行流式对话与样例搜索")
     parser.add_argument(
         "--demo", action="store_true", help="使用两条固定的公开问题演示"
     )

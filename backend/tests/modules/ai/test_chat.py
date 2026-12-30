@@ -21,6 +21,7 @@ from scripts import chat
 URL = f"{settings.API_V1_STR}/ai/chat/stream"
 QUESTION = {"question": "搜索样例笔记"}
 KEY = "fake-key-for-tests"
+OPENAI_KEY = "fake-other-provider-key"
 
 
 def frame(
@@ -55,6 +56,7 @@ def reply(*frames: str) -> httpx.Response:
 
 class Model:
     def __init__(self) -> None:
+        self.openai = False
         self.requests: list[dict[str, Any]] = []
         self.responses: list[httpx.Response] = []
 
@@ -62,7 +64,14 @@ class Model:
 @pytest.fixture
 def model(monkeypatch: pytest.MonkeyPatch) -> Model:
     model = Model()
+    monkeypatch.setattr(settings, "AI_PROVIDER", "deepseek")
+    monkeypatch.setattr(settings, "DEEPSEEK_MODEL", "deepseek-flash")
     monkeypatch.setattr(settings, "DEEPSEEK_API_KEY", SecretStr(KEY))
+    monkeypatch.setattr(settings, "OPENAI_MODEL", "test-model")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", SecretStr(OPENAI_KEY))
+    monkeypatch.setenv("OPENAI_ORG_ID", "test-org")
+    monkeypatch.setenv("OPENAI_PROJECT_ID", "test-project")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid")
     monkeypatch.delenv("OPENAI_CUSTOM_HEADERS", raising=False)
     monkeypatch.setitem(app.dependency_overrides, get_db, lambda: None)
     monkeypatch.setitem(
@@ -74,9 +83,21 @@ def model(monkeypatch: pytest.MonkeyPatch) -> Model:
     async def send(
         _client: httpx.AsyncClient, request: httpx.Request, **_kwargs: object
     ) -> httpx.Response:
-        assert request.url == "https://api.deepseek.com/chat/completions"
-        assert request.headers["authorization"] == f"Bearer {KEY}"
-        model.requests.append(json.loads(request.content))
+        body = json.loads(request.content)
+        if model.openai:
+            assert request.url == "https://api.openai.com/v1/chat/completions"
+            assert request.headers["authorization"] == f"Bearer {OPENAI_KEY}"
+            assert body["model"] == "test-model"
+            assert body["max_completion_tokens"] == 1024
+            assert "thinking" not in body and "max_tokens" not in body
+        else:
+            assert request.url == "https://api.deepseek.com/chat/completions"
+            assert request.headers["authorization"] == f"Bearer {KEY}"
+            assert "openai-organization" not in request.headers
+            assert "openai-project" not in request.headers
+            assert body["max_tokens"] == 1024 and "max_completion_tokens" not in body
+            assert body["thinking"] == {"type": "disabled"}
+        model.requests.append(body)
         response = model.responses.pop(0)
         response.request = request
         return response
@@ -91,7 +112,7 @@ def post(body: dict[str, Any] = QUESTION) -> list[tuple[str, dict[str, Any]]]:
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/event-stream")
     assert "no-store" in res.headers["cache-control"]
-    assert KEY not in res.text
+    assert KEY not in res.text and OPENAI_KEY not in res.text
     events = []
     for block in res.text.strip().splitlines():
         if block.startswith("event: "):
@@ -132,7 +153,13 @@ def test_stream_order_usage_and_history(model: Model) -> None:
     assert [m["content"] for m in body["messages"][1:]] == list("甲乙丙丁戊")
 
 
-def test_interleaved_calls_and_matching_results(model: Model) -> None:
+@pytest.mark.parametrize("provider", ["deepseek", "openai"])
+def test_interleaved_calls_and_matching_results(
+    model: Model, monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    model.openai = provider == "openai"
+    monkeypatch.setattr(settings, "AI_PROVIDER", provider)
+    monkeypatch.setattr(settings, "DEEPSEEK_MODEL", "test-deepseek")
     model.responses.extend(
         [
             reply(
@@ -152,6 +179,10 @@ def test_interleaved_calls_and_matching_results(model: Model) -> None:
         ]
     )
     events = post()
+    for body in model.requests:
+        assert body["model"] == ("test-model" if model.openai else "test-deepseek")
+        assert body["stream"] and body["stream_options"]["include_usage"]
+        assert body["tools"][0]["function"]["name"] == "search_notes"
     assert [data["status"] for event, data in events if event == "tool"] == [
         "hit",
         "empty",
@@ -244,6 +275,69 @@ def test_provider_rejection(model: Model) -> None:
     assert events[-1][0] == "error" and "429" in events[-1][1]["message"]
 
 
+def test_openai_failure_does_not_fall_back(
+    model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model.openai = True
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openai")
+    model.responses.append(httpx.Response(401, text=OPENAI_KEY))
+    events = post()
+    assert events[-1][0] == "error"
+    assert "OPENAI_API_KEY" in events[-1][1]["message"]
+    assert len(model.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("provider", "variable", "value"),
+    [
+        ("invalid", "AI_PROVIDER", "invalid"),
+        ("openai", "OPENAI_MODEL", ""),
+        ("openai", "OPENAI_API_KEY", None),
+        ("openai", "OPENAI_API_KEY", SecretStr("bad key")),
+        ("deepseek", "DEEPSEEK_MODEL", "bad\nmodel"),
+        ("deepseek", "DEEPSEEK_API_KEY", None),
+    ],
+)
+def test_invalid_config_stops_before_stream(
+    model: Model,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    provider: str,
+    variable: str,
+    value: str | SecretStr | None,
+) -> None:
+    monkeypatch.setattr(settings, "AI_PROVIDER", provider)
+    monkeypatch.setattr(settings, variable, value)
+    assert chat.main(demo=True) == 1
+    assert variable in capsys.readouterr().err
+    with TestClient(app) as client:
+        response = client.post(URL, json=QUESTION)
+    assert response.status_code == 503
+    assert response.json()["code"] == "ai_unavailable"
+    assert variable in response.json()["message"]
+    assert not model.requests
+
+
+def test_openai_terminal_demo(
+    model: Model, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openai")
+    model.openai = True
+    model.responses.extend(
+        [
+            reply(frame("星桥读书会", finish="stop")),
+            reply(frame(calls=[call(0, '{"query":"星桥"}')], finish="tool_calls")),
+            reply(frame("青竹书屋", finish="stop")),
+        ]
+    )
+    assert chat.main(demo=True) == 0
+    assert model.requests[1]["messages"][-2]["content"] == "星桥读书会"
+    assert "松果七号" in model.requests[2]["messages"][-1]["content"]
+    output = capsys.readouterr().out
+    assert "OpenAI（test-model）" in output and "search_notes" in output
+    assert OPENAI_KEY not in output and KEY not in output
+
+
 def test_http_guards_and_openapi(model: Model, monkeypatch: pytest.MonkeyPatch) -> None:
     method = app.openapi()["paths"][URL]["post"]
     assert (
@@ -252,6 +346,10 @@ def test_http_guards_and_openapi(model: Model, monkeypatch: pytest.MonkeyPatch) 
     )
     with TestClient(app) as client:
         for invalid in [
+            {**QUESTION, "provider": "openai"},
+            {**QUESTION, "model": "other"},
+            {**QUESTION, "api_key": "other"},
+            {**QUESTION, "base_url": "https://example.invalid"},
             {"question": " "},
             {"question": "a" * 2001},
             {**QUESTION, "role": "system"},

@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- [模型配置](development/DEVELOPMENT.md#对话与-ai-开发路线)支持在后端切换 DeepSeek 和 OpenAI。已有 DeepSeek 配置继续生效。新增 `scripts.check_model` 检查当前模型，终端和开发环境 SSE 共用配置。供应商使用独立密钥，失败时不会自动改发给另一家。
+
 - 新增 [DeepSeek 流式对话与最小 Agent Loop](specs/model-access.md)。终端支持追问、清空历史和打断生成。开发环境的超级用户可通过 `POST /api/v1/ai/chat/stream` 接收 SSE。搜索工具只读两条公开样例，不连接私人笔记库。
 
 - 后端增加 [DeepSeek 单轮调用检查](development/DEVELOPMENT.md#对话与-ai-开发路线)，用于查看固定测试问题的回复和 Token 用量。密钥可选，启动应用不会自动请求模型。

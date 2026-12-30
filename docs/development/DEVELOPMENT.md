@@ -104,18 +104,26 @@ bun run --filter luma-extension build
 
 ### 第三阶段：大模型接入与最小 Agent Loop
 
-**3.1–3.4 已完成。** 2026-12-30 用 DeepSeek 实测单轮问答、终端追问、只读样例搜索和 FastAPI 流式事件。在 backend 下运行 `uv run --locked python -m scripts.chat --demo` 可重现两轮问答。详见[大模型接入规格](../specs/model-access.md)。下一步是 3.5，从已经跑通的调用里提取模型适配与配置。
+**3.1–3.5 已完成。** 2026-12-30 用 DeepSeek 实测单轮问答、终端追问、只读样例搜索和 FastAPI 流式事件。OpenAI 适配已用模拟响应验证。详见[大模型接入规格](../specs/model-access.md)。下一步是 3.6，在 Studio 接入多轮对话、流式显示、停止与错误反馈。
 
-在项目根目录的 `.env` 中添加 `DEEPSEEK_API_KEY`，值填入本人在 [DeepSeek 开放平台](https://platform.deepseek.com/) 创建的密钥。不要写入前端、示例配置或版本库。完成依赖安装后，在项目根目录运行以下命令，无需启动 Studio 或 API 服务。
+在根目录 `.env` 或后端环境变量中配置。已有 `DEEPSEEK_API_KEY` 可继续使用，默认选用 DeepSeek。密钥不要写入前端、示例配置或版本库。
+
+| AI_PROVIDER | 模型名 | 密钥 |
+| --- | --- | --- |
+| `deepseek`（默认） | `DEEPSEEK_MODEL` 默认 `deepseek-flash` | [DeepSeek 开放平台](https://platform.deepseek.com/) 的 `DEEPSEEK_API_KEY` |
+| `openai` | 必填 `OPENAI_MODEL`，选择支持 Chat Completions、流式输出与工具调用的模型 | 独立的 `OPENAI_API_KEY` |
+
+修改后重启后端或重新运行脚本。供应商地址固定，不读取 `OPENAI_BASE_URL`。使用前请取消设置 `OPENAI_CUSTOM_HEADERS`。配置错误或请求失败时不会自动改用另一家。以下命令从项目根目录运行，不需要启动 Studio 或 API 服务。每条检查或演示都会发送公开练习材料，可能产生费用。
 
 ```powershell
 cd backend
-uv run --locked python -m scripts.check_deepseek
+uv run --locked python -m scripts.check_model
+uv run --locked python -m scripts.chat --demo
 ```
 
-每次执行会向 DeepSeek 的 `deepseek-flash` 发送一次「请用一句简短的中文解释大模型中的 Token 是什么。」，可能产生 API 费用。输出上限为 128 Token。未配置密钥时直接提示并退出。
+第一条 Python 命令会显示供应商和模型名，发送一次固定问题「请用一句简短的中文解释大模型中的 Token 是什么。」，输出预算 128 Token。第二条演示追问和样例搜索。去掉 `--demo` 进入交互模式。原命令 `uv run --locked python -m scripts.check_deepseek` 始终使用 DeepSeek，忽略 `AI_PROVIDER`。
 
-运行后对照[模型调用代码](../../backend/app/modules/ai/deepseek.py)看三个字段。请求里的 `messages` 只包含这次提问，响应里的 `choices[0].message.content` 是回答，`usage` 中的 `prompt_tokens`、`completion_tokens` 和 `total_tokens` 分别是服务端统计的输入、输出和总用量。
+单轮检查可对照[模型调用代码](../../backend/app/modules/ai/completions.py)看三个字段。请求里的 `messages` 只包含这次提问，响应里的 `choices[0].message.content` 是回答，`usage` 中的 `prompt_tokens`、`completion_tokens` 和 `total_tokens` 分别是服务端统计的输入、输出和总用量。
 
 #### 第三阶段的学习顺序
 
@@ -125,7 +133,7 @@ uv run --locked python -m scripts.check_deepseek
 | 3.2 流式响应 | 先在终端逐段显示回复，再通过 FastAPI 提供 SSE | 已实测增量和完成事件，模拟断连验证上游流关闭 |
 | 3.3 多轮对话 | 手动维护 `messages`，按顺序追加提问与回答 | 已实测追问，离线验证清空、最近 6 轮和中断处理 |
 | 3.4 最小 Agent Loop | 用原生 SDK 手写循环，在样例笔记上实现只读 `search_notes` | 已实测直接回答与工具命中，离线验证空结果、异常和 4 步上限 |
-| 3.5 模型适配与配置 | 从已有调用中提取统一接口，配置供应商和模型 | 切换配置后复用同一对话和工具逻辑 |
+| 3.5 模型适配与配置 | 从已有调用中提取统一接口，配置供应商和模型 | 已验证切换配置复用同一对话和工具逻辑，DeepSeek 实测，OpenAI 离线验证 |
 | 3.6 Studio 对话 | 接入多轮对话、增量显示、停止和错误反馈 | 可以发起、打断并继续对话 |
 | 3.7 授权笔记上下文 | 先支持手动选取笔记，再将样例搜索替换为当前账号获准范围内的关键词搜索 | 用户先预览再确认外发内容，拒绝后不发送笔记片段 |
 | 3.8 LangChain 对比 | 用相同模型、参数、材料和工具做独立示例，正式调用保留原生 SDK | 对比消息组装、工具调用、流式事件、用量统计、排错和依赖成本 |

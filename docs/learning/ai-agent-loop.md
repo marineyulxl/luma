@@ -6,7 +6,7 @@
 
 ## 先跑一遍
 
-在项目根目录打开 PowerShell。使用根目录 `.env` 中已有的 `DEEPSEEK_API_KEY`，不用启动 Studio 或数据库。真实演示会计费，练习时只输入公开材料。
+在项目根目录打开 PowerShell。本讲义使用默认的 DeepSeek 配置和根目录 `.env` 中已有的 `DEEPSEEK_API_KEY`，不用启动 Studio 或数据库。演示遵循当前 `AI_PROVIDER` 设置，真实请求会计费，练习时只输入公开材料。
 
 ```powershell
 cd backend
@@ -31,9 +31,9 @@ uv run --locked python -m scripts.chat --demo
 uv run --locked python -m scripts.check_deepseek
 ```
 
-跟着 [check_deepseek.py](../../backend/scripts/check_deepseek.py) 的 `main` 进入 [deepseek.py](../../backend/app/modules/ai/deepseek.py) 的 `ask`。先找三个地方。
+跟着 [check_deepseek.py](../../backend/scripts/check_deepseek.py) 的 `main`，经过 [check_model.py](../../backend/scripts/check_model.py) 进入 [completions.py](../../backend/app/modules/ai/completions.py) 的 `ask`。先找三个地方。
 
-1. `validated_key` 在请求前检查密钥。不要在调试器或日志里打印请求头。
+1. [model.py](../../backend/app/modules/ai/model.py) 的 `validated_key` 在请求前检查密钥。不要在调试器或日志里打印请求头。
 2. `client.chat.completions.create` 把模型名和 `messages` 发到 DeepSeek。这里使用兼容接口的 OpenAI Python SDK。要判断请求去了哪里，看 `base_url`。
 3. `choices[0].message.content` 是回答。确认 `finish_reason` 为 `stop` 后再使用。用量从 `usage` 读，缺失时只能说未知。
 
@@ -41,7 +41,7 @@ uv run --locked python -m scripts.check_deepseek
 
 ## 3.2　看见第一段回答时，程序还能做什么
 
-打开 [agent.py](../../backend/app/modules/ai/agent.py)，从 `stream=True` 找到 `async for chunk in stream`。每收到一小段，`Step.add` 一边拼出完整文本，一边交回本次新增的文字。终端的 [ask_turn](../../backend/scripts/chat.py) 用 `flush=True` 立即显示。FastAPI 的 [stream_chat](../../backend/app/modules/ai/router.py) 把同一批事件编码成 SSE。
+打开 [completions.py](../../backend/app/modules/ai/completions.py) 的 `ChatSession.stream` 找到 `stream=True`，再看 [agent.py](../../backend/app/modules/ai/agent.py) 的 `async for chunk in stream`。每收到一小段，`Step.add` 一边拼出完整文本，一边交回本次新增的文字。终端的 [ask_turn](../../backend/scripts/chat.py) 用 `flush=True` 立即显示。FastAPI 的 [stream_chat](../../backend/app/modules/ai/router.py) 把同一批事件编码成 SSE。
 
 用另一条公开样例「请查样例笔记，海风骑行队在哪出发？只回答地点。」实测，收到的事件顺序如下。
 
@@ -143,4 +143,4 @@ uv run --locked python -m pytest -q tests/modules/ai
 
 **自查**　一次助手输出可包含多个调用，每个调用都要单独回填。只有收到 done 才更新历史，失败前的完整轮次仍在。最后一步没有下一次模型请求来读取工具结果，因此直接停止。
 
-读完能自己讲清「谁记住了活动名、谁查出了暗号、谁决定循环结束」，就可以进入 3.5。到时再把 DeepSeek 的请求细节和这段对话流程分开。
+读完能自己讲清「谁记住了活动名、谁查出了暗号、谁决定循环结束」，就可以进入 3.5，对照模型配置和调用代码，看看换供应商后哪些逻辑能直接复用。

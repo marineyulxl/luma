@@ -5,7 +5,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.core.config import settings
-from scripts import check_deepseek
+from scripts import check_deepseek, check_model
 
 KEY = "test-only-deepseek-key"
 
@@ -13,9 +13,12 @@ KEY = "test-only-deepseek-key"
 @pytest.fixture
 def requests(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
     sent: list[httpx.Request] = []
+    monkeypatch.setattr(settings, "DEEPSEEK_MODEL", "deepseek-flash")
     monkeypatch.setattr(settings, "DEEPSEEK_API_KEY", SecretStr(KEY))
     monkeypatch.setenv("OPENAI_API_KEY", "unrelated-key")
     monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid")
+    monkeypatch.setenv("OPENAI_ORG_ID", "test-org")
+    monkeypatch.setenv("OPENAI_PROJECT_ID", "test-project")
     monkeypatch.delenv("OPENAI_CUSTOM_HEADERS", raising=False)
 
     def send(
@@ -57,6 +60,8 @@ def test_single_turn(
     assert request.method == "POST"
     assert str(request.url) == "https://api.deepseek.com/chat/completions"
     assert request.headers["authorization"] == f"Bearer {KEY}"
+    assert "openai-organization" not in request.headers
+    assert "openai-project" not in request.headers
     body = json.loads(request.content)
     assert body["model"] == "deepseek-flash"
     assert body["messages"] == [{"role": "user", "content": check_deepseek.QUESTION}]
@@ -67,6 +72,31 @@ def test_single_turn(
     assert "文本单元。" in output.out
     assert "输入 14，输出 5，合计 19" in output.out
     assert KEY not in output.out + output.err
+
+
+def test_configured_model_and_legacy_command(
+    requests: list[httpx.Request],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openai")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", SecretStr("openai-test-key"))
+    monkeypatch.setattr(settings, "OPENAI_MODEL", "test-model")
+    monkeypatch.setattr(settings, "DEEPSEEK_MODEL", "another-deepseek")
+    assert check_model.main() == 0
+    assert check_deepseek.main() == 0
+    first, second = requests
+    assert first.url == "https://api.openai.com/v1/chat/completions"
+    assert first.headers["authorization"] == "Bearer openai-test-key"
+    body = json.loads(first.content)
+    assert body["model"] == "test-model" and body["max_completion_tokens"] == 128
+    assert "thinking" not in body and "max_tokens" not in body
+    assert second.url == "https://api.deepseek.com/chat/completions"
+    assert second.headers["authorization"] == f"Bearer {KEY}"
+    assert json.loads(second.content)["model"] == "another-deepseek"
+    output = capsys.readouterr().out
+    assert "OpenAI · test-model" in output and "DeepSeek · another-deepseek" in output
+    assert "openai-test-key" not in output and KEY not in output
 
 
 @pytest.mark.parametrize("key", [None, SecretStr("  "), SecretStr("无效密钥")])
