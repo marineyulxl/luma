@@ -1,6 +1,7 @@
 """Run Studio browser tests against isolated local services."""
 
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from unittest.mock import patch
 from urllib.request import urlopen
 
 import uvicorn
+from pydantic import SecretStr
 from sqlmodel import Session
 
 from app.core.config import settings
@@ -47,11 +49,16 @@ def main() -> int:
     from app.api.deps import get_db
     from app.main import app
     from app.modules.accounts.service import initialize_superuser
+    from app.modules.ai.model import ModelConfig
+    from tests.modules.ai.studio import sample_chat
 
     api_url = f"http://localhost:{backend_port}"
     studio = Path(__file__).resolve().parents[2] / "frontend" / "studio"
+    # Playwright 失败快照可能包含表单值，测试账号仅使用当轮临时密码。
+    test_password = secrets.token_urlsafe(24)
     environment = {
         **os.environ,
+        "FIRST_SUPERUSER_PASSWORD": test_password,
         "VITE_API_URL": api_url,
         "PLAYWRIGHT_BASE_URL": settings.FRONTEND_HOST,
     }
@@ -59,7 +66,10 @@ def main() -> int:
         environment.setdefault("PLAYWRIGHT_BROWSER_CHANNEL", "msedge")
 
     with temporary_schema_engine() as engine:
-        with Session(engine) as session:
+        with (
+            patch.object(settings, "FIRST_SUPERUSER_PASSWORD", test_password),
+            Session(engine) as session,
+        ):
             initialize_superuser(session)
 
         def isolated_session() -> Iterator[Session]:
@@ -83,6 +93,13 @@ def main() -> int:
                 TemporaryDirectory(prefix="luma-studio-attachments-") as store,
                 patch.object(settings, "ATTACHMENT_STORAGE_DIR", Path(store)),
                 patch("app.core.mail.send_email"),
+                patch(
+                    "app.modules.ai.router.resolve_model",
+                    return_value=ModelConfig(
+                        "DeepSeek", "test-model", SecretStr("fake")
+                    ),
+                ),
+                patch("app.modules.ai.router.chat", sample_chat),
             ):
                 thread.start()
                 wait_for(f"{api_url}/api/v1/utils/health-check/")
