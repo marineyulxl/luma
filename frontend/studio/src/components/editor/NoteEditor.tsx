@@ -47,7 +47,12 @@ import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
 import { inferCodeLanguage, pasteIntoCode } from "./code-block/clipboardCode"
 import { NativeCodeBlock } from "./code-block/NativeCodeBlock"
 import { clipboardImages } from "./content/clipboardImages"
-import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
+import {
+  InlineNoteImage,
+  NoteCallout,
+  NoteImage,
+  NoteToc,
+} from "./content/NoteContentBlocks"
 import { NoteLinkDialog } from "./content/NoteLinkDialog"
 import { NoteNavigation } from "./content/NoteNavigation"
 import { useNoteImageInsertion } from "./content/useNoteImageInsertion"
@@ -152,6 +157,7 @@ export default function NoteEditor({
       NoteCallout,
       NoteToc,
       NoteImage,
+      InlineNoteImage,
       markdownExtension,
       TableKit.configure({
         table: {
@@ -192,7 +198,7 @@ export default function NoteEditor({
         }
 
         const markdown = editor.markdown
-        if (!markdown) return false
+        if (!markdown || html.includes("data-attachment-id")) return false
         if (
           /<(?:table|h[1-6]|li|blockquote|pre|b|strong|i|em|u|s|a|code|img)(?:\s|>)/i.test(
             html,
@@ -295,7 +301,8 @@ export default function NoteEditor({
       !persisted.current &&
       !editor.getText().trim() &&
       !payload.title.trim() &&
-      !editor.$node("image")
+      !editor.$node("image") &&
+      !editor.$node("inlineImage")
     )
       return null
     const serialized = JSON.stringify(payload)

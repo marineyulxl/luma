@@ -108,6 +108,7 @@ function PrivateNoteImage({
   node,
   editor,
   selected,
+  getPos,
   updateAttributes,
 }: NodeViewProps) {
   const { t } = useTranslation()
@@ -128,10 +129,32 @@ function PrivateNoteImage({
   }, [blob])
 
   return (
-    <NodeViewWrapper contentEditable={false} className="my-3">
+    <NodeViewWrapper
+      as={node.isInline ? "span" : "div"}
+      contentEditable={false}
+      className={node.isInline ? "inline" : "my-3 flex"}
+      style={
+        node.isInline
+          ? undefined
+          : {
+              justifyContent:
+                node.attrs.align === "right"
+                  ? "flex-end"
+                  : node.attrs.align === "center"
+                    ? "center"
+                    : "flex-start",
+            }
+      }
+    >
       {image && image.blob === blob ? (
         <ResizableNoteImage
           src={image.url}
+          blob={image.blob}
+          attachmentId={attachmentId}
+          editor={editor}
+          getPos={getPos}
+          inline={node.isInline}
+          align={node.attrs.align}
           alt={alt}
           width={imageWidth(node.attrs.width)}
           selected={selected}
@@ -142,7 +165,7 @@ function PrivateNoteImage({
           }
         />
       ) : isError || !attachmentId ? (
-        <div className="text-sm text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           {t("note.blocks.imageUnavailable")}{" "}
           {attachmentId && (
             <button
@@ -153,11 +176,11 @@ function PrivateNoteImage({
               {t("note.retry")}
             </button>
           )}
-        </div>
+        </span>
       ) : (
-        <p role="status" className="text-sm text-muted-foreground">
+        <span role="status" className="text-sm text-muted-foreground">
           {t("note.loading")}
-        </p>
+        </span>
       )}
     </NodeViewWrapper>
   )
@@ -174,6 +197,10 @@ export const NoteImage = Node.create({
       parseHTML: (element) => element.getAttribute("data-attachment-id"),
     },
     alt: { default: "", parseHTML: (element) => element.textContent ?? "" },
+    align: {
+      default: "left",
+      parseHTML: (element) => element.dataset.align ?? "left",
+    },
     width: {
       default: null,
       parseHTML: (element) =>
@@ -182,12 +209,20 @@ export const NoteImage = Node.create({
   }),
   parseHTML: () => [{ tag: "figure[data-attachment-id]" }],
   renderHTML: ({ node }) => [
-    "figure",
+    node.isInline ? "span" : "figure",
     {
       "data-attachment-id": node.attrs.attachment_id,
+      "data-align": node.attrs.align,
       "data-width": imageWidth(node.attrs.width),
     },
     node.attrs.alt,
   ],
   addNodeView: () => ReactNodeViewRenderer(PrivateNoteImage),
+})
+
+export const InlineNoteImage = NoteImage.extend({
+  name: "inlineImage",
+  inline: true,
+  group: "inline",
+  parseHTML: () => [{ tag: "span[data-attachment-id]" }],
 })

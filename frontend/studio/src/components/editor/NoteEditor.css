@@ -18,6 +18,11 @@
 .note-editor .tiptap > p + p {
   margin-top: 0.58em;
 }
+/* ProseMirror inserts caret separators between otherwise adjacent images. */
+.tiptap .node-inlineImage:has(~ .node-inlineImage) [data-auto-width],
+.tiptap .node-inlineImage ~ .node-inlineImage [data-auto-width] {
+  max-width: calc(50% - 8px);
+}
 /* Keep the editable DOM intact for selection, find and ProseMirror positions.
    Never contain interactive block wrappers or their floating controls. */
 @media screen {

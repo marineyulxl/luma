@@ -43,6 +43,7 @@ class EditorNode(ApiModel):
         "tableCell",
         "tableHeader",
         "image",
+        "inlineImage",
         "file",
         "htmlEmbed",
         "externalEmbed",
@@ -58,7 +59,7 @@ class EditorNode(ApiModel):
             raise ValueError("文本节点需要 text 且不能包含子节点")
         if self.type != "text" and self.text is not None:
             raise ValueError("仅文本节点允许 text")
-        if self.type in {"image", "file", "htmlEmbed"}:
+        if self.type in {"image", "inlineImage", "file", "htmlEmbed"}:
             attachment_id = self.attrs.get("attachment_id")
             if not isinstance(attachment_id, str):
                 raise ValueError("文件节点需要 attachment_id")
@@ -87,7 +88,7 @@ class Document(ApiModel):
         images: set[UUID] = set()
         while pending:
             node = pending.pop()
-            if node.type == "image":
+            if node.type in {"image", "inlineImage"}:
                 images.add(UUID(str(node.attrs["attachment_id"])))
             pending.extend(node.content)
         return images

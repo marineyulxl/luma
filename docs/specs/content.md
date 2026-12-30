@@ -2,6 +2,8 @@
 
 ## 开发范围
 
+- B021 正文图片支持右键菜单、双击预览、独占一行与行内切换、块级对齐和多图并排。已有图片保持块级，历史预览只读。
+
 正式 Studio 沿用编辑器、自动保存和文件夹。全局新建允许暂不选位置，「全部记录」可筛选「未归类」。可以在文件夹或父笔记下新建、移动已有笔记，移动时子树随行。文件夹层级与笔记父子关系分别管理。
 
 按 [PRD 删除与回收站](../product/PRD.md#删除与回收站) 支持单篇移入、恢复和确认永久删除。默认只删除选中笔记，直属的正常子笔记上移一级。恢复父笔记时不重新归拢子笔记。没有自动清理期限。
@@ -23,6 +25,8 @@ P023 沿用 [Studio 材质规范](../design/DESIGN.md)，仅调整 CSS，接口�
 | 方法 | 路径 | 用途 | 契约 | 状态 |
 | --- | --- | --- | --- | --- |
 | POST | /api/v1/contents | 创建笔记 | ContentCreate → ContentDetail，支持可空 parent_note_id，成功返回 201。相同 request_id 与载荷复用原记录，载荷不同返回 409 | 已实现 |
+| POST | /api/v1/attachments | 插入或替换图片 | 表单 file、request_id → AttachmentDetail，见[图片附件](../architecture/API.md#图片附件) | 已实现 |
+| GET | /api/v1/attachments/{attachment_id}/download | 读取本人图片 | 私有图片字节，编辑与历史预览共用 | 已实现 |
 | GET | /api/v1/contents/outline | 构建目录树 | NoteOutline，当前账号的未删除笔记元数据，文件夹由 `GET /folders` 提供，不含正文或附件 | 已实现 |
 | PATCH | /api/v1/contents/{content_id}/location | 移动笔记和子树 | NoteMove → NoteNode，必须提交 folder_id、parent_note_id（允许 null）和 expected_location_version。越权返回 404，位置过期或父级归属变化返回 409，循环或目录不匹配返回 422 | 已实现 |
 | GET | /api/v1/contents/{content_id} | 读取笔记 | 只返回当前账号的未删除笔记，否则 404 | 已实现 |
@@ -77,6 +81,8 @@ P023 沿用 [Studio 材质规范](../design/DESIGN.md)，仅调整 CSS，接口�
 
 ### 正文块
 
+- B021 保留 `image`，新增 `inlineImage` 放入段落等允许行内内容的位置。复用 `attachment_id`、`alt`、`width`，块级使用 `align`。单张默认块级，在行内图旁插入或一次插入多张时按行内排布，宽度不足时换行。右键预览、复制、下载、替换、删除或切换布局。切换、替换和删除可撤销。复用现有笔记、历史和附件接口，服务端递归校验两类节点的私有引用，无数据库迁移。
+
 - B019 所有笔记统一采用 Tiptap 原生代码块和按需高亮。沿用原语言属性和保存接口。支持 Tab 和 Shift+Tab 缩进，不再提供 CodeMirror 的括号补全。
 - `NoteToolbar` 通过 Tiptap 获取正文选区，使用 Floating UI 跟随滚动、翻转并避开视口边缘。普通光标、空白选区和代码块内不显示文本格式。下拉菜单操作期间保留选区，取消选择、离开编辑区或按 Esc 收起浮层。单元格内保留表格操作。
 - `NoteBlockMenu` 使用开源 DragHandle 和 Studio 菜单组件。操作绑定目标块位置与节点，打开菜单时锁定并高亮。复制和剪切写入富文本与纯文本，写入成功后才允许剪切删除。缩进保存在节点属性中。工具栏、块菜单与斜杠菜单共用 `noteCommands.ts`，沿用现有正文与保存接口。
@@ -115,6 +121,8 @@ Studio 使用 Tiptap Markdown 读写。每个 UTF-8 文件最多 2 MB，选择�
 首次保存、持续编辑每 10 分钟或停笔 2 分钟后留存变化。到期时间保存在正文表，FastAPI 后台每 10 秒扫描，服务重启后补处理。恢复时校验账号和版本，保留恢复前状态并新建当前版本，不改位置与标签。历史图片通过 history_image 保护，随笔记永久删除释放。
 
 ## 开发任务
+
+- [x] B021 在 `backend/app/modules/content/schemas.py` 和 Studio `editor/content/` 接入行内图片、图片操作、保存重开和历史预览，验证旧笔记和附件隔离。
 
 - [x] B020 在 `frontend/studio/src/components/editor/code-block/` 保留复制来源的语言，粘贴到未指定语言的代码块时按需识别，覆盖撤销重做和保存重开。
 - [x] B019 统一使用原生代码编辑，复用语言工具栏和高亮解析器。
@@ -172,6 +180,8 @@ Studio 使用 Tiptap Markdown 读写。每个 UTF-8 文件最多 2 MB，选择�
 - [x] 支持[对话阅读器](conversation-reader.md)的新收藏块 conversationLayout。笔记保存保留文本及布局，用户可移动、删除整个静态块或在块外编辑。
 
 ## 验收标准
+
+- B021 2026-12-30 临时 PostgreSQL 16、`luma_test` 随机 schema。后端笔记与图片引用回归 22 项通过，覆盖旧图、重复行内图引用、跨账号拒绝、移除和历史恢复。Edge 最后一轮 11 项通过，覆盖旧图片宽度与对齐、图文切换和撤销、双图并排（1280 与 360 像素）、三图中间一张切换与缩放、纯图片保存、预览、复制、下载、替换失败和成功、删除撤销、历史只读与恢复、Markdown 导出和网页粘贴。未验证真实触屏、Firefox、Safari 和外部应用剪贴板。
 
 - B020 2026-12-29 隔离 Chromium 首轮 16 项通过，补充易混语法后复验 7 项通过。空块粘贴 JavaScript 后显示语言与高亮，缩进和空行保留，撤销重做与保存重开一致。实际复制按钮与粘贴快捷键保留短片段来源，模拟粘贴覆盖网页、VS Code、无语言围栏、已选语言、局部插入与普通文字。未验证真实外部编辑器和其他浏览器。
 - B019 普通链接打开后切换 Python，输入、保存并重开均显示高亮，无 CodeMirror 实例。高亮模块加载失败时可继续编辑，首次撤销只撤回输入，重做后恢复。

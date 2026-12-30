@@ -31,6 +31,12 @@ export async function exportMarkdown(
       case "conversationLayout":
         limited = true
         return { type: "paragraph", content }
+      case "inlineImage":
+        limited = true
+        return {
+          type: "text",
+          text: `[${node.attrs?.alt || t("library.image")}]`,
+        }
       case "noteToc":
       case "image":
         limited = true

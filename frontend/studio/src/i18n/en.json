@@ -133,6 +133,22 @@
       "up": "Move up",
       "down": "Move down"
     },
+    "imageMenu": {
+      "name": "Image actions",
+      "preview": "Preview image",
+      "copy": "Copy image",
+      "copied": "Image copied",
+      "copyFailed": "Could not copy the image. Download it instead.",
+      "download": "Download image",
+      "replace": "Replace image",
+      "remove": "Delete image",
+      "inline": "Make inline",
+      "block": "Make block",
+      "left": "Align left",
+      "center": "Align center",
+      "right": "Align right",
+      "unsupported": "You can’t change the image layout here."
+    },
     "blocks": {
       "task": "To-do list",
       "fold": "Toggle block",

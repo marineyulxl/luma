@@ -53,6 +53,8 @@
 
 ## 图片附件
 
+笔记正文的 `image`（块级）和 `inlineImage`（行内）共用 `attrs.attachment_id`，支持 `alt`、像素宽度 `width` 和块级对齐 `align`（left、center、right）。后端递归汇总两类图片的引用，同一附件在正文中出现多次仅计一次。
+
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
 | POST | `/api/v1/attachments` | 上传 `multipart/form-data`，字段为 `request_id` 和 `file`。成功返回 201 和附件信息，相同请求编号重传相同文件返回 200 |

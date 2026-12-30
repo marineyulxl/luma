@@ -1,13 +1,20 @@
 from io import BytesIO
 from uuid import uuid4
 
+import pytest
 from PIL import Image
 
 from app.core.config import settings
 
 
+@pytest.mark.parametrize("inline", [False, True])
 def test_note_image_reference_is_private_and_retained_for_history(
-    client, superuser_token_headers, normal_user_token_headers, monkeypatch, tmp_path
+    client,
+    superuser_token_headers,
+    normal_user_token_headers,
+    monkeypatch,
+    tmp_path,
+    inline,
 ):
     monkeypatch.setattr(settings, "ATTACHMENT_STORAGE_DIR", tmp_path)
     image = BytesIO()
@@ -20,12 +27,10 @@ def test_note_image_reference_is_private_and_retained_for_history(
     )
     assert uploaded.status_code == 201, uploaded.text
     attachment_id = uploaded.json()["id"]
-    payload = {
-        "request_id": str(uuid4()),
-        "body": {
-            "content": [{"type": "image", "attrs": {"attachment_id": attachment_id}}]
-        },
-    }
+    attrs = {"attachment_id": attachment_id}
+    node = {"type": "inlineImage" if inline else "image", "attrs": attrs}
+    block = {"type": "paragraph", "content": [node, node]} if inline else node
+    payload = {"request_id": str(uuid4()), "body": {"content": [block]}}
     foreign = client.post(
         "/api/v1/contents", headers=normal_user_token_headers, json=payload
     )
@@ -85,6 +90,7 @@ def test_note_image_reference_is_private_and_retained_for_history(
         json={"expected_version": 2},
     )
     assert restored.json()["attachment_ids"] == [attachment_id]
+    assert restored.json()["body"] == note["body"]
 
 
 def test_save_reopen(client, superuser_token_headers, normal_user_token_headers):

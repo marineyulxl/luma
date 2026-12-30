@@ -133,6 +133,22 @@
       "up": "上移",
       "down": "下移"
     },
+    "imageMenu": {
+      "name": "图片操作",
+      "preview": "预览图片",
+      "copy": "复制图片",
+      "copied": "已复制图片",
+      "copyFailed": "无法复制图片，请下载后使用。",
+      "download": "下载图片",
+      "replace": "替换图片",
+      "remove": "删除图片",
+      "inline": "转为行内图片",
+      "block": "独占一行",
+      "left": "左对齐",
+      "center": "居中对齐",
+      "right": "右对齐",
+      "unsupported": "此处无法切换图片布局。"
+    },
     "blocks": {
       "task": "待办列表",
       "fold": "折叠块",

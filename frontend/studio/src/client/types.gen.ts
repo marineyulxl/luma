@@ -479,7 +479,7 @@ export type EditorNode_Input = {
     /**
      * Type
      */
-    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'conversationLayout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
+    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'conversationLayout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'inlineImage' | 'file' | 'htmlEmbed' | 'externalEmbed';
     /**
      * Text
      */
@@ -509,7 +509,7 @@ export type EditorNode_Output = {
     /**
      * Type
      */
-    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'conversationLayout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'file' | 'htmlEmbed' | 'externalEmbed';
+    type: 'paragraph' | 'heading' | 'text' | 'bulletList' | 'orderedList' | 'listItem' | 'taskList' | 'taskItem' | 'details' | 'detailsSummary' | 'detailsContent' | 'callout' | 'conversationLayout' | 'noteToc' | 'blockquote' | 'codeBlock' | 'hardBreak' | 'horizontalRule' | 'table' | 'tableRow' | 'tableCell' | 'tableHeader' | 'image' | 'inlineImage' | 'file' | 'htmlEmbed' | 'externalEmbed';
     /**
      * Text
      */

@@ -6,7 +6,7 @@ import { AttachmentsService } from "@/client"
 import { getApiErrorCode } from "@/utils"
 import { insertImageFragment, readWebImage } from "./clipboardImages"
 
-async function uploadImage(
+export async function uploadImage(
   editor: Editor,
   source: File | string,
   requestId: string,
@@ -67,11 +67,17 @@ export function useNoteImageInsertion() {
       if (fragment) {
         insertImageFragment(editor, at, fragment, attachments)
       } else {
+        const cursor = editor.state.doc.resolve(at)
+        const inline =
+          !cursor.parent.type.spec.code &&
+          (attachments.filter(Boolean).length > 1 ||
+            cursor.nodeBefore?.type.name === "inlineImage" ||
+            cursor.nodeAfter?.type.name === "inlineImage")
         const images = attachments.flatMap((attachment) =>
           attachment
             ? [
                 {
-                  type: "image",
+                  type: inline ? "inlineImage" : "image",
                   attrs: {
                     attachment_id: attachment.id,
                     alt: attachment.original_name,

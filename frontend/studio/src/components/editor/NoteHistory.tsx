@@ -21,7 +21,12 @@ import {
 } from "@/components/ui/dialog"
 import { getApiErrorMessage } from "@/utils"
 import { ConversationBlock } from "./ConversationBlock"
-import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
+import {
+  InlineNoteImage,
+  NoteCallout,
+  NoteImage,
+  NoteToc,
+} from "./content/NoteContentBlocks"
 
 function Preview({ body }: { body: JSONContent }) {
   const editor = useEditor({
@@ -39,6 +44,7 @@ function Preview({ body }: { body: JSONContent }) {
       DetailsContent,
       NoteCallout,
       NoteImage,
+      InlineNoteImage,
       NoteToc,
     ],
     editorProps: {
