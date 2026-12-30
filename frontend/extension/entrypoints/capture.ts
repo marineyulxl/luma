@@ -1,5 +1,5 @@
 import { defineUnlistedScript } from "wxt/utils/define-unlisted-script"
-import { reselect, unchanged } from "../lib/chat"
+import { reselect, type SourceItem, source, unchanged } from "../lib/chat"
 import { extract } from "../lib/extract"
 import { overlay } from "../lib/overlay"
 import { selectedReply } from "../lib/reply"
@@ -21,7 +21,7 @@ export default defineUnlistedScript(() => {
     chrome.runtime.onConnect.removeListener(start)
     const path = location.pathname
     let view: ReturnType<typeof overlay> | undefined
-    let items: ReturnType<typeof extract>["rows"][number]["item"][] = []
+    let items: SourceItem[] = []
     const send = (message: object) => port.postMessage(message)
     let manual: ReturnType<typeof selectedReply>
     function read(ids?: number[]) {
@@ -32,7 +32,11 @@ export default defineUnlistedScript(() => {
       view = rows.length ? overlay(rows, send) : undefined
       send({
         type: "snapshot",
-        snapshot: { ...site, page_id, items: next },
+        snapshot: {
+          ...site,
+          page_id,
+          items: next.map(({ checklist: _, ...item }) => item),
+        },
         ids: ids && reselect(items, next, ids),
       })
       items = next
@@ -65,7 +69,7 @@ export default defineUnlistedScript(() => {
           send({ type: "noReply" })
           return
         }
-        const { site } = extract()
+        const site = source(new URL(location.href))
         manual = reply
         items = [reply.item]
         view?.destroy()
@@ -78,19 +82,14 @@ export default defineUnlistedScript(() => {
         })
       }
       if (message.type === "verify") {
-        if (manual) {
-          send({
-            type:
-              manual.valid() && message.ids.length === 1 && message.ids[0] === 0
-                ? "verified"
-                : "stale",
-          })
-          return
-        }
-        const now = extract().rows.map((r) => r.item)
-        send({
-          type: unchanged(items, now, message.ids) ? "verified" : "stale",
-        })
+        const valid = manual
+          ? manual.valid() && message.ids.length === 1 && message.ids[0] === 0
+          : unchanged(
+              items,
+              extract("verify").rows.map((r) => r.item),
+              message.ids,
+            )
+        send({ type: valid ? "verified" : "stale", checkId: message.checkId })
       }
     })
     read()

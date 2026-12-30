@@ -220,7 +220,49 @@ try {
   assert.doesNotMatch(checks.result.structure, /First|Second|response/)
   assert.equal(checks.valid, "verified")
   assert.equal(checks.changed, "stale")
-  console.log(cases.length, "capture scenarios and manual reply checks passed")
+  const verification = await page.evaluate(() => {
+    const main = document.querySelector("main")
+    main.innerHTML = `<div data-message-author-role="assistant" data-message-id="one">
+      <div class="markdown"><input type="checkbox" checked><p>Task</p></div>
+    </div>`
+    let receive, latest
+    window.start({
+      name: "clip",
+      sender: { url: "sidepanel.html" },
+      onDisconnect: { addListener() {} },
+      onMessage: {
+        addListener(fn) {
+          receive = fn
+        },
+      },
+      postMessage(m) {
+        latest = m
+      },
+    })
+    function verify() {
+      receive({ type: "verify", ids: [0] })
+      return latest.type
+    }
+    main.querySelector("p").style.color = "red"
+    const style = verify()
+    main.querySelector("input").checked = false
+    const checklist = verify()
+    main.querySelector("input").checked = true
+    main.querySelector("p").textContent = "Changed task"
+    const text = verify()
+    history.pushState({}, "", "/c/another")
+    return { style, checklist, text, navigation: verify() }
+  })
+  assert.deepEqual(verification, {
+    style: "verified",
+    checklist: "stale",
+    text: "stale",
+    navigation: "changed",
+  })
+  console.log(
+    cases.length,
+    "capture scenarios, manual reply and verification checks passed",
+  )
 } finally {
   await browser.close()
 }

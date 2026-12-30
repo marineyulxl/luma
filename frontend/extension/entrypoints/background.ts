@@ -1,10 +1,9 @@
 import { defineBackground } from "wxt/utils/define-background"
 import { connection, origin } from "../lib/studio"
+import { registerToolbar } from "../lib/toolbar"
 
 export default defineBackground(() => {
-  chrome.action.onClicked.addListener((tab) => {
-    void chrome.sidePanel.open({ windowId: tab.windowId })
-  })
+  registerToolbar()
   chrome.runtime.onMessage.addListener((msg, sender) => {
     const tab = sender.tab?.id
     if (

@@ -1,5 +1,21 @@
-import { Check, LockKeyhole, RefreshCw, X } from "lucide-react"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import {
+  ArrowUpRight,
+  Bookmark,
+  BookmarkCheck,
+  ChevronDown,
+  Highlighter,
+  Link2,
+  LockKeyhole,
+  MessagesSquare,
+  RefreshCw,
+} from "lucide-react"
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react"
 import { createRoot } from "react-dom/client"
 import {
   allChecked,
@@ -19,14 +35,19 @@ import {
   origin,
   studio,
 } from "../../lib/studio"
+import { listenForToolbarClose } from "../../lib/toolbar"
 import { empty, Fields } from "./Fields"
 import { capture, connect } from "./session"
 import "./style.css"
 
 const errors: Record<string, string> = {
-  permission: "请回到聊天页，点击浏览器工具栏的灵脑图标，允许读取当前页。",
+  permission:
+    "请在当前聊天页收起侧栏，再点浏览器工具栏的灵脑图标，授权读取这一页。",
   unsupported: "暂不支持此页面。请打开豆包或 ChatGPT 的普通对话页。",
-  changed: "对话或页面已变化，请重新读取并核对。",
+  changed: "原聊天页已切换或断开，请回到要收藏的对话重新读取。",
+  stale: "所选消息的内容或顺序有变化，请重新读取并核对。",
+  wrong_tab: "请切回刚才读取的聊天标签页，再试一次。",
+  check_timeout: "核对原文超时，尚未提交。请等页面加载完成后再点收藏。",
   disconnected: "与灵脑的连接已断开，请重新连接原账号。",
   account_changed: "账号已变化或登录已过期，请重新连接。",
   retry: "暂时无法确认结果，请检查网络后重试。",
@@ -70,34 +91,60 @@ function App() {
   return link ? (
     <Panel key={link.owner} link={link} auto={auto} />
   ) : (
-    <>
-      <Header close={closePanel} />
+    <PanelShell onClose={closePanel}>
       <main className="intro">
+        <Link2 className="symbol glass" />
         <h1>连接灵脑</h1>
         <p>
-          在 Studio 确认账号后，即可收藏当前对话。确认收藏前，消息只留在本机。
+          在 Studio 确认账号后，即可收藏当前对话。
+          <br />
+          确认收藏前，消息只留在本机。
         </p>
-        <p>{origin}</p>
+        <p className="origin">{origin}</p>
         <button
           type="button"
           className="primary"
           onClick={() => void connect()}
         >
           连接灵脑
+          <ArrowUpRight size={17} />
         </button>
       </main>
-    </>
+    </PanelShell>
   )
 }
-function Header({ close }: { close: () => void }) {
+function PanelShell({
+  onClose,
+  children,
+}: {
+  onClose: () => void
+  children: ReactNode
+}) {
+  const close = useEffectEvent(onClose)
+  useEffect(() => {
+    function esc(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return
+      const details = document.activeElement?.closest("details[open]")
+      if (details instanceof HTMLDetailsElement) {
+        details.open = false
+        details.querySelector("summary")?.focus()
+      } else close()
+    }
+    window.addEventListener("keydown", esc)
+    const stop = listenForToolbarClose(close)
+    return () => {
+      stop()
+      window.removeEventListener("keydown", esc)
+    }
+  }, [])
   return (
-    <header>
-      <img src="/icon/48.png" alt="" width="26" height="26" />
-      灵脑
-      <button type="button" aria-label="关闭" onClick={close}>
-        <X size={18} />
-      </button>
-    </header>
+    <>
+      <header>
+        <img src="/icon/48.png" alt="" width="28" height="28" />
+        灵脑
+      </header>
+      {children}
+    </>
   )
 }
 function Panel({ link, auto }: { link: Link; auto: boolean }) {
@@ -107,7 +154,8 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
   const [ids, setIds] = useState<number[]>([])
   const [mode, setMode] = useState<Mode>("all")
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<"read" | "save">()
+  const busy = !!pending
   const [options, setOptions] = useState<Options>()
   const [edited, setEdited] = useState<string>()
   const [fields, setFields] = useState(empty)
@@ -122,7 +170,8 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
   const messages = selected(items, ids)
   const title = edited ?? messages[0]?.text.split("\n")[0]?.slice(0, 255) ?? ""
   const done = result?.status === "saved"
-  const locked = busy || !!result || error === "changed"
+  const needsRead = error === "changed" || error === "stale"
+  const locked = busy || !!result || needsRead
   function close() {
     if (
       busy ||
@@ -145,7 +194,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
   }
   async function open() {
     setError("")
-    setBusy(true)
+    setPending("read")
     try {
       const choices = await studio<Options>(link, { kind: "options" })
       if (!active.current) return
@@ -157,6 +206,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
           return
         }
         if (e.type === "snapshot") {
+          setPending(undefined)
           setNoReply(false)
           setStructure(e.structure ?? "")
           if (e.structure) setEdited(undefined)
@@ -166,6 +216,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
           setIds(e.ids ?? defaults(e.snapshot.items))
           setMode(e.ids ? "custom" : "all")
         } else if (e.type === "changed") {
+          setPending(undefined)
           setError("changed")
           port.current?.close()
           port.current = undefined
@@ -186,8 +237,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
           ? err.message
           : "permission",
       )
-    } finally {
-      setBusy(false)
+      setPending(undefined)
     }
   }
   const onOpen = useEffectEvent(() => {
@@ -195,20 +245,15 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
   })
   useEffect(() => {
     onOpen()
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) latest.current.close()
-    }
-    window.addEventListener("keydown", esc)
     return () => {
       active.current = false
-      window.removeEventListener("keydown", esc)
       port.current?.close()
     }
   }, [])
   useEffect(() => {
     if (snapshot) port.current?.update(ids, locked)
   }, [snapshot, ids, locked])
-  function reread() {
+  async function reread() {
     if (
       error === "changed" &&
       !port.current &&
@@ -217,20 +262,33 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
     )
       return
     if (error === "changed" && !port.current) setFields(empty)
-    setError("")
-    setResult(undefined)
-    setEdited(undefined)
     if (!port.current || !options) {
+      setResult(undefined)
+      setEdited(undefined)
       setSnapshot(undefined)
       void open()
-    } else port.current.read(ids)
+      return
+    }
+    setPending("read")
+    try {
+      await port.current.read(ids)
+      setEdited(undefined)
+    } catch (err) {
+      setPending(undefined)
+      setError(
+        err instanceof Error && err.message === "wrong_tab"
+          ? "wrong_tab"
+          : "changed",
+      )
+    }
   }
   async function save() {
     if (!snapshot || busy || !messages.length) return
-    setBusy(true)
+    setPending("save")
     setError("")
     try {
-      if (!(await port.current?.check(ids))) throw Error("changed")
+      if (!port.current) throw Error("changed")
+      await port.current.check(ids)
       const payload: Omit<ConversationClip, "request_id"> = {
         account_id: link.owner,
         platform: snapshot.platform,
@@ -260,7 +318,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
       setError(code in errors ? code : "retry")
       if (code === "version_conflict") setResult(undefined)
     } finally {
-      setBusy(false)
+      setPending(undefined)
     }
   }
   const connectedDocument = useRef(link.documentId)
@@ -277,20 +335,26 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
   const openNote = result && (
     <button
       type="button"
-      className="secondary"
+      className={done ? "primary" : "secondary"}
       onClick={() =>
         chrome.tabs.create({ url: `${origin}/n/${result.content_id}` })
       }
     >
       在灵脑打开
+      <ArrowUpRight size={17} />
     </button>
   )
   const manualReply = snapshot?.platform === "chatgpt" && !locked && (
-    <div>
+    <details className="manual" open={!!structure || !items.length}>
+      <summary>
+        <Highlighter size={15} />
+        {structure ? "已划选 AI 回复" : "漏了回复？手动划选"}
+        <ChevronDown className="chevron" size={14} />
+      </summary>
       <p>
         {structure
           ? "仅预览划选的 AI 回复。重新读取可返回全部对话。"
-          : "漏了回复？用鼠标在网页划选一条已生成的 GPT 回复，再点下方按钮。将替换当前选择。"}
+          : "在网页划选一条已生成的 GPT 回复，再点下方按钮替换当前选择。"}
       </p>
       <button
         className="link"
@@ -306,23 +370,30 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
       )}
       {structure && (
         <details>
-          <summary>页面结构（不含正文）</summary>
-          <p style={{ overflowWrap: "anywhere" }}>{structure}</p>
+          <summary>
+            页面结构（不含正文）
+            <ChevronDown className="chevron" size={14} />
+          </summary>
+          <p>{structure}</p>
         </details>
       )}
-    </div>
+    </details>
   )
   const disconnect = () => {
     if (!fields.memo || confirm("断开连接并放弃未保存的补记？"))
       void chrome.storage.session.remove("link")
   }
   return (
-    <>
-      <Header close={close} />
+    <PanelShell onClose={close}>
       {!snapshot || !items.length ? (
         <main className="intro">
+          <MessagesSquare className="symbol glass" />
           <h1>{snapshot ? "未识别到消息" : "收藏对话"}</h1>
-          <p>已连接 {link.account}。请保持 Studio 标签页打开。</p>
+          <p>
+            已连接 {link.account}
+            <br />
+            请保持 Studio 标签页打开。
+          </p>
           {status}
           {manualReply}
           <button
@@ -339,8 +410,8 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
         </main>
       ) : done ? (
         <main className="intro">
-          <Check size={34} />
-          <h1>
+          <BookmarkCheck className="symbol glass" />
+          <h1 aria-live="polite">
             {result.added ? `已收藏 ${result.added} 条消息` : "已追加补记"}
           </h1>
           {openNote}
@@ -354,6 +425,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
             <div className="heading">
               <h1>收藏对话</h1>
               <button
+                className="icon"
                 type="button"
                 aria-label="重新读取"
                 title="重新读取"
@@ -368,7 +440,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
               已加载 {items.length} 条，按片段保存
             </div>
             <fieldset disabled={locked}>
-              <div className="modes">
+              <fieldset className="modes" aria-label="收藏范围">
                 {(Object.keys(modes) as Mode[]).map((m) => (
                   <button
                     type="button"
@@ -383,8 +455,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                     {modes[m]}
                   </button>
                 ))}
-              </div>
-              {manualReply}
+              </fieldset>
               <label className="count">
                 <input
                   type="checkbox"
@@ -400,6 +471,39 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                   {ids.length} 条消息
                 </span>
               </label>
+              <details className="review" key={mode} open={mode !== "all"}>
+                <summary>
+                  核对原文
+                  <ChevronDown className="chevron" size={15} />
+                </summary>
+                <div className="preview">
+                  {items.map((m, i) =>
+                    mode !== "recent" || ids.includes(i) ? (
+                      <label key={i}>
+                        <input
+                          type="checkbox"
+                          disabled={!allowed(m)}
+                          checked={ids.includes(i)}
+                          onChange={() => toggle(i)}
+                        />
+                        <span>
+                          <span className="meta">
+                            <b>{roles[m.role]}</b>
+                            {m.html
+                              ? " · 原文快照"
+                              : m.layout?.length
+                                ? " · 保留排版"
+                                : ""}
+                            {m.busy ? " · 生成中" : ""}
+                            {m.missing_media ? " · 不含附件" : ""}
+                          </span>
+                          {m.text || "仅含附件或未识别到文字"}
+                        </span>
+                      </label>
+                    ) : null,
+                  )}
+                </div>
+              </details>
               {mode === "recent" && !recent(items).length && (
                 <p>末轮尚未完成或无法配对，请自选消息。</p>
               )}
@@ -428,35 +532,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                     )}
                 </p>
               )}
-              <details key={mode} open={mode === "custom" || mode === "recent"}>
-                <summary>核对原文</summary>
-                <div className="preview">
-                  {items.map((m, i) =>
-                    mode !== "recent" || ids.includes(i) ? (
-                      <label key={i}>
-                        <input
-                          type="checkbox"
-                          disabled={!allowed(m)}
-                          checked={ids.includes(i)}
-                          onChange={() => toggle(i)}
-                        />
-                        <span>
-                          <b>{roles[m.role]}</b>
-                          {m.html
-                            ? " · 原文快照"
-                            : m.layout?.length
-                              ? " · 保留排版"
-                              : ""}
-                          {m.busy ? " · 生成中" : ""}
-                          {m.missing_media ? " · 不含附件" : ""}
-                          {"\n"}
-                          {m.text || "仅含附件或未识别到文字"}
-                        </span>
-                      </label>
-                    ) : null,
-                  )}
-                </div>
-              </details>
+              {manualReply}
               {options && (
                 <Fields
                   options={options}
@@ -468,7 +544,7 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
               )}
             </fieldset>
           </main>
-          <footer>
+          <footer className="glass">
             {status}
             {result && (
               <section>
@@ -483,22 +559,25 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                   </p>
                 ))}
                 <p>原收藏的标题、目录和标签保持不变。</p>
-                {openNote}
-                <button type="button" onClick={() => setResult(undefined)}>
-                  返回修改
-                </button>
+                <div className="review-actions">
+                  {openNote}
+                  <button type="button" onClick={() => setResult(undefined)}>
+                    返回修改
+                  </button>
+                </div>
               </section>
             )}
             <div className="private">
-              <LockKeyhole size={15} />
+              <LockKeyhole size={14} />
               仅自己可见
+              <span title={link.account}>{link.account}</span>
               <button
                 type="button"
                 disabled={busy}
                 title="断开连接"
                 onClick={disconnect}
               >
-                {link.account} · 断开
+                断开
               </button>
             </div>
             {reconnect ? (
@@ -514,28 +593,28 @@ function Panel({ link, auto }: { link: Link; auto: boolean }) {
                 type="button"
                 className="primary"
                 disabled={
-                  busy ||
-                  !messages.length ||
-                  !title.trim() ||
-                  error === "changed"
+                  busy || !messages.length || !title.trim() || needsRead
                 }
                 onClick={save}
               >
-                {busy
-                  ? "收藏中…"
-                  : !ids.length
-                    ? "请至少选择一条消息"
-                    : result?.status === "partial"
-                      ? `仅添加 ${result.pending?.length} 条`
-                      : result
-                        ? "追加补记"
-                        : `收藏 ${ids.length} 条消息`}
+                {!!ids.length && !busy && <Bookmark size={17} />}
+                {pending === "read"
+                  ? "正在读取…"
+                  : pending === "save"
+                    ? "收藏中…"
+                    : !ids.length
+                      ? "请至少选择一条消息"
+                      : result?.status === "partial"
+                        ? `仅添加 ${result.pending?.length} 条`
+                        : result
+                          ? "追加补记"
+                          : `收藏 ${ids.length} 条消息`}
               </button>
             )}
           </footer>
         </>
       )}
-    </>
+    </PanelShell>
   )
 }
 createRoot(document.getElementById("root")!).render(<App />)

@@ -53,3 +53,35 @@ test("追加回复不扩大选择，换分支或改写原文须重新核对", ()
   expect(unchanged(before, after, [1])).toBe(false)
   expect(reselect(before, after, [0, 1, 3])).toEqual([0, 3])
 })
+test("页面重新排版不影响核对和重选，提交内容仍来自原预览", () => {
+  const preview = {
+    ...rows[1],
+    html: '<p style="color:rgb(30, 30, 30)">原文1</p>',
+    layout: [[0, 3, "bar", 360, "aaaaaa"]],
+  }
+  const rendered = {
+    ...preview,
+    html: '<p style="color:rgb(70, 70, 70)">原文1</p>',
+    layout: [[0, 3, "bar", 363, "bbbbbb"]],
+  }
+  expect(unchanged([preview], [rendered], [0])).toBe(true)
+  expect(reselect([preview], [rows[0], rendered], [0])).toEqual([1])
+  expect(selected([preview], [0])[0].html).toBe(preview.html)
+})
+test("选中原文、身份、顺序、生成状态或附件状态变化时不提交", () => {
+  const preview = [rows[1]]
+  for (const change of [
+    { text: "改写" },
+    { message_id: "other" },
+    { role: "user" },
+    { busy: true },
+    { missing_media: true },
+  ]) {
+    const current = [{ ...rows[1], ...change }]
+    expect(unchanged(preview, current, [0])).toBe(false)
+    expect(reselect(preview, current, [0])).toEqual([])
+  }
+  expect(unchanged(preview, [rows[0], ...preview], [0])).toBe(false)
+  expect(unchanged(preview, [], [0])).toBe(false)
+  expect(unchanged(preview, preview, [])).toBe(false)
+})

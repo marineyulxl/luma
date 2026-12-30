@@ -23,8 +23,8 @@ type Event =
   | { type: "all"; checked: boolean; ids: number[] }
   | { type: "exit" }
   | { type: "changed" }
-  | { type: "stale" }
-  | { type: "verified" }
+
+type Response = { type: "verified" | "stale"; checkId: number }
 
 export async function capture(receive: (event: Event) => void) {
   const tab = await currentTab()
@@ -37,40 +37,55 @@ export async function capture(receive: (event: Event) => void) {
   if (!documentId) throw Error("permission")
   const port = chrome.tabs.connect(tab.id, { name: "clip", documentId })
   let disconnected = false
-  let verify: ((valid: boolean) => void) | undefined
-  port.onMessage.addListener((event: Event) => {
-    if (
-      event.type === "verified" ||
-      event.type === "changed" ||
-      event.type === "stale"
-    )
-      verify?.(event.type === "verified")
+  let checkId = 0
+  let verify:
+    | ((result: Response["type"] | "changed" | "check_timeout") => void)
+    | undefined
+  port.onMessage.addListener((event: Event | Response) => {
+    if ("checkId" in event) {
+      if (event.checkId === checkId) verify?.(event.type)
+      return
+    }
+    if (event.type === "changed") verify?.("changed")
     receive(event)
   })
   port.onDisconnect.addListener(() => {
+    if (disconnected) return
     disconnected = true
-    verify?.(false)
+    verify?.("changed")
     receive({ type: "changed" })
   })
+  async function requireSourceTab() {
+    const current = await currentTab()
+    if (disconnected) throw Error("changed")
+    if (tab.id !== current.id) throw Error("wrong_tab")
+  }
   return {
     close: () => {
       disconnected = true
       port.disconnect()
     },
     reply: () => port.postMessage({ type: "reply" }),
-    read: (ids: number[]) => port.postMessage({ type: "read", ids }),
+    async read(ids: number[]) {
+      await requireSourceTab()
+      port.postMessage({ type: "read", ids })
+    },
     update: (ids: number[], locked: boolean) =>
       !disconnected && port.postMessage({ type: "update", ids, locked }),
     async check(ids: number[]) {
-      if (disconnected || tab.id !== (await currentTab()).id) return false
-      return new Promise<boolean>((resolve) => {
-        const timeout = setTimeout(() => resolve(false), 4000)
-        verify = (valid) => {
+      await requireSourceTab()
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => verify?.("check_timeout"), 4000)
+        verify = (result) => {
           clearTimeout(timeout)
-          resolve(valid)
+          verify = undefined
+          if (result === "verified") resolve()
+          else reject(Error(result))
         }
-        port.postMessage({ type: "verify", ids })
+        checkId++
+        port.postMessage({ type: "verify", ids, checkId })
       })
+      await requireSourceTab()
     },
   }
 }

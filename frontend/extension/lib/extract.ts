@@ -1,5 +1,5 @@
 import { captureHtml } from "../../shared/htmlSnapshot"
-import { type Item, source } from "./chat"
+import { type Item, type SourceItem, source } from "./chat"
 import { chatControls, chatGptMessages } from "./chatgpt"
 import { captureLayout } from "./layout"
 
@@ -94,7 +94,22 @@ function chatMessages() {
   })
 }
 
-export function extract() {
+// 清单勾选可能只出现在 HTML 快照中，正文不变时也要核对。
+function checklist(parts: Node[]) {
+  const selector = 'input[type="checkbox"],[role="checkbox"]'
+  return parts
+    .flatMap((part) => {
+      if (!(part instanceof HTMLElement)) return []
+      return part.matches(selector)
+        ? [part]
+        : Array.from(part.querySelectorAll(selector))
+    })
+    .filter(rendered)
+    .map((el) => (el.matches(':checked,[aria-checked="true"]') ? "1" : "0"))
+    .join("")
+}
+
+export function extract(mode: "preview" | "verify" = "preview") {
   const site = source(new URL(location.href))
   if (!site) throw Error("unsupported")
   const doubao = site.platform === "doubao"
@@ -117,14 +132,14 @@ export function extract() {
       const time = container
         .querySelector("time[datetime]")
         ?.getAttribute("datetime")
-      const item: Item = {
+      const format = mode === "preview" && role !== "user"
+      const item: SourceItem = {
         role,
         text,
-        html: role !== "user" ? captureHtml(parts, text, excluded) : undefined,
+        checklist: checklist(parts),
+        html: format ? captureHtml(parts, text, excluded) : undefined,
         layout:
-          !doubao && role !== "user"
-            ? captureLayout(parts, text, excluded)
-            : undefined,
+          format && !doubao ? captureLayout(parts, text, excluded) : undefined,
         message_id: /^[\w-]{1,128}$/.test(raw) ? raw : null,
         occurred_at:
           time &&

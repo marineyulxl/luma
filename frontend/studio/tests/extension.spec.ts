@@ -43,6 +43,13 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
       context.serviceWorkers()[0] ??
       (await context.waitForEvent("serviceworker"))
     const extension = new URL(worker.url()).host
+    // 原生开关跳过 activeTab 授权，下面的模拟页预授权会掩盖这个回归。
+    await expect
+      .poll(() => worker.evaluate("chrome.sidePanel.getPanelBehavior()"))
+      .toMatchObject({ openPanelOnActionClick: false })
+    expect(
+      await worker.evaluate("chrome.action.onClicked.hasListeners()"),
+    ).toBe(true)
     const panel = await context.newPage()
     await panel.setViewportSize({ width: 380, height: 760 })
     await panel.goto(`chrome-extension://${extension}/sidepanel.html`)
@@ -76,6 +83,9 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
     await chat.bringToFront()
     await panel.getByText("读取当前对话").click()
     await expect(panel.locator("main")).toContainText("已选全部 4 条消息")
+    await expect(
+      panel.getByRole("button", { name: "关闭", exact: true }),
+    ).toHaveCount(0)
     await panel.screenshot({ path: info.outputPath("panel.png") })
     await chat.screenshot({ path: info.outputPath("chat.png") })
     await chat.mouse.click(80, 110)
@@ -87,19 +97,76 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
     await panel
       .getByRole("combobox")
       .selectOption({ label: "收藏目标 / 插件笔记" })
-    await panel.getByRole("button", { name: "添加标签" }).click()
+    const addTag = panel.getByRole("button", { name: "添加标签" })
+    await addTag.click()
+    await expect(panel.getByLabel("标签名称")).toBeFocused()
+    await panel.keyboard.press("Escape")
+    await expect(addTag).toBeFocused()
+    await addTag.click()
     await panel.getByLabel("标签名称").fill("灵脑")
     await panel.getByLabel("标签名称").press("Enter")
     await panel.locator("textarea").fill("复盘记忆")
+    await test.step("Esc 和工具栏退出都先确认补记，取消后继续收藏", async () => {
+      const toolbarClose = () =>
+        worker.evaluate(`(async () => {
+          const channel = new BroadcastChannel("lingnao:toolbar")
+          channel.postMessage((await chrome.windows.getCurrent()).id)
+          channel.close()
+        })()`)
+      for (const exit of [() => panel.keyboard.press("Escape"), toolbarClose]) {
+        const confirmation = panel
+          .waitForEvent("dialog", { timeout: 3000 })
+          .then(async (dialog) => {
+            await dialog.dismiss()
+            return dialog.message()
+          })
+        await exit()
+        expect(await confirmation).toContain("放弃还没收藏的补记")
+        await expect(panel.locator("textarea")).toHaveValue("复盘记忆")
+      }
+    })
+    await test.step("切换到别的标签页不提交，切回后可继续核对", async () => {
+      await studio.bringToFront()
+      await panel.getByText("收藏 2 条消息", { exact: true }).click()
+      await expect(panel.getByRole("alert")).toContainText(
+        "切回刚才读取的聊天标签页",
+      )
+      await panel.getByRole("button", { name: "重新读取" }).click()
+      await expect(panel.locator("textarea")).toHaveValue("复盘记忆")
+      expect(submitted).toEqual([])
+      await chat.bringToFront()
+    })
+    await test.step("豆包重新排版后保留原选择和补记，按预览快照收藏", async () => {
+      const reply = chat.locator('[data-testid="message_text_content"]').last()
+      await chat
+        .locator('[data-testid="message_text_content"]')
+        .first()
+        .evaluate((el) => {
+          el.textContent = "未选中的新内容"
+        })
+      await reply.evaluate((el) => {
+        el.style.backgroundColor = "rgb(245, 245, 245)"
+      })
+      await panel.getByRole("button", { name: "重新读取" }).click()
+      await expect(panel.locator(".preview")).toContainText("未选中的新内容")
+      await expect(panel.locator(".count")).toContainText("已选 2 条消息")
+      await expect(panel.locator("textarea")).toHaveValue("复盘记忆")
+      await reply.evaluate((el) => {
+        el.style.backgroundColor = "rgb(240, 240, 240)"
+      })
+    })
     expect(submitted).toEqual([])
     await panel.getByText("收藏 2 条消息", { exact: true }).click()
     await expect(panel.locator("main")).toContainText("已收藏 2 条消息")
     expect(submitted).toHaveLength(1)
     const filedClip = JSON.parse(submitted[0])
+    expect(filedClip.messages[1].html).toContain("rgb(245, 245, 245)")
     expect(filedClip.folder_id).toBe(folder)
     expect(filedClip).not.toHaveProperty("space_id")
     expect(filedClip).not.toHaveProperty("category_id")
-    expect(submitted[0]).not.toMatch(/不应|复制|输入框草稿|private/)
+    expect(submitted[0]).not.toMatch(
+      /不应|未选中的新内容|复制|输入框草稿|private|checklist/,
+    )
     await expect(chat.locator("textarea")).toHaveValue("输入框草稿")
     const opened = context.waitForEvent("page")
     await panel.getByText("在灵脑打开").click()
@@ -133,6 +200,32 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
     await panel.reload()
     await expect(panel.locator(".count")).toContainText("已选 2 条消息")
     await expect(panel.locator("main")).toContainText("生成中的消息已跳过")
+    await test.step("窄屏按需划选，收起说明保留消息选择", async () => {
+      const manual = panel.getByText("漏了回复？手动划选")
+      const useSelection = panel.getByRole("button", {
+        name: "只选划线内容作为 AI 回复",
+      })
+      await expect(useSelection).toBeHidden()
+      await manual.click()
+      await expect(useSelection).toBeVisible()
+      await useSelection.press("Escape")
+      await expect(manual).toBeFocused()
+      await expect(useSelection).toBeHidden()
+      await expect(panel.locator(".count")).toContainText("已选 2 条消息")
+      await expect(
+        panel.getByText("收藏 2 条消息", { exact: true }),
+      ).toBeInViewport()
+      const overflow = await panel
+        .locator("main")
+        .evaluate((el) => el.scrollWidth - el.clientWidth)
+      expect(overflow).toBe(0)
+      await panel.emulateMedia({ contrast: "more", reducedMotion: "reduce" })
+      await expect(panel.locator("footer")).toHaveCSS("backdrop-filter", "none")
+      await panel.emulateMedia({
+        contrast: "no-preference",
+        reducedMotion: "no-preference",
+      })
+    })
     await panel.getByText("自选消息").click()
     await expect(panel.locator(".preview")).toContainText("const a = 1")
     await expect(panel.locator(".preview input").last()).toBeDisabled()
@@ -141,7 +234,9 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
       el.textContent = "被修改的原文"
     })
     await panel.getByText("收藏 2 条消息", { exact: true }).click()
-    await expect(panel.getByRole("alert")).toContainText("对话或页面已变化")
+    await expect(panel.getByRole("alert")).toContainText(
+      "所选消息的内容或顺序有变化",
+    )
     expect(submitted).toHaveLength(1)
     await panel.getByRole("button", { name: "重新读取" }).click()
     await expect(panel.locator(".count")).toContainText("已选 1 条消息")
@@ -213,7 +308,8 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
       const preview = panel.locator(".preview")
       await expect(preview.locator("b")).toHaveText(["我", "AI"])
       await expect(preview.locator("label").last()).toHaveText(
-        "AI 月相随位置变化。 先看新月。",
+        "AI · 原文快照 月相随位置变化。 先看新月。",
+        { useInnerText: true },
       )
       await expect(preview).not.toContainText(
         /草稿|复制|反馈|隐藏|其他分支|无关区域|你说|ChatGPT 说/,
@@ -230,7 +326,9 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
           el.textContent = "回答已变化"
         })
       await panel.getByText("收藏 1 条消息", { exact: true }).click()
-      await expect(panel.getByRole("alert")).toContainText("对话或页面已变化")
+      await expect(panel.getByRole("alert")).toContainText(
+        "所选消息的内容或顺序有变化",
+      )
     })
     expect(submitted).toHaveLength(1)
     await test.step("多轮对话只提交勾选的完整 AI 回复", async () => {
@@ -272,6 +370,9 @@ test("插件主动连接、选择、收藏和检索", async ({ baseURL, page }, 
     await panel.reload()
     await panel.getByTitle("断开连接").click()
     await expect(panel.getByRole("button", { name: "连接灵脑" })).toBeVisible()
+    await expect(
+      panel.getByRole("button", { name: "关闭", exact: true }),
+    ).toHaveCount(0)
     expect(submitted).toHaveLength(2)
   } finally {
     await context.close()

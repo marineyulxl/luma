@@ -55,22 +55,45 @@ export function selected(items: Item[], ids: number[]): Message[] {
     return [{ ...msg, gap }]
   })
 }
-export function unchanged(before: Item[], after: Item[], ids: number[]) {
-  // Index changes may change the visible relationship between question and answer.
+// 排版随悬停、主题和窗口宽度变化。只核对消息本身，收藏仍使用预览时的快照。
+export type SourceItem = Item & { checklist?: string }
+
+function sameMessage(a: SourceItem | undefined, b: SourceItem | undefined) {
   return (
-    ids.length > 0 &&
-    ids.every(
-      (i) =>
-        !!before[i] && JSON.stringify(before[i]) === JSON.stringify(after[i]),
-    )
+    !!a &&
+    !!b &&
+    allowed(a) &&
+    allowed(b) &&
+    a.message_id === b.message_id &&
+    a.role === b.role &&
+    a.text === b.text &&
+    a.occurred_at === b.occurred_at &&
+    a.missing_media === b.missing_media &&
+    a.checklist === b.checklist
   )
 }
-export function reselect(before: Item[], after: Item[], ids: number[]) {
-  const keys = new Set(
-    ids
-      .map((i) => before[i])
-      .filter((m) => m?.message_id)
-      .map((m) => JSON.stringify(m)),
+
+export function unchanged(
+  before: SourceItem[],
+  after: SourceItem[],
+  ids: number[],
+) {
+  // 提交前仍按原位置核对，避免把不同分支的问答拼在一起。
+  return ids.length > 0 && ids.every((i) => sameMessage(before[i], after[i]))
+}
+export function reselect(
+  before: SourceItem[],
+  after: SourceItem[],
+  ids: number[],
+) {
+  const selected = new Map<string, SourceItem>()
+  for (const i of ids) {
+    const item = before[i]
+    if (item?.message_id) selected.set(item.message_id, item)
+  }
+  return after.flatMap((item, i) =>
+    item.message_id && sameMessage(selected.get(item.message_id), item)
+      ? [i]
+      : [],
   )
-  return after.flatMap((m, i) => (keys.has(JSON.stringify(m)) ? [i] : []))
 }

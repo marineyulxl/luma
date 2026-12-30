@@ -1,4 +1,5 @@
 import { allChecked, allowed, defaults, type Item } from "./chat"
+import overlayStyle from "./overlay.css?inline"
 
 export function overlay(
   rows: { el: HTMLElement; item: Item }[],
@@ -8,20 +9,9 @@ export function overlay(
   const host = document.createElement("div")
   const shadow = host.attachShadow({ mode: "closed" })
   const style = document.createElement("style")
-  style.textContent = `
- :host{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646;font:14px system-ui,sans-serif;color-scheme:light dark;--bg:#f2f5fa;--text:#172033}
- @media(prefers-color-scheme:dark){:host{--bg:#222631;--text:#f1f5fb}}
- .bar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;white-space:nowrap;background:var(--bg);color:var(--text);box-shadow:0 2px 12px #0001;border:1px solid #8899aa33;border-radius:10px;padding:10px 16px;pointer-events:auto}
- .row{position:absolute;border-radius:8px;display:flex;align-items:flex-start}
- .row:has(:checked){background:#287cf012;box-shadow:inset 3px 0 #1675ed77}
- input{margin:0;flex:none;width:19px;height:19px;accent-color:#0969df;cursor:pointer;pointer-events:auto}
- .row input{margin:5px 0 0 5px;filter:drop-shadow(0 1px 2px #7773)}
- button{background:transparent;border:0;font:inherit;color:inherit;cursor:pointer;padding:0}
- label{display:flex;gap:8px;align-items:center;cursor:pointer}
- span{padding-left:12px;border-left:1px solid #98a1b4}
- `
+  style.textContent = overlayStyle
   const bar = document.createElement("div")
-  bar.className = "bar"
+  bar.className = "bar glass"
   const all = document.createElement("input")
   all.type = "checkbox"
   const label = document.createElement("label")
