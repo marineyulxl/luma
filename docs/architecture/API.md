@@ -20,29 +20,38 @@
 
 ### 开发环境的流式对话
 
-`POST /ai/chat/stream` 仅在 `FASTAPI_ENV=development` 注册。使用当前超级用户的 Bearer 登录令牌。调用会使用服务端密钥计费，问题、所附历史和本轮样例查询结果会发给[后端配置](../development/DEVELOPMENT.md#第三阶段大模型接入与最小-agent-loop)的供应商（默认 DeepSeek，可选 OpenAI）。仅输入公开练习材料。客户端不能指定供应商、模型、地址或凭据。见[大模型接入规格](../specs/model-access.md)。
+`POST /ai/chat/stream` 仅在 `FASTAPI_ENV=development` 注册。使用当前超级用户的 Bearer 登录令牌。调用会使用服务端密钥计费，问题、所附历史和本轮样例查询结果会发给[后端配置](../development/DEVELOPMENT.md#第三阶段大模型接入与最小-agent-loop)的供应商（默认 DeepSeek，可选 OpenAI）。普通问答请使用公开练习材料。客户端不能指定供应商、模型、地址或凭据。见[大模型接入规格](../specs/model-access.md)。
 
 ```json
 {
-  "history": [{"question": "本次活动叫星桥读书会。", "answer": "星桥读书会"}],
-  "question": "请查样例笔记，刚才的活动在哪里集合？"
+  "messages": [
+    {"role":"user","content":[{"type":"text","text":"本次活动叫什么？"}]},
+    {"role":"assistant","content":[{"type":"text","text":"星桥读书会"}]},
+    {"role":"user","content":[{"type":"text","text":"查一下样例笔记，在哪里集合？"}]}
+  ],
+  "tools": {},
+  "runConfig": {}
 }
 ```
 
-`question` 为 1–2000 字符，历史中的 `answer` 为 1–8192 字符，均去除首尾空白。`history` 最多 6 组完整问答，从旧到新排列。省略或传空数组即新会话。禁止额外字段，不接受客户端指定角色、工具、模型或密钥。服务端不保存历史。
+同一开发环境和权限下，`GET /ai/chat/notes/{note_id}/preview` 返回 `note_id`、`title`、`version`、`provider`、`model`、`text` 和 `truncated`，禁用缓存，不调用模型。正文最多 8,000 字符，超长明确提示。已删除或非本人笔记返回 404，关联收藏对话或缺少可用正文返回 422。模型未配置返回 503。
 
-成功建立连接后返回 `200 text/event-stream`。用支持 POST 和认证头的流式客户端读取，按空行分帧，忽略注释，解析 `data` 中的 JSON。每轮至多 4 次模型请求。
+确认引用时，流式请求仅带一条用户消息，并增加 `note` 对象，包含预览返回的 `note_id`、`version`、`provider`、`model` 和 `confirmed: true`。服务端重新读取本人笔记，版本、供应商或模型与预览不一致时返回 409。只将预览正文和问题交给模型，关键词工具仅匹配这段正文，不发送标题、笔记 ID、附件和其他问答。Studio 不将此轮放入后续历史。
 
-| event | data 示例 | 处理方式 |
-| --- | --- | --- |
-| step | `{"step":1}` | 新的模型调用开始，重置当前步的文本 |
-| delta | `{"text":"青竹"}` | 按顺序追加原文，保留空白 |
-| usage | `{"input":403,"output":41,"total":444}` | 本步用量，缺失时各字段为 null，不能当作 0 |
-| tool | `{"name":"search_notes","status":"hit"}` | 每次工具处理一条，状态为 hit、empty 或 error，可能继续下一步 |
-| done | `{"reason":"stop"}` | 成功结束，仅将最后一步的回答和问题加入历史 |
-| error | `{"message":"已达到 4 步上限，停止调用。"}` | 终止，不保留未完成回答 |
+请求使用 assistant-ui 的纯文本消息格式，替换原有 `question`、`history`。按时间顺序交替排列，首尾均为 `user`，最多 6 组完整问答加本次问题。每条仅允许一个文本部分，去除首尾空白后问题 1–2000 字符，回答 1–8192 字符。可省略 `tools` 和 `runConfig`，提供时只接受空对象，`tools` 也可为空数组。运行时标识 `threadId`、`parentId`、`unstable_assistantMessageId` 可省略或为空值，字符串最长 128 字符，不外发。拒绝其他字段、系统指令、客户端工具与附件。
 
-连接前沿用认证错误，普通账号返回 403，参数非法返回 422，未知供应商、模型名格式错误或缺少必要配置时返回 503（`ai_unavailable`）。连接建立后的模型错误通过事件返回，不切换供应商。取消时客户端中断请求，服务端关闭上游流。没有收到 `done` 的断流视为未完成。
+成功返回 `200 text/event-stream`，使用 [assistant-ui 的 UI Message Stream](https://www.assistant-ui.com/docs/runtimes/custom/data-stream)，响应头含 `x-vercel-ai-ui-message-stream: v1` 和 `Cache-Control: no-store`。跨域 Studio 显式选择 `ui-message-stream`。每帧的 `data` 为 JSON，以 `type` 区分。最多 4 步，工具仅在服务端执行。
+
+| type | 处理方式 |
+| --- | --- |
+| `start-step`、`text-start`、`text-delta` | 每步以字符串编号作为文本 `id`，按序追加同一编号的 `delta`，保留空白 |
+| `data-usage` | `data` 包含本步的 `input`、`output` 和 `total`。逐项累加，任一步缺值的项目显示「—」 |
+| `data-tool` | `data` 包含工具名 `name` 和 `status`（`hit`、`empty`、`error`），不传递工具参数或原文 |
+| `reset-step` | assistant-ui 在下一步开始前丢弃上一步的过渡文字，保留用量与工具状态 |
+| `text-end`、`finish-step`、`finish` | `finishReason` 为 `stop`，本轮成功，下一轮只带最终回答和对应问题 |
+| `error` | `errorText` 提供脱敏后的错误，终止本轮 |
+
+流以 `data: [DONE]` 收尾。取消、失败和意外断流均不加入后续上下文。客户端停止时取消请求，服务端关闭上游流。服务端不保存历史。建流前沿用认证错误，普通账号返回 403，参数非法返回 422，未知供应商、模型名格式错误或缺少必要配置时返回 503（`ai_unavailable`）。调用失败不切换供应商。
 
 ## 灵脑目标接口
 

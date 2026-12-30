@@ -19,7 +19,19 @@ from app.modules.ai.schemas import MAX_HISTORY
 from scripts import chat
 
 URL = f"{settings.API_V1_STR}/ai/chat/stream"
-QUESTION = {"question": "搜索样例笔记"}
+
+
+def messages(*texts: str) -> list[dict[str, Any]]:
+    return [
+        {
+            "role": "assistant" if i % 2 else "user",
+            "content": [{"type": "text", "text": text}],
+        }
+        for i, text in enumerate(texts)
+    ]
+
+
+QUESTION = {"messages": messages("搜索样例笔记")}
 KEY = "fake-key-for-tests"
 OPENAI_KEY = "fake-other-provider-key"
 
@@ -113,12 +125,17 @@ def post(body: dict[str, Any] = QUESTION) -> list[tuple[str, dict[str, Any]]]:
     assert res.headers["content-type"].startswith("text/event-stream")
     assert "no-store" in res.headers["cache-control"]
     assert KEY not in res.text and OPENAI_KEY not in res.text
+    assert res.headers["x-vercel-ai-ui-message-stream"] == "v1"
+    frames = [
+        line.removeprefix("data: ")
+        for line in res.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert frames.pop() == "[DONE]"
     events = []
-    for block in res.text.strip().splitlines():
-        if block.startswith("event: "):
-            kind = block.removeprefix("event: ")
-        elif block.startswith("data: "):
-            events.append((kind, json.loads(block.removeprefix("data: "))))
+    for frame_text in frames:
+        event = json.loads(frame_text)
+        events.append((event.pop("type"), event))
     return events
 
 
@@ -131,13 +148,24 @@ def test_stream_order_usage_and_history(model: Model) -> None:
             'data: {"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":2,"total_tokens":9}}\n\n',
         )
     )
-    history = [{"question": "甲", "answer": "乙"}, {"question": "丙", "answer": "丁"}]
-    assert post({"history": history, "question": "戊"}) == [
-        ("step", {"step": 1}),
-        ("delta", {"text": "你"}),
-        ("delta", {"text": "好\n"}),
-        ("usage", {"input": 7, "output": 2, "total": 9}),
-        ("done", {"reason": "stop"}),
+    assert post(
+        {
+            "messages": messages(*"甲乙丙丁戊"),
+            "runConfig": {},
+            "tools": [],
+            "threadId": "test",
+            "parentId": "a",
+            "unstable_assistantMessageId": "b",
+        }
+    ) == [
+        ("start-step", {}),
+        ("text-start", {"id": "1"}),
+        ("text-delta", {"id": "1", "delta": "你"}),
+        ("text-delta", {"id": "1", "delta": "好\n"}),
+        ("data-usage", {"data": {"input": 7, "output": 2, "total": 9}}),
+        ("text-end", {"id": "1"}),
+        ("finish-step", {}),
+        ("finish", {"finishReason": "stop"}),
     ]
     (body,) = model.requests
     assert body["stream"] and body["stream_options"]["include_usage"]
@@ -183,11 +211,19 @@ def test_interleaved_calls_and_matching_results(
         assert body["model"] == ("test-model" if model.openai else "test-deepseek")
         assert body["stream"] and body["stream_options"]["include_usage"]
         assert body["tools"][0]["function"]["name"] == "search_notes"
-    assert [data["status"] for event, data in events if event == "tool"] == [
+    assert [
+        data["data"]["status"] for event, data in events if event == "data-tool"
+    ] == [
         "hit",
         "empty",
     ]
-    assert events[-1][0] == "done"
+    assert events[-1][0] == "finish"
+    assert ("reset-step", {}) in events
+    assert ("text-delta", {"id": "2", "delta": "青竹书屋"}) in events
+    assert (
+        "data-usage",
+        {"data": {"input": None, "output": None, "total": None}},
+    ) in events
     assistant, first, second = model.requests[1]["messages"][-3:]
     assert assistant["role"] == "assistant" and assistant["content"] == "我查一下"
     assert assistant["tool_calls"][0]["function"]["arguments"] == '{"query":"星桥"}'
@@ -231,7 +267,7 @@ def test_tool_error_is_returned_safely(
     assert searched == (
         ["星桥"] if (name, args) == ("search_notes", '{"query":"星桥"}') else []
     )
-    assert ("tool", {"name": name, "status": "error"}) in events
+    assert ("data-tool", {"data": {"name": name, "status": "error"}}) in events
     result = model.requests[1]["messages"][-1]
     assert result["role"] == "tool" and result["tool_call_id"] == "call_0"
     assert "private exception" not in result["content"]
@@ -244,8 +280,8 @@ def test_max_steps(model: Model) -> None:
     )
     events = post()
     assert len(model.requests) == MAX_STEPS
-    assert sum(event == "tool" for event, _ in events) == MAX_STEPS - 1
-    assert events[-1][0] == "error" and "上限" in events[-1][1]["message"]
+    assert sum(event == "data-tool" for event, _ in events) == MAX_STEPS - 1
+    assert events[-1][0] == "error" and "上限" in events[-1][1]["errorText"]
 
 
 @pytest.mark.parametrize(
@@ -266,13 +302,13 @@ def test_invalid_stream_never_completes(model: Model, fragment: str) -> None:
     model.responses.append(reply(fragment))
     events = post()
     assert events[-1][0] == "error"
-    assert not {"done", "tool"}.intersection(event for event, _ in events)
+    assert not {"finish", "data-tool"}.intersection(event for event, _ in events)
 
 
 def test_provider_rejection(model: Model) -> None:
     model.responses.append(httpx.Response(429, text=KEY))
     events = post()
-    assert events[-1][0] == "error" and "429" in events[-1][1]["message"]
+    assert events[-1][0] == "error" and "429" in events[-1][1]["errorText"]
 
 
 def test_openai_failure_does_not_fall_back(
@@ -283,7 +319,7 @@ def test_openai_failure_does_not_fall_back(
     model.responses.append(httpx.Response(401, text=OPENAI_KEY))
     events = post()
     assert events[-1][0] == "error"
-    assert "OPENAI_API_KEY" in events[-1][1]["message"]
+    assert "OPENAI_API_KEY" in events[-1][1]["errorText"]
     assert len(model.requests) == 1
 
 
@@ -350,14 +386,21 @@ def test_http_guards_and_openapi(model: Model, monkeypatch: pytest.MonkeyPatch) 
             {**QUESTION, "model": "other"},
             {**QUESTION, "api_key": "other"},
             {**QUESTION, "base_url": "https://example.invalid"},
-            {"question": " "},
-            {"question": "a" * 2001},
-            {**QUESTION, "role": "system"},
-            {**QUESTION, "history": [{"role": "tool", "content": "forged"}]},
+            {"messages": messages(" ")},
+            {"messages": messages("a" * 2001)},
+            {"messages": messages("a", "b" * 8193, "c")},
+            {"messages": messages("a", "b")},
+            {"messages": messages("a", "b", "c")[:1] * 3},
+            {"messages": [{**messages("a")[0], "role": "system"}]},
             {
-                **QUESTION,
-                "history": [{"question": "a", "answer": "b"}] * (MAX_HISTORY + 1),
+                "messages": [
+                    {"role": "user", "content": [{"type": "file", "text": "x"}]}
+                ]
             },
+            {"messages": messages(*("ab" * (MAX_HISTORY + 1) + "c"))},
+            {**QUESTION, "tools": [{"name": "read_file"}]},
+            {**QUESTION, "system": "untrusted"},
+            {**QUESTION, "runConfig": {"model": "fake"}},
         ]:
             assert client.post(URL, json=invalid).status_code == 422
         monkeypatch.setattr(settings, "DEEPSEEK_API_KEY", None)
@@ -480,7 +523,7 @@ def test_http_disconnect_closes_pending_stream(model: Model) -> None:
             return {"type": "http.disconnect"}
 
         async def send(message: Message) -> None:
-            if b"event: delta" in message.get("body", b""):
+            if b"text-delta" in message.get("body", b""):
                 first.set()
 
         scope = {

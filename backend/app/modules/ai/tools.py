@@ -27,6 +27,15 @@ SEARCH_TOOL: ChatCompletionFunctionToolParam = {
 }
 
 
+NOTE_TOOL: ChatCompletionFunctionToolParam = {
+    "type": "function",
+    "function": {
+        **SEARCH_TOOL["function"],
+        "description": "只在本轮提供的笔记正文中按关键词匹配，返回命中的行。",
+    },
+}
+
+
 @dataclass
 class ToolResult:
     status: str
@@ -37,7 +46,7 @@ def search_notes(query: str) -> list[str]:
     return [note for note in SAMPLE_NOTES if query.casefold() in note.casefold()]
 
 
-def run_tool(name: str, arguments: str) -> ToolResult:
+def run_tool(name: str, arguments: str, note_text: str | None = None) -> ToolResult:
     if name != "search_notes":
         return ToolResult("error", "该工具未获允许。")
     try:
@@ -45,9 +54,13 @@ def run_tool(name: str, arguments: str) -> ToolResult:
     except ValidationError:
         return ToolResult("error", "请输入一个 1 至 64 字符的 query，不接受其他字段。")
     try:
-        notes = search_notes(args.query)
+        if note_text is None:
+            notes = search_notes(args.query)
+        else:
+            term = args.query.casefold()
+            notes = [line for line in note_text.splitlines() if term in line.casefold()]
     except Exception:
-        return ToolResult("error", "样例搜索失败。")
+        return ToolResult("error", "搜索失败。")
     return ToolResult(
         "hit" if notes else "empty", json.dumps(notes, ensure_ascii=False)
     )
