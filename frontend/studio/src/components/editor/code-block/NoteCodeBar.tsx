@@ -54,7 +54,7 @@ export function NoteCodeBar({
   configure: (settings: CodeSettings) => void
   changeLanguage: (value: string) => void
   focusCode: () => boolean
-  read: () => string
+  read: () => { text: string; html: string }
 }) {
   const { t } = useTranslation()
   const { resolved, change } = useCodeTheme()
@@ -117,7 +117,8 @@ export function NoteCodeBar({
     }
   }, [block, full])
   async function copyCode() {
-    if (!(await copy(read()))) toast.error(t("note.codeBlock.failed"))
+    const { text, html } = read()
+    if (!(await copy(text, html))) toast.error(t("note.codeBlock.failed"))
   }
   const foldLabel = t(
     collapsed ? "note.codeBlock.expand" : "note.codeBlock.collapse",

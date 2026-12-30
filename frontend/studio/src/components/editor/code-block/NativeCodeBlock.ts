@@ -1,8 +1,9 @@
 import { CodeBlock } from "@tiptap/extension-code-block"
-import type { Node as PMNode } from "@tiptap/pm/model"
+import { Fragment, type Node as PMNode, Slice } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
-import { ReactRenderer } from "@tiptap/react"
+import { type Attributes, ReactRenderer } from "@tiptap/react"
+import { htmlCodeLanguage } from "./clipboardCode"
 import { type CodeSettings, NoteCodeBar } from "./NoteCodeBar"
 import { findLanguage } from "./noteCodeLanguages"
 import { observeCodeBlock } from "./noteCodeViewport"
@@ -17,6 +18,13 @@ function lineMarker() {
 // Native editing stays in ProseMirror. Only paint tokens on visible blocks.
 type Paint = WeakMap<PMNode, (pos: number) => Decoration[]>
 export const NativeCodeBlock = CodeBlock.extend({
+  addAttributes() {
+    const attrs: Attributes = this.parent?.() ?? {}
+    return {
+      ...attrs,
+      language: { ...attrs.language, parseHTML: htmlCodeLanguage },
+    }
+  },
   addStorage() {
     return { paint: new WeakMap() }
   },
@@ -134,7 +142,12 @@ export const NativeCodeBlock = CodeBlock.extend({
             language: node.attrs.language || "",
             collapsed: dom.classList.contains("is-collapsed"),
             initialSettings: settings,
-            read: () => node.textContent,
+            read: () => {
+              const { dom } = view.serializeForClipboard(
+                new Slice(Fragment.from(node), 0, 0),
+              )
+              return { text: node.textContent, html: dom.innerHTML }
+            },
             focusCode,
             setCollapsed: (collapsed: boolean) => {
               dom.classList.toggle("is-collapsed", collapsed)

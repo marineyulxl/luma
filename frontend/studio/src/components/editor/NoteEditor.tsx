@@ -44,6 +44,7 @@ import { NoteBlockMenu } from "./block-menu/NoteBlockMenu"
 import { longNoteBlocks, NoteBlockStyle } from "./block-menu/noteBlockActions"
 import { ConversationBlock } from "./ConversationBlock"
 import { CodeThemeProvider } from "./code-block/CodeThemeProvider"
+import { inferCodeLanguage, pasteIntoCode } from "./code-block/clipboardCode"
 import { NativeCodeBlock } from "./code-block/NativeCodeBlock"
 import { clipboardImages } from "./content/clipboardImages"
 import { NoteCallout, NoteImage, NoteToc } from "./content/NoteContentBlocks"
@@ -173,14 +174,11 @@ export default function NoteEditor({
       }),
     ],
     editorProps: {
-      handlePaste(view, event): boolean {
+      handlePaste(view, event, slice): boolean {
         const clipboard = event.clipboardData
-        if (
-          !clipboard ||
-          !editor?.isEditable ||
-          view.state.selection.$from.parent.type.spec.code
-        )
-          return false
+        if (!clipboard || !editor?.isEditable) return false
+        if (view.state.selection.$from.parent.type.spec.code)
+          return pasteIntoCode(view, clipboard, slice)
         const html = clipboard.getData("text/html")
         const { sources, fragment } = clipboardImages(clipboard, html)
         if (sources.length) {
@@ -216,6 +214,12 @@ export default function NoteEditor({
             )
           )
             return false
+          for (const node of content) {
+            if (node.type === "codeBlock" && !node.attrs?.language) {
+              const language = inferCodeLanguage(node.content?.[0]?.text ?? "")
+              if (language) node.attrs = { ...node.attrs, language }
+            }
+          }
           return editor.commands.insertContent(content)
         } catch {
           return false

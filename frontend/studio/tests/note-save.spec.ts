@@ -1206,6 +1206,186 @@ test("原生代码块长代码局部编辑、批量缩进和普通笔记主题�
   await expect(field).toHaveText(/^row0/)
 })
 
+async function pasteCode(page: Page, data: Record<string, string>) {
+  await page.locator(".tiptap").evaluate((editor, formats) => {
+    const clipboardData = new DataTransfer()
+    for (const [type, value] of Object.entries(formats))
+      clipboardData.setData(type, value)
+    editor.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  }, data)
+}
+
+test("粘贴到空代码块自动识别 JavaScript，撤销重做和保存重开保留语言", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const id = await create("contents", {
+    title: "代码语言识别",
+    body: { type: "doc", content: [{ type: "codeBlock" }] },
+  })
+  await page.goto(`/n/${id}`)
+  const code = page.locator(".native-code pre code")
+  const language = page.getByRole("button", { name: "代码语言", exact: true })
+  await expect(language).toHaveText("纯文本")
+  await page.locator(".native-code pre").click()
+  const source =
+    "const twice = (n) => {\n  return n * 2;\n};\n\nconsole.log(twice(21));"
+  await pasteCode(page, { "text/plain": source.replace(/\n/g, "\r\n") })
+  await expect(code).toHaveJSProperty("textContent", source)
+  await expect(language).toHaveText("JavaScript")
+  await expect(
+    code.locator("span").filter({ hasText: /^const$/ }),
+  ).toBeVisible()
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(code).toHaveJSProperty("textContent", "")
+  await expect(language).toHaveText("纯文本")
+  await page.keyboard.press("ControlOrMeta+Shift+z")
+  await expect(language).toHaveText("JavaScript")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(
+    page.getByRole("status").filter({ hasText: /^已保存$/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(language).toHaveText("JavaScript")
+  await expect(code).toHaveJSProperty("textContent", source)
+})
+
+test("代码粘贴优先用来源语言，保留目标语言和普通文字", async ({ page }) => {
+  const create = await directoryCreator(page)
+  const id = await create("contents", {
+    title: "粘贴语言优先级",
+    body: {
+      type: "doc",
+      content: [
+        { type: "codeBlock" },
+        { type: "codeBlock" },
+        { type: "codeBlock", attrs: { language: "python" } },
+        { type: "codeBlock" },
+        { type: "paragraph" },
+      ],
+    },
+  })
+  await page.goto(`/n/${id}`)
+  const blocks = page.locator(".native-code")
+  const language = page.getByRole("button", { name: "代码语言", exact: true })
+  const focus = (index: number) => blocks.nth(index).locator("pre").click()
+  await focus(0)
+  await pasteCode(page, {
+    "text/plain": "a + b",
+    "text/html": '<pre data-language="js"><code>a + b</code></pre>',
+  })
+  await expect(language.nth(0)).toHaveText("JavaScript")
+  await focus(1)
+  await pasteCode(page, {
+    "text/plain": "const n = 1",
+    "vscode-editor-data": JSON.stringify({ mode: "typescript" }),
+  })
+  await expect(language.nth(1)).toHaveText("TypeScript")
+  await focus(2)
+  await pasteCode(page, { "text/plain": "console.log(1)" })
+  await expect(language.nth(2)).toHaveText("Python")
+  await focus(3)
+  await pasteCode(page, { "text/plain": "今天学习 console.log() 的用法" })
+  await expect(language.nth(3)).toHaveText("纯文本")
+  await pasteCode(page, { "text/plain": "const n = 1" })
+  await expect(language.nth(3)).toHaveText("纯文本")
+  await page.locator(".tiptap > p").last().click()
+  await pasteCode(page, { "text/plain": "JavaScript 笔记里的 const 和 let" })
+  await expect(page.locator(".tiptap > p")).toHaveText(
+    "JavaScript 笔记里的 const 和 let",
+  )
+  await expect(blocks).toHaveCount(4)
+})
+
+test("复制代码保留短片段的 JavaScript 标签，纯文本仍是原文", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const text = "a < b && b > c"
+  const id = await create("contents", {
+    title: "短片段复制",
+    body: {
+      type: "doc",
+      content: [
+        {
+          type: "codeBlock",
+          attrs: { language: "js" },
+          content: [{ type: "text", text }],
+        },
+        { type: "codeBlock" },
+      ],
+    },
+  })
+  await page.goto(`/n/${id}`)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const blocks = page.locator(".native-code")
+  await blocks.first().hover()
+  await blocks.first().getByRole("button", { name: "复制代码" }).click()
+  await expect(
+    blocks.first().getByRole("button", { name: "已复制代码" }),
+  ).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text)
+  await blocks.last().locator("pre").click()
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(blocks.last().locator("pre code")).toHaveJSProperty(
+    "textContent",
+    text,
+  )
+  await expect(
+    blocks.last().getByRole("button", { name: "代码语言" }),
+  ).toHaveText("JavaScript")
+  await expect(blocks).toHaveCount(2)
+})
+
+test("粘贴到正文的网页代码块和无语言围栏按语法高亮", async ({ page }) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  const language = body.getByRole("button", { name: "代码语言", exact: true })
+  await body.click()
+  await pasteCode(page, {
+    "text/html":
+      "<p>示例</p><pre><code>console.log(123)</code></pre><p>说明</p>",
+  })
+  await expect(language).toHaveText("JavaScript")
+  await expect(body.locator("p").first()).toHaveText("示例")
+  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.press("Enter")
+  await pasteCode(page, {
+    "text/plain": "```\nfunction greet() {\n  return 123;\n}\n```",
+  })
+  await expect(language).toHaveText(["JavaScript", "JavaScript"])
+})
+
+test("无标记的粘贴仅按明确语法识别，短表达式保留纯文本", async ({ page }) => {
+  await loginForNoteTest(page)
+  await openNewNote(page)
+  const body = page.locator(".tiptap")
+  await body.click()
+  await pasteCode(page, {
+    "text/html": [
+      "<pre>items.map(x =&gt; x * 2)</pre>",
+      "<pre>function twice(x: number) { return x * 2; }</pre>",
+      "<pre>def twice(x):\n    return x * 2</pre>",
+      "<pre>SELECT value FROM samples</pre>",
+      "<pre>a + b</pre>",
+    ].join(""),
+  })
+  await expect(body.getByRole("button", { name: "代码语言" })).toHaveText([
+    "JavaScript",
+    "TypeScript",
+    "Python",
+    "SQL",
+    "纯文本",
+  ])
+})
+
 test("深色窄屏粘贴 Markdown 围栏代码按语言高亮并保留缩进", async ({
   page,
 }, testInfo) => {
