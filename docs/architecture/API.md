@@ -18,6 +18,32 @@
 
 目录树返回正文版本供删除校验。`DELETE /contents/{content_id}` 将单篇笔记移入回收站。`GET /trash` 和 `GET /trash/{content_id}` 仅返回本人的已删除笔记。`POST /trash/{content_id}/restore` 恢复为私人笔记，`DELETE /trash/{content_id}` 永久删除。两个删除操作通过查询参数提交 expected_version，恢复通过请求体提交。
 
+### 开发环境的流式对话
+
+`POST /ai/chat/stream` 仅在 `FASTAPI_ENV=development` 注册。使用当前超级用户的 Bearer 登录令牌。调用会使用服务端密钥计费，问题及所附历史会发给 DeepSeek。只用公开练习材料。见[大模型接入规格](../specs/model-access.md)。
+
+```json
+{
+  "history": [{"question": "本次活动叫星桥读书会。", "answer": "星桥读书会"}],
+  "question": "请查样例笔记，刚才的活动在哪里集合？"
+}
+```
+
+`question` 为 1–2000 字符，历史中的 `answer` 为 1–8192 字符，均去除首尾空白。`history` 最多 6 组完整问答，从旧到新排列。省略或传空数组即新会话。禁止额外字段，不接受客户端指定角色、工具、模型或密钥。服务端不保存历史。
+
+成功建立连接后返回 `200 text/event-stream`。用支持 POST 和认证头的流式客户端读取，按空行分帧，忽略注释，解析 `data` 中的 JSON。每轮至多 4 次模型请求。
+
+| event | data 示例 | 处理方式 |
+| --- | --- | --- |
+| step | `{"step":1}` | 新的模型调用开始，重置当前步的文本 |
+| delta | `{"text":"青竹"}` | 按顺序追加原文，保留空白 |
+| usage | `{"input":403,"output":41,"total":444}` | 本步用量，缺失时各字段为 null，不能当作 0 |
+| tool | `{"name":"search_notes","status":"hit"}` | 每次工具处理一条，状态为 hit、empty 或 error，可能继续下一步 |
+| done | `{"reason":"stop"}` | 成功结束，仅将最后一步的回答和问题加入历史 |
+| error | `{"message":"已达到 4 步上限，停止调用。"}` | 终止，不保留未完成回答 |
+
+连接前沿用认证错误，普通账号返回 403，参数非法返回 422，密钥不可用返回 503（`ai_unavailable`）。连接建立后的模型错误通过事件返回。取消时客户端中断请求，服务端关闭上游流。没有收到 `done` 的断流视为未完成。
+
 ## 灵脑目标接口
 
 共 93 项业务接口及权限规则保留在 [灵脑目标 API 规格](API-TARGET.md)。api/openapi.json 同为旧目标规格快照，不能当作模板已实现接口，也不能直接用于覆盖 Studio 客户端。

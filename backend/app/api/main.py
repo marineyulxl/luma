@@ -24,7 +24,10 @@ api_router.include_router(ingestion.router)
 api_router.include_router(attachments.router)
 
 if settings.FASTAPI_ENV == "development":
+    from app.modules.ai import router as ai
+
     api_router.include_router(development_router.router)
+    api_router.include_router(ai.router)
 
 
 api_router.include_router(content.router)

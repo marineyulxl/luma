@@ -6,6 +6,7 @@ from pydantic import (
     EmailStr,
     HttpUrl,
     PostgresDsn,
+    SecretStr,
     computed_field,
     field_validator,
     model_validator,
@@ -25,6 +26,7 @@ class Settings(BaseSettings):
     FRONTEND_HOST: str = "http://localhost:5173"
     FASTAPI_ENV: Literal["development"] | None = None
     PROJECT_NAME: str
+    DEEPSEEK_API_KEY: SecretStr | None = None
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
     ATTACHMENT_STORAGE_DIR: Path = (
