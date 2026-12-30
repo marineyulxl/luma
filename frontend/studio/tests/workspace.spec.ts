@@ -1,6 +1,8 @@
 import { expect, test } from "./fixtures"
 
-test("两种风格默认蓝色，简约风格保留自选强调色和选中背景", async ({ page }) => {
+test("两种风格默认中性灰，简约风格保留自选强调色和选中背景", async ({
+  page,
+}) => {
   const openSettings = async () => {
     await page.getByTestId("user-menu").click()
     await page.getByRole("menuitem", { name: "设置" }).click()
@@ -14,16 +16,18 @@ test("两种风格默认蓝色，简约风格保留自选强调色和选中背�
   const active = settings.locator('nav button[aria-pressed="true"]')
   await openSettings()
   await choose("浅色")
-  await expect(sample).toHaveCSS("outline-color", "rgb(50, 99, 173)")
+  await expect(sample).toHaveCSS("outline-color", "rgb(64, 64, 64)")
   await choose("简约")
   await expect(settings).toHaveCSS("backdrop-filter", "none")
-  await expect(sample).toHaveCSS("outline-color", "rgb(50, 99, 173)")
+  await expect(sample).toHaveCSS("outline-color", "rgb(64, 64, 64)")
   await choose("深色")
+  await expect(sample).toHaveCSS("outline-color", "rgb(222, 222, 222)")
+  await expect(active).toHaveCSS("background-color", "rgb(51, 51, 51)")
+  await choose("蓝色")
   await expect(sample).toHaveCSS("outline-color", "rgb(156, 191, 255)")
-  await expect(active).toHaveCSS("background-color", "rgb(52, 71, 101)")
   await choose("紫色")
   await expect(sample).toHaveCSS("outline-color", "rgb(207, 170, 255)")
-  await expect(active).not.toHaveCSS("background-color", "rgb(52, 71, 101)")
+  await expect(active).not.toHaveCSS("background-color", "rgb(51, 51, 51)")
   await choose("macOS")
   await expect(settings).toHaveCSS("backdrop-filter", /blur\(/)
   await page.emulateMedia({ contrast: "more" })
@@ -37,7 +41,7 @@ test("两种风格默认蓝色，简约风格保留自选强调色和选中背�
   await choose("浅色")
   await expect(sample).toHaveCSS("outline-color", "rgb(118, 64, 173)")
   await choose("自动")
-  await expect(sample).toHaveCSS("outline-color", "rgb(50, 99, 173)")
+  await expect(sample).toHaveCSS("outline-color", "rgb(64, 64, 64)")
 })
 
 test("分栏阅读、调整宽度、搜索和快速切换时保留输入", async ({

@@ -1,41 +1,41 @@
 /* The navigation, note index and paper share the same ink and selection colors. */
 :root {
-  --studio-ink: #171a23;
-  --studio-subtle: #646e7f;
-  --studio-line: #e6e8ee;
-  --studio-blue: #3263ad;
-  --studio-selection: #dee9fa;
-  --studio-hover: #7189a513;
+  --studio-ink: #202020;
+  --studio-subtle: #686868;
+  --studio-line: #e6e6e6;
+  --studio-blue: #404040;
+  --studio-selection: #e7e7e7;
+  --studio-hover: #0000000a;
   --directory-selected: color-mix(in srgb, var(--studio-ink) 9%, transparent);
-  --studio-shelf: #f7f8fa;
+  --studio-shelf: #f5f5f5;
   --studio-paper: #ffffff;
-  --studio-sidebar: #ffffff;
-  --studio-index: var(--studio-sidebar);
+  --studio-sidebar: #f9f9f9;
+  --studio-index: var(--studio-paper);
   --studio-rim: color-mix(in srgb, var(--studio-blue) 23%, transparent);
   --studio-lift:
-    0 2px 5px light-dark(#162d5410, #0003),
+    0 2px 5px light-dark(#0000000a, #0003),
     inset 0 1px light-dark(#fffd, #ffffff1c);
   --studio-selected-edge: inset 0 0 0 1px var(--studio-rim);
   --studio-glass: var(--studio-paper);
   --studio-panel-shadow:
-    0 18px 48px light-dark(#0b204525, #0007),
-    0 3px 10px light-dark(#0b204510, #0003);
+    0 18px 48px light-dark(#00000020, #0007),
+    0 3px 10px light-dark(#0000000d, #0003);
   --studio-pill-shadow: var(--studio-lift);
   --studio-timing: 180ms cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
 
 .dark {
-  --studio-ink: #eef0f6;
-  --studio-subtle: #a3adbd;
-  --studio-line: #262b3b;
-  --studio-blue: #9cbfff;
-  --studio-selection: #344765;
-  --studio-hover: #cddfff12;
+  --studio-ink: #f1f1f1;
+  --studio-subtle: #ababab;
+  --studio-line: #353535;
+  --studio-blue: #dedede;
+  --studio-selection: #333333;
+  --studio-hover: #ffffff0f;
   --directory-selected: color-mix(in srgb, var(--studio-ink) 14%, transparent);
-  --studio-shelf: #0f1117;
-  --studio-paper: #181b25;
-  --studio-sidebar: #141720;
+  --studio-shelf: #181818;
+  --studio-paper: #212121;
+  --studio-sidebar: #171717;
   color-scheme: dark;
 }
 
@@ -93,7 +93,7 @@ body {
 [data-sidebar="sidebar"] [data-sidebar="menu-button"] {
   font-size: 14px;
   letter-spacing: -0.01em;
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 [data-sidebar="sidebar"] [data-sidebar="menu-button"] > svg.lucide {
   color: var(--studio-subtle);
@@ -453,14 +453,14 @@ body {
   :root:not([data-studio-style="minimal"]) {
     --studio-glass: linear-gradient(
       162deg,
-      light-dark(#ffffffef, #414c60df),
-      light-dark(#f7faffc9, #222b3ddb) 46%,
-      light-dark(#ecf2fce3, #171e2aeb)
+      light-dark(#ffffffef, #414141df),
+      light-dark(#fafafac9, #292929db) 46%,
+      light-dark(#f5f5f5e3, #1e1e1eeb)
     );
     --studio-panel-filter: blur(28px) saturate(185%);
     --studio-panel-shadow:
-      0 26px 64px light-dark(#10284e26, #0006),
-      0 3px 10px light-dark(#10284e12, #0003),
+      0 26px 64px light-dark(#00000021, #0006),
+      0 3px 10px light-dark(#0000000d, #0003),
       inset 0 1px light-dark(#fff, #ffffff6b),
       inset 1px 0 light-dark(#ffffffbf, #ffffff29),
       inset 0 -1px #ffffff0f;
@@ -469,17 +469,17 @@ body {
         155deg,
         light-dark(#fffffff2, #ffffff38),
         light-dark(#ffffffae, #ffffff12) 42%,
-        light-dark(#e7effb99, #0c122257)
+        light-dark(#f6f6f699, #10101057)
       ),
-      light-dark(#ffffff40, #192233cc);
+      light-dark(#ffffff40, #242424cc);
     --studio-pill-filter: blur(22px) saturate(185%) brightness(1.04);
     --studio-pill-shadow:
-      0 5px 14px light-dark(#10284e12, #0003),
+      0 1px 3px light-dark(#0000000d, #0003),
       inset 0 1px light-dark(#fff, #ffffff75), inset 0 -1px #ffffff14;
   }
 }
 [data-slot="dialog-overlay"] {
-  background: light-dark(#14244440, #05091294);
+  background: light-dark(#00000040, #00000094);
 }
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"] {
@@ -524,6 +524,12 @@ body {
   color: var(--studio-ink);
 }
 @media (min-width: 768px) {
+  [data-sidebar="content"]
+    :is([data-sidebar="menu"], [data-sidebar="menu-item"], .chat-history-list) {
+    display: flex;
+    flex-direction: column;
+    row-gap: 3px;
+  }
   .mobile-search,
   .mobile-compose {
     display: none;
@@ -729,19 +735,14 @@ body {
   --studio-subtle: #656561;
 }
 :root.dark[data-studio-style="minimal"] {
-  --studio-sidebar: #191b1e;
-  --studio-shelf: #202226;
-  --studio-paper: #202226;
+  --studio-sidebar: #191919;
+  --studio-shelf: #222222;
+  --studio-paper: #222222;
   --studio-ink: #eeeeeb;
-  --studio-subtle: #a7acb4;
+  --studio-subtle: #ababab;
 }
 [data-studio-style="minimal"]
-  :is(
-    .note-row,
-    [data-sidebar="menu-button"],
-    .format-strip,
-    .format-strip button
-  ) {
+  :is(.note-row, .format-strip, .format-strip button) {
   border-radius: 4px;
 }
 [data-studio-style="minimal"] .note-row {

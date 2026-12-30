@@ -2418,12 +2418,19 @@ test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
   await expect(parent).not.toHaveCSS("background-color", transparent)
   await expect(link).toHaveCSS("background-color", transparent)
   const bounds = await sidebar.boundingBox()
+  let previousBottom: number | undefined
   for (const name of ["测试文档", "前端开发", "React", "新建 note"]) {
     await expect(row(name)).toBeVisible()
-    expect(await row(name).boundingBox()).toMatchObject({
+    await expect(row(name).getByRole("link")).toHaveCSS("padding-block", "5px")
+    await expect(row(name)).toHaveCSS("border-radius", "10px")
+    const box = await row(name).boundingBox()
+    expect(box).toMatchObject({
+      height: 30,
       x: bounds!.x + 8,
       width: bounds!.width - 16,
     })
+    if (previousBottom !== undefined) expect(box!.y - previousBottom).toBe(3)
+    previousBottom = box!.y + box!.height
   }
   if (process.env.LUMA_VISUAL_CHECK) {
     await group.screenshot({

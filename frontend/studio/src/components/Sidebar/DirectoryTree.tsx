@@ -135,7 +135,7 @@ function DirectoryRow({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="size-8 shrink-0 md:pointer-fine:w-6"
+                className="size-8 shrink-0 md:h-7.5 md:pointer-fine:w-6"
                 aria-label={directory.name}
                 {...keys}
                 aria-expanded={expanded}
@@ -148,13 +148,13 @@ function DirectoryRow({
             ) : (
               <span
                 aria-hidden="true"
-                className="size-8 shrink-0 md:pointer-fine:w-6"
+                className="size-8 shrink-0 md:h-7.5 md:pointer-fine:w-6"
               />
             )}
             <SidebarMenuButton
               asChild
               isActive={!activeId && !draftParent && folderId === directory.id}
-              className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
+              className="h-10 min-w-0 flex-1 gap-1.5 md:h-7.5 md:py-1.25"
             >
               <Link
                 to="/f/$folderId"
@@ -175,7 +175,7 @@ function DirectoryRow({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="size-10 shrink-0 transition-opacity motion-reduce:transition-none md:size-7 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100 md:pointer-fine:data-[state=open]:opacity-100"
+                  className="size-10 shrink-0 transition-opacity motion-reduce:transition-none md:size-7.5 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100 md:pointer-fine:data-[state=open]:opacity-100"
                   aria-label={createLabel}
                   title={createLabel}
                 >

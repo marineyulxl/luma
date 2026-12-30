@@ -49,7 +49,7 @@ export function Main({ items }: MainProps) {
   return (
     <SidebarGroup className="px-3">
       <SidebarGroupContent>
-        <SidebarMenu className="gap-1">
+        <SidebarMenu>
           {items.map((item) => {
             const isActive =
               item.path === "/records"
@@ -61,7 +61,7 @@ export function Main({ items }: MainProps) {
             return (
               <SidebarMenuItem key={item.path}>
                 <SidebarMenuButton
-                  className="h-11 gap-2.5 rounded-[9px] md:h-9"
+                  className="h-11 gap-2.5 md:h-7.5 md:py-1.25"
                   tooltip={item.title}
                   isActive={isActive}
                   asChild
@@ -87,7 +87,7 @@ export function Main({ items }: MainProps) {
                       type="button"
                       aria-label={t("placement.filter")}
                       aria-expanded={filters}
-                      className="absolute top-1 end-1 flex h-9 w-8 items-center justify-center rounded-md hover:bg-accent md:h-7 group-data-[collapsible=icon]:hidden"
+                      className="absolute top-1 end-1 flex h-9 w-8 items-center justify-center rounded-md hover:bg-accent md:top-0 md:h-7.5 group-data-[collapsible=icon]:hidden"
                       onClick={() => setFilters(!filters)}
                     >
                       <ChevronRight
@@ -96,7 +96,7 @@ export function Main({ items }: MainProps) {
                     </button>
                     {(filters || !!drag.ghost) && (
                       <SidebarMenuButton
-                        className="mt-1 h-9 ps-7 group-data-[collapsible=icon]:hidden"
+                        className="mt-1 h-9 ps-7 md:mt-0 md:h-7.5 md:py-1.25 group-data-[collapsible=icon]:hidden"
                         asChild
                         isActive={records === "unassigned"}
                       >

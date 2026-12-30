@@ -27,7 +27,7 @@ function NewChild({ name, location }: { name: string; location: Location }) {
     <Button
       variant="ghost"
       size="icon-sm"
-      className="size-10 shrink-0 md:size-7 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100"
+      className="size-10 shrink-0 md:size-7.5 md:pointer-fine:opacity-0 md:pointer-fine:group-hover/directory-row:opacity-100 md:pointer-fine:group-focus-within/directory-row:opacity-100"
       title={label}
       aria-label={label}
       onClick={() => {
@@ -106,7 +106,7 @@ export function NoteBranches({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="size-8 shrink-0 md:pointer-fine:w-6"
+                      className="size-8 shrink-0 md:h-7.5 md:pointer-fine:w-6"
                       {...keys}
                       aria-expanded={open}
                       aria-label={name}
@@ -117,12 +117,12 @@ export function NoteBranches({
                       />
                     </Button>
                   ) : (
-                    <span className="size-8 shrink-0 md:pointer-fine:w-6" />
+                    <span className="size-8 shrink-0 md:h-7.5 md:pointer-fine:w-6" />
                   )}
                   <SidebarMenuButton
                     asChild
                     isActive={!records && activeId === note.id}
-                    className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
+                    className="h-10 min-w-0 flex-1 gap-1.5 md:h-7.5 md:py-1.25"
                   >
                     <Link
                       {...noteLink(note.id)}
@@ -149,11 +149,11 @@ export function NoteBranches({
       {showDraft && (
         <SidebarMenuItem>
           <div {...directoryRowProps(depth)}>
-            <span className="size-8 shrink-0 md:pointer-fine:w-6" />
+            <span className="size-8 shrink-0 md:h-7.5 md:pointer-fine:w-6" />
             <SidebarMenuButton
               asChild
               isActive
-              className="h-10 min-w-0 flex-1 gap-1.5 md:h-8"
+              className="h-10 min-w-0 flex-1 gap-1.5 md:h-7.5 md:py-1.25"
             >
               <div>
                 <FileText />

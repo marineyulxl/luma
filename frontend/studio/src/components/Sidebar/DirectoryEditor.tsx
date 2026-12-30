@@ -17,7 +17,7 @@ import { useRenameFocus } from "./directoryKeyboard"
 export function directoryRowProps(depth: number) {
   return {
     className:
-      "directory-row group/directory-row -mx-1 flex items-center rounded-lg",
+      "directory-row group/directory-row -mx-1 flex items-center rounded-(--radius)",
     style: { paddingInlineStart: `min(${Math.min(depth, 5) * 14}px, 30%)` },
   }
 }
@@ -136,7 +136,7 @@ export function DirectoryEditor({
         finish(true)
       }}
     >
-      <div className="flex h-10 items-center gap-1.5 ps-9 pe-1 md:h-8 md:pointer-fine:ps-7">
+      <div className="flex h-10 items-center gap-1.5 ps-9 pe-1 md:h-7.5 md:pointer-fine:ps-7">
         {note ? (
           <FileText />
         ) : (

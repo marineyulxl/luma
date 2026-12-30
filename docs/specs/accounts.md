@@ -10,7 +10,7 @@ A003 沿用 [Studio 材质规范](../design/DESIGN.md)，仅调整 CSS，接口�
 
 Studio 开发环境在 `frontend/studio/vite.config.ts` 中对 React 与 React DOM 去重并统一预构建。隔离测试入口设置 `PLAYWRIGHT_BASE_URL` 时使用独立的 Vite 缓存目录。登录表单与主题提供器沿用现有实现，认证接口不变。
 
-外观偏好沿用 `Common/Appearance.tsx` 的账号本地存储。`studio.css` 统一提供浅色和深色的默认蓝色，风格不覆盖强调色与选中背景。`UserSettings/SettingsWindow.css` 按手动选择的颜色更新两者，设置预览复用选中背景。
+外观偏好沿用 `Common/Appearance.tsx` 的账号本地存储。`studio.css` 统一提供浅色和深色的默认中性灰，风格不覆盖强调色与选中背景。`UserSettings/SettingsWindow.css` 按手动选择的颜色更新两者，设置预览复用选中背景。
 
 后端沿用 backend/app/modules/accounts/，权限校验由 app/api/deps.py 负责。AuthSession 增加 last_refreshed_at，刷新时在事务内更新；认证同时检查闲置与绝对期限。迁移 e4b8c1d2a709 对存量会话以迁移时刻初始化最近刷新时间，原绝对到期时间保留。
 
@@ -57,7 +57,7 @@ Studio 开发环境在 `frontend/studio/vite.config.ts` 中对 React 与 React D
 2026-12-23 在原白屏标签页检查刷新和 Vite 重启后的表单，未出现新的控制台错误。Edge 隔离登录回归 8 项通过，Studio 和 Vite 配置的类型检查、改动文件 Biome 检查通过。
 
 - 从个人菜单打开设置，关闭后保留笔记。颜色模式菜单向上打开，风格从设置切换。手机关闭侧栏后样式仍生效。
-- macOS 和简约风格默认均为蓝色。自选强调色在切换风格、明暗模式和刷新后仍生效，选回自动时恢复蓝色。
+- macOS 和简约风格默认均为中性灰。自选强调色在切换风格、明暗模式和刷新后仍生效，选回自动时恢复中性灰。
 
 2026-12-26 隔离 Chromium 工作区回归 4 项通过。新增用例检查设置中实际渲染的选中框与背景，使用紫色验证切换风格、刷新、切换明暗模式及恢复自动配色。未逐一验证其余手动颜色。
 

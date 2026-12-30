@@ -199,6 +199,12 @@ test("主页和对话共用左栏，右侧没有独立的历史中栏", async ({
   await expect(home).toHaveAttribute("aria-pressed", "true")
   await chats.click()
   await expect(chats).toHaveAttribute("aria-pressed", "true")
+  await expect(chats).toHaveCSS("background-color", "rgb(231, 231, 231)")
+  const newChat = page.getByRole("link", { name: "新对话" })
+  await expect(newChat).toHaveCSS("height", "30px")
+  await expect(newChat).toHaveCSS("padding-block", "5px")
+  const logo = page.locator('[data-sidebar="header"] img')
+  expect((await logo.boundingBox())!.y).toBeGreaterThanOrEqual(24)
   const history = page.getByRole("navigation", { name: "对话记录" })
   await expect(history).toBeVisible()
   await expect(
@@ -207,6 +213,10 @@ test("主页和对话共用左栏，右侧没有独立的历史中栏", async ({
   await expect(page.locator("main aside")).toHaveCount(0)
   expect((await history.boundingBox())!.x).toBeLessThan(40)
   await ask(page, "今天看什么书？")
+  const row = history.getByRole("button", { name: "今天看什么书？" })
+  await expect(row).toHaveCSS("height", "30px")
+  await expect(row).toHaveCSS("border-radius", "10px")
+  await expect(row).toHaveCSS("padding-block", "5px")
   await home.click()
   await expect(
     page.getByRole("link", { name: "新建笔记", exact: true }),

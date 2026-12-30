@@ -88,7 +88,7 @@ export function AppSidebar({
   return (
     <>
       <Sidebar collapsible="icon">
-        <SidebarHeader className="flex-row items-center gap-2.5 px-4 py-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <SidebarHeader className="flex-row items-center gap-2.5 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           {!collapsed && (
             <>
               {logo}
@@ -133,7 +133,7 @@ export function AppSidebar({
             tooltip={t("search.label")}
             aria-label={t("search.label")}
             title={t("workspace.resultSearch")}
-            className="sidebar-search gap-2"
+            className="sidebar-search h-10 gap-2 md:h-9"
           >
             <Search />
             {!collapsed && (

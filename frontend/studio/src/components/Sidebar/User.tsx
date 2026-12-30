@@ -37,7 +37,7 @@ function UserInfo({ fullName, email }: UserInfoProps) {
   return (
     <div className="flex items-center gap-2.5 w-full min-w-0">
       <Avatar className="size-7">
-        <AvatarFallback className="bg-slate-600 text-white">
+        <AvatarFallback className="bg-neutral-600 text-white">
           {getInitials(fullName || email || "User")}
         </AvatarFallback>
       </Avatar>

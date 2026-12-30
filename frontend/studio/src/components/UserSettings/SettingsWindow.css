@@ -140,7 +140,7 @@
   box-shadow: var(--studio-lift);
 }
 .swatch {
-  background: linear-gradient(120deg, #3263ad, #9cbfff);
+  background: linear-gradient(120deg, #383838, #888);
   border-radius: 50%;
   width: 24px;
   height: 24px;
