@@ -181,6 +181,23 @@ Studio 参考 Apple 平台的清晰层级、排版和即时交互反馈，沿用
 - 后续沿用自由记录、AI 提出候选、用户确认的方式。梳理保留证据与历史。新版确认后成为当前解释，原始记录保留。具体阶段和权限规则见 [PRD](../product/PRD.md)。
 - 待实屏核验桌面及手机宽度、英语长文案、触控与键盘导航、Tiptap 联网及降级、快记保存、打开原文和恢复数据。
 
+## 未来 UI 动效参考
+
+以下项目仅供后续设计和技术选型参考，暂不实施或引入依赖。点击库名可查看 GitHub 仓库。
+
+| 库（GitHub） | 灵脑使用场景 | 可借鉴的交互 |
+| --- | --- | --- |
+| [Liquid Glass React](https://github.com/rdev/liquid-glass-react) | 编辑器浮动工具栏、全局搜索、图片右键菜单、插件选择条 | 在浮层边缘尝试轻微折射，保持文字清晰。浏览器不支持时沿用现有玻璃样式 |
+| [Motion](https://github.com/motiondivision/motion) | 侧栏收起、文件夹展开、历史面板、图片预览 | 面板宽度变化时正文平滑让位，预览从原图位置放大并在关闭时缩回 |
+| [NumberFlow](https://github.com/barvian/number-flow) | 笔记数量、导入进度、AI Token 用量 | 只滚动发生变化的数位，保持单位和百分号位置稳定 |
+| [dnd kit](https://github.com/clauderic/dnd-kit) | 知识库目录拖拽、笔记排序和跨文件夹移动 | 拖起时突出目标，相邻项提前让位，松手后落到预示的位置 |
+| [Animate UI](https://github.com/imskyleen/animate-ui) | 设置开关、工具栏按钮、下拉菜单 | 开关轻微回弹，按钮在等待和完成状态间切换时保持图标居中 |
+| [React Bits](https://github.com/DavidHDev/react-bits) | 登录页、首次使用空状态、未来产品官网 | 标题逐字入场，背景低速变化，避开长时间阅读和编辑的正文区域 |
+| [Magic UI](https://github.com/magicuidesign/magicui) | 复制代码、自动保存、批量导入 | 复制成功后图标变为对勾，保存状态平滑切换，进度条跟随实际完成量更新 |
+| [Bézier Easing](https://github.com/gre/bezier-easing) | 侧栏、菜单和弹窗的过渡节奏 | 调整曲线控制点，让脚本驱动的动画与 CSS 过渡保持一致 |
+
+选型时再核对许可、浏览器兼容性、包体积和长笔记编辑性能。启用减少动态效果时，用静态反馈保留操作结果。
+
 ## 交互实现原则
 
 借鉴 macOS 的紧凑层次与键盘操作、iOS 的触摸目标与面板交互，使用现有 shadcn/Tailwind 组件实现。普通按钮不使用 Dock 波浪放大；反馈从按下开始，短过渡可中断，减少动态效果时取消位移和缩放。页面不显示开发配置提示或无实际用途的宣传文字。
