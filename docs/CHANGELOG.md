@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Studio 的「主页 / 对话」共用左栏，切到对话直接显示历史记录。输入框新增「引用笔记」，可预览单篇笔记正文和接收方，确认后仅用于本轮问答和关键词查找。
+- Studio 左栏新增[新对话](specs/model-access.md)，开发环境超级用户可使用流式问答、追问、停止、重新生成和临时历史。空白页居中显示问候语与输入框，发送后输入框移到底部。「＋」可添加示例问题。支持 Markdown、复制问题与回答、样例搜索状态及 Token 用量，刷新或退出清空会话。FastAPI 的 `POST /api/v1/ai/chat/stream` 改用 [assistant-ui 消息和流格式](architecture/API.md#开发环境的流式对话)，旧版请求与具名事件需同步更新。
 - Studio 隔离测试使用每轮随机管理员密码和模拟 Agent。日常开发账号与模型配置保持不变。
 
 - [模型配置](development/DEVELOPMENT.md#对话与-ai-开发路线)支持在后端切换 DeepSeek 和 OpenAI。已有 DeepSeek 配置继续生效。新增 `scripts.check_model` 检查当前模型，终端和开发环境 SSE 共用配置。供应商使用独立密钥，失败时不会自动改发给另一家。

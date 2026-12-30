@@ -54,7 +54,8 @@ export function Main({ items }: MainProps) {
             const isActive =
               item.path === "/records"
                 ? records === "all"
-                : pathname === item.path &&
+                : item.path !== "/chat" &&
+                  pathname === item.path &&
                   (item.path !== "/" || (!activeId && !search.folder))
 
             return (
@@ -68,9 +69,11 @@ export function Main({ items }: MainProps) {
                   <RouterLink
                     to={item.path}
                     aria-label={item.title}
+                    state={item.path === "/chat" ? { chatId: draft } : {}}
                     search={item.path === "/" ? { draft } : {}}
                     onClick={() => {
-                      if (item.path === "/") setDraft(crypto.randomUUID())
+                      if (item.path === "/" || item.path === "/chat")
+                        setDraft(crypto.randomUUID())
                       handleMenuClick()
                     }}
                   >

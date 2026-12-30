@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { ChatHistoryContext, useChatHistory } from "@/components/chat/history"
 import { ExtensionConnection } from "@/components/ExtensionConnection"
 import { EditorHeaderContext } from "@/components/editor/EditorHeaderSlot"
 import {
@@ -104,9 +105,14 @@ function usePaneWidth(key: string, initial: number, min: number, max: number) {
 
 function Studio({ owner, account }: { owner: string; account: string }) {
   const { t } = useTranslation()
+  const chats = useChatHistory()
   const [searchOpen, setSearchOpen] = useState(false)
   const [focus, setFocus] = useState(false)
-  const selected = useRouterState({ select: (s) => s.location.pathname })
+  // 等待懒加载路由匹配完成再切换布局，避免重新挂载上一页的草稿。
+  const selected = useRouterState({
+    select: (s) =>
+      s.matches[s.matches.length - 1]?.pathname ?? s.location.pathname,
+  })
   const nav = usePaneWidth(`luma:nav-width:${owner}`, 232, 202, 310)
   const list = usePaneWidth(`luma:list-width:${owner}`, 302, 232, 410)
   const editor = selected === "/" || selected.startsWith("/n/")
@@ -150,16 +156,24 @@ function Studio({ owner, account }: { owner: string; account: string }) {
         showNavigation={() => setFocus(false)}
       >
         <ExtensionConnection owner={owner} account={account} />
-        <AppSidebar onSearch={openSearch} />
-        <NavDivider {...nav} label={t("workspace.resizeNav")} />
-        <Workspace
-          path={selected}
-          editor={editor}
-          focus={focused}
-          toggleFocus={() => setFocus(!focused)}
-          onSearch={openSearch}
-          list={list}
-        />
+        <ChatHistoryContext value={chats}>
+          <AppSidebar onSearch={openSearch} chat={selected === "/chat"} />
+          <NavDivider {...nav} label={t("workspace.resizeNav")} />
+          {selected === "/chat" ? (
+            <SidebarInset className="min-w-0 h-dvh overflow-hidden">
+              <Outlet />
+            </SidebarInset>
+          ) : (
+            <Workspace
+              path={selected}
+              editor={editor}
+              focus={focused}
+              toggleFocus={() => setFocus(!focused)}
+              onSearch={openSearch}
+              list={list}
+            />
+          )}
+        </ChatHistoryContext>
         {searchOpen && <NoteSearch close={() => setSearchOpen(false)} />}
         <MoveDialog />
         <RemovalDialog />

@@ -13,6 +13,8 @@
     "test:ui": "bunx playwright test --ui"
   },
   "dependencies": {
+    "@assistant-ui/react": "^0.16.1",
+    "@assistant-ui/react-data-stream": "^0.12.45",
     "@codemirror/lang-cpp": "6.0.3",
     "@codemirror/lang-css": "6.3.1",
     "@codemirror/lang-go": "6.0.1",
@@ -82,6 +84,8 @@
     "react-hook-form": "^7.91.0",
     "react-i18next": "^18.0.3",
     "react-icons": "^5.7.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "sonner": "^2.0.8",
     "style-mod": "4.1.5",
     "tailwind-merge": "^3.7.0",

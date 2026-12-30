@@ -2,7 +2,9 @@
 
 ## 开发范围
 
-[开发路线](../development/DEVELOPMENT.md#对话与-ai-开发路线) 3.1–3.5 覆盖单轮问答、流式输出、连续追问、手写 Agent 循环和服务端模型配置。默认沿用 DeepSeek，可显式切换到 OpenAI 的 Chat Completions 接口。开发者从终端或开发环境 API 发送公开练习材料。按 [PRD 的授权规则](../product/PRD.md#个人记忆与授权)，不读取真实笔记、收藏对话或附件。暂不提供 Studio 入口、用户密钥管理和持久化。
+[开发路线](../development/DEVELOPMENT.md#对话与-ai-开发路线) 3.1–3.5 覆盖单轮问答、流式输出、连续追问、手写 Agent 循环和服务端模型配置。默认沿用 DeepSeek，可显式切换到 OpenAI 的 Chat Completions 接口。开发者从终端或开发环境 API 发送公开练习材料。按 [PRD 的授权规则](../product/PRD.md#个人记忆与授权)，普通问答不读取真实笔记、收藏对话或附件。3.6 增加 Studio「新对话」入口，仅供开发环境超级用户使用。本次会话列表随账号工作区保存在内存，刷新或退出清空。暂不提供用户密钥管理和服务端持久化。
+
+3.7 点击「引用笔记」手选一篇笔记，本轮只使用预览中的正文和问题。用户确认前不请求模型。复用笔记列表和 assistant-ui 消息元数据，不将正文放入历史或交给模型自行从全库取材。
 
 ## 实现方案
 
@@ -11,14 +13,19 @@
 - [配置解析](../../backend/app/modules/ai/model.py)从后端配置选择供应商、模型与独立密钥，见[配置表](../development/DEVELOPMENT.md#第三阶段大模型接入与最小-agent-loop)。只在使用时校验。模型名最长 200 字符，以 ASCII 字母或数字开头，后续还允许点、下划线、冒号和连字符。地址固定，失败不切换。终端会话或一次 HTTP 请求使用同一份配置。
 - [模型调用](../../backend/app/modules/ai/completions.py)使用 OpenAI Python SDK 的 Chat Completions 消息格式。DeepSeek 关闭思考模式并使用 `max_tokens`，OpenAI 使用 `max_completion_tokens`。关闭自动重试，单轮检查预算 128 Token，流式每步预算 1024 Token。两者共用消息组装、流式事件、工具循环和错误处理。
 
-- [终端](../../backend/scripts/chat.py)与 [SSE 路由](../../backend/app/modules/ai/router.py) 共用 [chat](../../backend/app/modules/ai/agent.py)。仅成功时保存最后一步的问答。终端在进程内保留最近 6 轮，`/new` 清空，`/exit` 退出。HTTP 请求自带历史。取消关闭流并放弃本轮。
-- [工具](../../backend/app/modules/ai/tools.py)只允许在两条内置样例中做子串匹配。按 index 合并参数片段，按 ID 对应工具回复。每条请求只接受字段 query，去除首尾空白后 1–64 字符。命中、空数组、不可用的工具和查询错误均回填模型，原始异常不外发。工具记录限本轮。第 4 步仍要求工具时直接终止，不再执行。
+- [终端](../../backend/scripts/chat.py)与 [SSE 路由](../../backend/app/modules/ai/router.py) 共用 [chat](../../backend/app/modules/ai/agent.py)。仅成功时保存最后一步的问答。终端在进程内保留最近 6 轮，`/new` 清空，`/exit` 退出。HTTP 请求自带历史。取消关闭流并放弃本轮，Studio 可显示中断状态和已有片段。
+- [工具](../../backend/app/modules/ai/tools.py)普通问答在两条内置样例中匹配。引用笔记时，仅在[本轮预览](../../backend/app/modules/ai/notes.py)的正文内按行查找关键词。按 index 合并参数片段，按 ID 对应工具回复。每条请求只接受字段 query，去除首尾空白后 1–64 字符。命中、空数组、不可用的工具和查询错误均回填模型，原始异常不外发。工具记录限本轮。第 4 步仍要求工具时直接终止，不再执行。
 
 | 方法 | 路径 | 用途 | 契约 | 状态 |
 | --- | --- | --- | --- | --- |
 | POST | `https://api.deepseek.com/chat/completions` | 第三方问答与工具选择 | [Chat Completions](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion)，流式时附工具说明，按步读取增量与用量 | 实测通过 |
 | POST | `https://api.openai.com/v1/chat/completions` | 可选供应商的问答与工具选择 | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)，与 DeepSeek 共用流式消息协议 | 离线模拟通过 |
+| GET | `/api/v1/ai/chat/notes/{note_id}/preview` | 预览本轮可用正文和服务商 | [预览和确认](../architecture/API.md#开发环境的流式对话) | 已注册并核对运行时 OpenAPI |
 | POST | `/api/v1/ai/chat/stream` | 开发环境超级用户发起一轮问答 | [请求限制与 SSE 事件](../architecture/API.md#开发环境的流式对话) | 已注册并核对运行时 OpenAPI |
+
+[Studio 对话页](../../frontend/studio/src/routes/_layout/chat.tsx)使用 `@assistant-ui/react` 的消息与输入组件和 `useDataStreamRuntime`。FastAPI 直接输出 UI Message Stream，沿用现有 SSE 和取消机制。普通对话仅发送当前问题及最近六轮成功的普通问答，不自动附带当前笔记。左栏在主页和对话之间切换，窄屏共用侧栏抽屉。[对话区](../../frontend/studio/src/components/chat/ChatThread.tsx)在空白页居中显示标题与输入框，发送后改为底部输入。「＋」菜单可追加示例问题，保留当前草稿，不自动发送。
+
+[引用笔记](../../frontend/studio/src/components/chat/NotePreview.tsx)沿用笔记选择器。预览展示接收方、问题和正文，确认后只提交笔记编号、版本、服务商、模型、确认标志和本次问题。流式响应开始前重新检查归属、版本和接收方。笔记作为参考资料放入用户消息，不能授予额外权限。引用轮次不自动重发，重试须重新选择并确认。
 
 ## 开发任务
 
@@ -32,7 +39,21 @@
 - [x] AI-08 在 `backend/app/modules/ai/completions.py` 统一单轮及流式调用，终端和 SSE 共用同一选择逻辑。
 - [x] AI-09 在 `backend/tests/modules/ai/` 验证供应商切换、参数和凭据隔离、工具循环与配置错误。
 
+- [x] AI-10 在 `backend/app/modules/ai/` 校验 assistant-ui 消息并输出标准流，保留鉴权、取消和工具边界。
+- [x] AI-11 在 `frontend/studio/src/routes/_layout/chat.tsx` 接入「新对话」、会话列表、追问、停止、用量与错误反馈。
+- [x] AI-12 在 `backend/tests/modules/ai/test_chat.py` 和 `frontend/studio/tests/chat.spec.ts` 验证协议、界面与异常路径。
+
+- [x] AI-13 在 `backend/app/modules/ai/` 增加笔记预览和确认校验，限制关键词工具的读取范围。
+- [x] AI-14 在 `frontend/studio/src/components/chat/` 实现选择、预览、确认或取消，隔离后续问答。
+- [x] AI-15 在 `backend/tests/modules/ai/` 和 `frontend/studio/tests/chat.spec.ts` 验证权限、版本冲突、确认与历史隔离。
+
 ## 验收标准
+
+3.7 取消时保留草稿且不发模型请求。跨账号、未确认、已删除或版本与模型发生变化时，均在外发前拒绝。超长正文标明截取范围。切回旧会话后，普通追问不带引用问答。左栏下方随主页和对话切换，聊天页不显示独立中栏。
+
+2026-12-30 在 macOS 本机隔离库通过 49 项后端 AI 测试，含[预览和关键词边界](../../backend/tests/modules/ai/test_note_context.py)。Chromium 已验证两栏切换、手机抽屉、预览、取消、发送和重新进入对话。后端模拟供应商，浏览器使用模拟 Agent。未向真实模型发送笔记，未验证实机手机。
+
+3.6 从「新对话」打开空白页，发送前可见外发说明。重复新建不串历史，可重新打开同一工作区的会话。流式回答可停止，失败、取消和断流不进入后续上下文。测试覆盖窄屏、权限、缺少配置和样例工具调用。
 
 缺少密钥时不发请求。成功时显示回答以及输入、输出、总 Token 数，缺失时明确标注。认证、余额、限流、超时和无效回复有可读提示，失败退出码非零，错误中不回显密钥或服务端响应正文。
 
@@ -47,3 +68,5 @@
 3.5 要求原有单密钥配置继续可用。切换供应商后单轮、终端对话和 SSE 发送对应模型、鉴权和输出参数，复用同一工具逻辑。缺失配置不得发出请求，供应商拒绝请求不得改发另一家。客户端传入配置字段一律拒绝。
 
 2026-12-30 使用原有 DeepSeek 配置重跑两轮公开演示，命中星桥读书会，返回青竹书屋和松果七号。AI 模块 48 项测试通过。使用模拟 HTTP 验证两家供应商、配置错误、跨供应商请求头隔离和工具回填。Ruff、ty、mypy 和后端 wheel 构建通过。未调用真实 OpenAI 服务。
+
+2026-12-30 在 macOS 验证 3.6。运行时 OpenAPI 已核对 `StreamRequest` 和 `text/event-stream`。后端 AI 模块 48 项测试通过，覆盖两家供应商模拟响应、错误、权限、消息校验及断开时关闭上游流。Studio 使用本机 `luma_test` 临时 schema 和模拟 Agent，5 项[聊天用例](../../frontend/studio/tests/chat.spec.ts)通过，覆盖真实 SSE 解码、重置过渡文字、追问、停止、重试、缺少密钥、断流、六轮截断、令牌刷新、会话切换、手机抽屉和笔记离开保存。后端 Ruff、ty、mypy，Studio 类型、Biome 和生产构建通过。此轮没有调用真实供应商，也未验证线上代理、实机手机或其他浏览器。

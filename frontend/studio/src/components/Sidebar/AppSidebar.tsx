@@ -1,4 +1,11 @@
-import { Files, Network, PanelLeft, Search, SquarePen } from "lucide-react"
+import {
+  Files,
+  MessageSquarePlus,
+  Network,
+  PanelLeft,
+  Search,
+  SquarePen,
+} from "lucide-react"
 import { lazy, Suspense, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Appearance, useStudioStyle } from "@/components/Common/Appearance"
@@ -13,16 +20,23 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { ChatNavigation, WorkspaceSwitch } from "./ChatNavigation"
 import { DirectoryTree } from "./DirectoryTree"
 import { LanguageSwitch } from "./LanguageSwitch"
-import { Main } from "./Main"
+import { type Item, Main } from "./Main"
 import { User } from "./User"
 
 const MarkdownImportDialog = lazy(
   () => import("@/components/MarkdownImportDialog"),
 )
 
-export function AppSidebar({ onSearch }: { onSearch: () => void }) {
+export function AppSidebar({
+  onSearch,
+  chat,
+}: {
+  onSearch: () => void
+  chat: boolean
+}) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { isMobile, open, toggleSidebar, setOpenMobile } = useSidebar()
@@ -45,6 +59,20 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
     window.addEventListener("keydown", shortcut)
     return () => window.removeEventListener("keydown", shortcut)
   }, [])
+  const canChat = import.meta.env.DEV && !!user?.is_superuser
+  const items: Item[] = []
+  if (!chat) items.push({ icon: SquarePen, title: t("nav.newNote"), path: "/" })
+  if (canChat)
+    items.push({
+      icon: MessageSquarePlus,
+      title: t("nav.newChat"),
+      path: "/chat",
+    })
+  if (!chat)
+    items.push(
+      { icon: Files, title: t("nav.records"), path: "/records" },
+      { icon: Network, title: t("nav.threads"), path: "/threads" },
+    )
   const collapsed = !isMobile && !open
   const toggleLabel = t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar")
   const logo = (
@@ -59,7 +87,6 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
 
   return (
     <>
-      {" "}
       <Sidebar collapsible="icon">
         <SidebarHeader className="flex-row items-center gap-2.5 px-4 py-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           {!collapsed && (
@@ -123,15 +150,14 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
             )}
           </SidebarMenuButton>
         </div>
+        {canChat && <WorkspaceSwitch chat={chat} />}
         <SidebarContent>
-          <Main
-            items={[
-              { icon: SquarePen, title: t("nav.newNote"), path: "/" },
-              { icon: Files, title: t("nav.records"), path: "/records" },
-              { icon: Network, title: t("nav.threads"), path: "/threads" },
-            ]}
-          />
-          {user && <DirectoryTree key={user.id} ownerId={user.id} />}
+          <Main items={items} />
+          {chat && canChat ? (
+            <ChatNavigation />
+          ) : (
+            user && <DirectoryTree key={user.id} ownerId={user.id} />
+          )}
         </SidebarContent>
         <SidebarFooter className="gap-1.5 px-3 pb-3">
           <div className="flex items-center gap-1 border-y py-2 group-data-[collapsible=icon]:flex-col [&>ul]:min-w-0 [&>ul]:flex-1">

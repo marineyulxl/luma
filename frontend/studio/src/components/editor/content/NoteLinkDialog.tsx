@@ -14,7 +14,11 @@ import { Input } from "@/components/ui/input"
 export function NoteLinkDialog({
   onClose,
   onSelect,
+  heading,
+  description,
 }: {
+  heading?: string
+  description?: string
   onClose: () => void
   onSelect: (id: string, title: string) => void
 }) {
@@ -33,8 +37,10 @@ export function NoteLinkDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("note.blocks.link")}</DialogTitle>
-          <DialogDescription>{t("note.blocks.chooseNote")}</DialogDescription>
+          <DialogTitle>{heading ?? t("note.blocks.link")}</DialogTitle>
+          <DialogDescription>
+            {description ?? t("note.blocks.chooseNote")}
+          </DialogDescription>
         </DialogHeader>
         <Input
           value={filter}

@@ -1,0 +1,51 @@
+.chat-markdown {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.chat-markdown > * + * {
+  margin-top: 0.8em;
+}
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  font-size: 1.1em;
+}
+.chat-markdown h1 {
+  font-size: 1.35em;
+}
+.chat-markdown h2 {
+  font-size: 1.2em;
+}
+.chat-markdown ul {
+  list-style: disc;
+  padding-inline-start: 1.5em;
+}
+.chat-markdown ol {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+.chat-markdown a {
+  color: var(--studio-blue);
+  text-decoration: underline;
+}
+.chat-markdown blockquote {
+  border-inline-start: 3px solid var(--studio-line);
+  color: var(--studio-subtle);
+  padding-inline-start: 1em;
+}
+.chat-markdown :is(table, pre) {
+  display: block;
+  overflow-x: auto;
+}
+.chat-markdown :is(td, th) {
+  border: 1px solid var(--studio-line);
+  padding: 0.3em 0.7em;
+}
+.chat-markdown :is(pre, :not(pre) > code) {
+  background: var(--studio-shelf);
+  border-radius: 6px;
+  padding: 0.12em 0.3em;
+}
+.chat-markdown pre {
+  padding: 1em;
+  font-size: 0.875rem;
+}
