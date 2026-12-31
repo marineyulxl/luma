@@ -131,7 +131,7 @@ function ThreadBody() {
         }
       >
         {empty && (
-          <h2 className="mb-7 text-center text-[26px] font-medium tracking-tight sm:text-[30px]">
+          <h2 className="mb-7 text-center text-xl font-normal tracking-tight sm:text-2xl/7">
             {t("chat.welcome")}
           </h2>
         )}
