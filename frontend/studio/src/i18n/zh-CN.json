@@ -94,7 +94,7 @@
   "placement": {
     "openNote": "打开笔记「{{name}}」",
     "loose": "未归类",
-    "choose": "选择位置",
+    "choose": "选择目录",
     "move": "移动到",
     "moved": "已移至「{{name}}」",
     "removed": "已移出文件夹",

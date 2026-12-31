@@ -33,11 +33,10 @@ function Picker({
   current,
   noteId,
   folderId,
-  choose,
+  choose: onChoose,
   close,
-  create,
-}: Options & { close: () => void; create: () => void }) {
-  const { tree, ownerId, failed, loading, reload } = usePlacement()
+}: Options & { close: () => void }) {
+  const { tree, ownerId, failed, loading, reload, startFolder } = usePlacement()
   const { t } = useTranslation()
   const [query, setQuery] = useState("")
   const [folded, setFolded] = useState(new Set<string>())
@@ -50,6 +49,14 @@ function Picker({
     path: string
     expand: boolean
   }[] = []
+  function choose(loc: Location) {
+    close()
+    onChoose(loc)
+  }
+  function create() {
+    close()
+    startFolder(undefined, onChoose)
+  }
   function allowed(node: Destination) {
     if (folderId) return !node.note && node.location.folder_id !== folderId
     return !node.note || node.note.id !== noteId
@@ -73,7 +80,11 @@ function Picker({
   }
   for (const root of tree.children(unassigned))
     if (root.folder && allowed(root)) walk(root, 0, "")
-  const title = t(noteId || folderId ? "placement.move" : "placement.choose")
+  const title = t(
+    noteId || folderId || locationKey(current)
+      ? "placement.move"
+      : "placement.choose",
+  )
   return (
     <div className="place-picker">
       <div className="flex items-center justify-between ps-2 pb-2 font-semibold">
@@ -220,20 +231,19 @@ function focusSearch(event: Event) {
 }
 export function LocationButton(props: Options & { disabled: boolean }) {
   const { t } = useTranslation()
-  const { moving, tree, startFolder } = usePlacement()
+  const { moving } = usePlacement()
   const [open, setOpen] = useState(false)
-  const assigned = !!locationKey(props.current)
-  const caption = t(assigned ? "placement.move" : "placement.choose")
+  const caption = t("placement.choose")
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         className="placement-button"
         aria-label={caption}
-        title={tree.label(props.current) || caption}
+        title={caption}
         disabled={props.disabled || moving}
       >
         <FolderOpen />
-        {!assigned && <span>{caption}</span>}
+        <span>{caption}</span>
         <ChevronDown />
       </Popover.Trigger>
       <Popover.Portal>
@@ -246,38 +256,47 @@ export function LocationButton(props: Options & { disabled: boolean }) {
           onOpenAutoFocus={focusSearch}
           onCloseAutoFocus={restoreFocus}
         >
-          <Picker
-            {...props}
-            close={() => setOpen(false)}
-            choose={(loc) => {
-              setOpen(false)
-              props.choose(loc)
-            }}
-            create={() => {
-              setOpen(false)
-              startFolder(undefined, props.choose)
-            }}
-          />
+          <Picker {...props} close={() => setOpen(false)} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   )
 }
 export function MoveDialog() {
-  const { target, setTarget, move, startFolder, directoryOrder } =
-    usePlacement()
-  const { t } = useTranslation()
+  const { target, setTarget, move, directoryOrder } = usePlacement()
   if (!target) return null
   function close() {
     setTarget(undefined)
   }
   const folder = "parent_id" in target ? target : undefined
   const choose = async (loc: Location) => {
-    close()
     if ("location_version" in target) return move(target, loc)
     directoryOrder.moveFolder(target, loc)
   }
 
+  return (
+    <LocationDialog
+      current={
+        "parent_id" in target
+          ? {
+              ...unassigned,
+              folder_id: target.parent_id,
+            }
+          : target
+      }
+      folderId={folder?.id}
+      noteId={folder ? undefined : target.id}
+      choose={choose}
+      close={close}
+    />
+  )
+}
+
+export function LocationDialog({
+  close,
+  ...props
+}: Options & { close: () => void }) {
+  const { t } = useTranslation()
   return (
     <Dialog
       open
@@ -293,25 +312,7 @@ export function MoveDialog() {
         onCloseAutoFocus={restoreFocus}
       >
         <DialogTitle className="sr-only">{t("placement.move")}</DialogTitle>
-        <Picker
-          current={
-            "parent_id" in target
-              ? {
-                  ...unassigned,
-                  folder_id: target.parent_id,
-                }
-              : target
-          }
-          folderId={folder?.id}
-          noteId={folder ? undefined : target.id}
-          choose={choose}
-          close={close}
-          create={() => {
-            close()
-            if ("location_version" in target)
-              startFolder(undefined, (loc) => void move(target, loc))
-          }}
-        />
+        <Picker {...props} close={close} />
       </DialogContent>
     </Dialog>
   )

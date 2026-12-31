@@ -1,11 +1,18 @@
 import { Link, useParams, useRouterState } from "@tanstack/react-router"
-import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import { usePlacement } from "@/components/placement/PlacementProvider"
 import { noteLink } from "@/lib/noteNavigation"
 import { DirectoryIcon } from "./DirectoryIcon"
+
+function Separator() {
+  return (
+    <span aria-hidden="true" className="shrink-0 text-muted-foreground/60">
+      /
+    </span>
+  )
+}
 
 export function DirectoryBreadcrumbs({
   fallback,
@@ -36,12 +43,7 @@ export function DirectoryBreadcrumbs({
       >
         {crumbs.map((crumb, index) => (
           <div key={crumb.id} className="flex min-w-0 shrink-0 items-center">
-            {index > 0 && (
-              <ChevronRight
-                aria-hidden
-                className="mx-1 size-3 text-muted-foreground"
-              />
-            )}
+            {index > 0 && <Separator />}
             <Link
               to="/f/$folderId"
               params={{ folderId: crumb.id }}
@@ -50,19 +52,17 @@ export function DirectoryBreadcrumbs({
               }
               className="flex max-w-40 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-accent"
             >
-              <DirectoryIcon icon={crumb.icon} ownerId={ownerId} />
+              {crumb.icon &&
+                !(
+                  crumb.icon.kind === "builtin" && crumb.icon.value === "folder"
+                ) && <DirectoryIcon icon={crumb.icon} ownerId={ownerId} />}
               <span className="truncate">{crumb.name}</span>
             </Link>
           </div>
         ))}
         {note?.parents?.map((parent, i) => (
           <div key={parent.id} className="flex shrink-0 items-center">
-            {(i > 0 || crumbs.length > 0) && (
-              <ChevronRight
-                aria-hidden
-                className="mx-1 size-3 text-muted-foreground"
-              />
-            )}
+            {(i > 0 || crumbs.length > 0) && <Separator />}
             <Link
               {...noteLink(parent.id, state.noteOrigin)}
               className="max-w-40 truncate rounded px-1.5 py-1 hover:bg-accent"
@@ -73,10 +73,7 @@ export function DirectoryBreadcrumbs({
         ))}
         {note && (
           <>
-            <ChevronRight
-              aria-hidden
-              className="mx-1 size-3 shrink-0 text-muted-foreground"
-            />
+            <Separator />
             <span
               aria-current="page"
               className="max-w-[12rem] shrink-0 truncate px-1.5 py-1"

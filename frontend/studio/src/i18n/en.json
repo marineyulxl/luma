@@ -94,7 +94,7 @@
   "placement": {
     "openNote": "Open note “{{name}}”",
     "loose": "Unassigned",
-    "choose": "Choose location",
+    "choose": "Choose folder",
     "move": "Move to",
     "moved": "Moved to “{{name}}”",
     "removed": "Removed from folder",

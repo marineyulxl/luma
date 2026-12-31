@@ -2465,6 +2465,61 @@ test("目录整行高亮对齐，悬停其他层级时保留选中行", async ({
   }
 })
 
+async function moveFromHeader(page: Page) {
+  const header = page.locator(".studio-header")
+  await expect(header.locator(".placement-button")).toHaveCount(0)
+  await header.getByRole("button", { name: /的更多操作$/ }).click()
+  await page.getByRole("menuitem", { name: "移动到" }).click()
+  await expect(
+    page.locator(".place-picker").getByRole("searchbox"),
+  ).toBeFocused()
+}
+
+test("有归属的空白草稿从顶栏菜单改目录，路径只保留自定义图标", async ({
+  page,
+}) => {
+  const create = await directoryCreator(page)
+  const parent = await create("folders", { name: "技术学习" })
+  await create("folders", {
+    name: "脚本练习",
+    parent_id: parent,
+    icon: { kind: "emoji", value: "🐍" },
+  })
+  const posts: string[] = []
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/contents")
+    )
+      posts.push(request.url())
+  })
+  await openNewNote(page)
+  await page.getByRole("button", { name: "选择目录" }).click()
+  await page
+    .locator(".place-option")
+    .getByText("技术学习", { exact: true })
+    .click()
+  const path = page.getByRole("navigation", { name: "目录路径" })
+  await expect(path).toHaveText("技术学习/新建笔记")
+  await moveFromHeader(page)
+  await page
+    .locator(".place-option")
+    .getByText("脚本练习", { exact: true })
+    .click()
+  await expect(path).toHaveText("技术学习/🐍脚本练习/新建笔记")
+  await expect(path.locator("svg")).toHaveCount(0)
+  await expect(path.getByRole("link")).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await moveFromHeader(page)
+  await page
+    .locator(".place-picker")
+    .getByRole("button", { name: "未归类" })
+    .click()
+  await expect(page.getByRole("button", { name: "选择目录" })).toBeVisible()
+  await expect(path).toHaveCount(0)
+  expect(posts).toEqual([])
+})
+
 test("整理笔记时保留原文、层级和身份，拖出文件夹后可撤销", async ({
   page,
 }, testInfo) => {
@@ -2489,7 +2544,7 @@ test("整理笔记时保留原文、层级和身份，拖出文件夹后可撤�
     expect(response.status()).toBe(201)
     return response.json()
   }
-  await page.getByRole("button", { name: "选择位置" }).click()
+  await page.getByRole("button", { name: "选择目录" }).click()
   await picker.getByRole("button", { name: "新建文件夹" }).click()
   const inline = page.getByRole("form", { name: "新建文件夹" })
   const field = inline.getByRole("textbox", { name: "名称" })
@@ -2515,12 +2570,13 @@ test("整理笔记时保留原文、层级和身份，拖出文件夹后可撤�
   await expect(
     page.getByRole("link", { name: "打开笔记「走访提纲」" }),
   ).toBeVisible()
-  await expect(path).toContainText("研究日志")
+  await expect(path).toHaveText("工作手记/研究日志/走访提纲")
+  await expect(path.locator("svg")).toHaveCount(0)
   if (process.env.LUMA_VISUAL_CHECK)
     await page.screenshot({ path: testInfo.outputPath("tree.png") })
-  await page.getByRole("button", { name: "移动到", exact: true }).click()
+  await moveFromHeader(page)
   await picker.getByRole("button", { name: "未归类" }).click()
-  await expect(page.getByRole("button", { name: "选择位置" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "选择目录" })).toBeVisible()
   await expect(page.locator(".notes-pane")).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole("link", { name: "返回列表" }).click()
@@ -2623,7 +2679,7 @@ test("首次保存未返回时选择父笔记，不重复创建或覆盖继续�
   await page.keyboard.press("ControlOrMeta+s")
   await expect.poll(() => count).toBe(1)
   await body.fill("输入没有中断")
-  await page.getByRole("button", { name: "选择位置" }).click()
+  await page.getByRole("button", { name: "选择目录" }).click()
   const search = page.locator(".place-picker").getByRole("searchbox")
   await search.fill("山间小径")
   if (process.env.LUMA_VISUAL_CHECK)
@@ -2675,7 +2731,7 @@ test("手机从笔记位置转到左侧新建文件夹，重名可更正并返�
   await expect(
     page.getByRole("status").filter({ hasText: "已保存" }),
   ).toBeVisible()
-  await page.getByRole("button", { name: "选择位置" }).click()
+  await page.getByRole("button", { name: "选择目录" }).click()
   await page
     .locator(".place-picker")
     .getByRole("button", { name: "新建文件夹" })
@@ -2724,7 +2780,7 @@ test("位置冲突后显示最新目录，保留输入，重选后可从未归�
     page.getByRole("textbox", { name: "标题", exact: true }),
   ).toHaveText("冲突保护")
   const picker = page.locator(".place-picker")
-  await page.getByRole("button", { name: "选择位置" }).click()
+  await page.getByRole("button", { name: "选择目录" }).click()
   await expect(picker.getByRole("button", { name: "计划归档" })).toBeVisible()
   const remote = await page.request.patch(
     `${api}/api/v1/contents/${note.id}/location`,
@@ -2741,16 +2797,16 @@ test("位置冲突后显示最新目录，保留输入，重选后可从未归�
   await page.keyboard.press("Escape")
   const body = page.locator(".tiptap")
   await body.fill("还在输入")
-  await page.getByRole("button", { name: "选择位置" }).click()
+  await page.getByRole("button", { name: "选择目录" }).click()
   await picker.getByRole("button", { name: "计划归档" }).click()
   await expect(page.getByText("笔记位置已变更，请重新选择。")).toBeVisible()
   await expect(
     page.getByRole("navigation", { name: "目录路径" }),
   ).toContainText("外部整理")
   await expect(body).toHaveText("还在输入")
-  await page.getByRole("button", { name: "移动到", exact: true }).click()
+  await moveFromHeader(page)
   await picker.getByRole("button", { name: "未归类" }).click()
-  await expect(page.getByRole("button", { name: "选择位置" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "选择目录" })).toBeVisible()
   await page.getByRole("link", { name: "未归类", exact: true }).click()
   await expect(
     page.getByRole("link", { name: "冲突保护", exact: true }),

@@ -215,6 +215,7 @@ for (const mobile of [false, true]) {
     await picker.getByRole("searchbox").fill("books")
     await picker.getByTitle("Books", { exact: true }).click()
     await expect(iconTrigger).toContainText("📚")
+    await expect(breadcrumbs).toContainText("/📚")
     await iconTrigger.click()
     await picker.getByRole("tab", { name: "上传", exact: true }).click()
     await picker.getByLabel("上传图片").setInputFiles({
@@ -226,6 +227,7 @@ for (const mobile of [false, true]) {
     await expect(
       main.getByRole("button", { name: "选择图标" }).locator("img"),
     ).toHaveJSProperty("naturalWidth", 8)
+    await expect(breadcrumbs.locator("img")).toHaveJSProperty("naturalWidth", 8)
     await openSidebar()
     const updatedMenu = createMenu(updated)
     const image = updatedMenu.locator("..").locator("img")

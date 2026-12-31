@@ -43,8 +43,8 @@ export function TreeMenu({
   children?: ReactElement
   buttonClass?: string
   name: string
-  onRename: () => void
-  onDelete: () => void
+  onRename?: () => void
+  onDelete?: () => void
   onMove?: () => void
 }) {
   const { t } = useTranslation()
@@ -61,15 +61,17 @@ export function TreeMenu({
   const Separator = children ? ContextMenu.Separator : DropdownMenuSeparator
   const items = (
     <>
-      <Item
-        className={itemStyle}
-        onSelect={() => {
-          afterClose.current = onRename
-        }}
-      >
-        <Pencil />
-        {t("folders.rename")}
-      </Item>
+      {onRename && (
+        <Item
+          className={itemStyle}
+          onSelect={() => {
+            afterClose.current = onRename
+          }}
+        >
+          <Pencil />
+          {t("folders.rename")}
+        </Item>
+      )}
       {onMove && (
         <Item
           className={itemStyle}
@@ -103,19 +105,23 @@ export function TreeMenu({
           </Item>
         </>
       )}
-      <Separator className="my-1 h-px bg-border" />
-      <Item
-        className={
-          itemStyle +
-          " text-destructive focus:text-destructive [&_svg]:text-destructive"
-        }
-        onSelect={() => {
-          afterClose.current = onDelete
-        }}
-      >
-        <Trash2 />
-        {t("trash.delete")}
-      </Item>
+      {onDelete && (
+        <>
+          <Separator className="my-1 h-px bg-border" />
+          <Item
+            className={
+              itemStyle +
+              " text-destructive focus:text-destructive [&_svg]:text-destructive"
+            }
+            onSelect={() => {
+              afterClose.current = onDelete
+            }}
+          >
+            <Trash2 />
+            {t("trash.delete")}
+          </Item>
+        </>
+      )}
     </>
   )
   const label = t("folders.menu", { name })

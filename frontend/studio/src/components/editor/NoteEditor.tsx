@@ -24,10 +24,17 @@ import {
 import { LastEditedTime } from "@/components/Common/LastEditedTime"
 import { NoteTags } from "@/components/NoteTags"
 import { DraftNameInput } from "@/components/placement/DraftNameInput"
-import { LocationButton } from "@/components/placement/LocationPicker"
-import { type Location, outlineKey } from "@/components/placement/outline"
+import {
+  LocationButton,
+  LocationDialog,
+} from "@/components/placement/LocationPicker"
+import {
+  type Location,
+  locationKey,
+  outlineKey,
+} from "@/components/placement/outline"
 import { usePlacement } from "@/components/placement/PlacementProvider"
-import { NoteMenu } from "@/components/placement/TreeMenu"
+import { NoteMenu, TreeMenu } from "@/components/placement/TreeMenu"
 import { DirectoryBreadcrumbs } from "@/components/Sidebar/DirectoryBreadcrumbs"
 import {
   DialogContent as SnapshotContent,
@@ -105,6 +112,7 @@ export default function NoteEditor({
   const saveNow = useRef<(manual?: boolean) => Promise<void>>(async () => {})
   const [title, setTitle] = useState("")
   const [historyVersion, setHistoryVersion] = useState<number>()
+  const [movingDraft, setMovingDraft] = useState(false)
   const [linkOpen, setLinkOpen] = useState(false)
   const { chooser, insert: insertImages } = useNoteImageInsertion()
   const openBlockMenu = () => showBlocks.current?.()
@@ -536,6 +544,7 @@ export default function NoteEditor({
   }
   const active = currentNote()
   const location = active ?? draftLocation
+  const assigned = !!locationKey(location)
   async function chooseLocation(to: Location) {
     // An in-flight POST fixes the first location. Move the resulting note by ID.
     if (!persisted.current && pending.current) await pending.current
@@ -609,12 +618,14 @@ export default function NoteEditor({
       <title>{`${title.trim() || t("note.untitled")} | ${t("brand.name")}`}</title>
       <EditorHeaderSlot side="leading">
         <div className="flex min-w-0 items-center gap-2">
-          <LocationButton
-            current={location}
-            noteId={active?.id}
-            disabled={!canEdit}
-            choose={chooseLocation}
-          />
+          {!assigned && (
+            <LocationButton
+              current={location}
+              noteId={active?.id}
+              disabled={!canEdit}
+              choose={chooseLocation}
+            />
+          )}
           <DirectoryBreadcrumbs
             note={{
               folderId: location.folder_id,
@@ -734,6 +745,9 @@ export default function NoteEditor({
               <GripVertical className="size-4" />
             </button>
           )}
+          {!active && assigned && canEdit && (
+            <TreeMenu name={headerTitle} onMove={() => setMovingDraft(true)} />
+          )}
           {active && editor && (
             <NoteMenu
               note={active}
@@ -752,6 +766,14 @@ export default function NoteEditor({
           )}
         </div>
       </EditorHeaderSlot>
+      {movingDraft && (
+        <LocationDialog
+          current={location}
+          noteId={active?.id}
+          choose={chooseLocation}
+          close={() => setMovingDraft(false)}
+        />
+      )}
       {/* biome-ignore lint/a11y/useSemanticElements: The note title is edited as document text. */}
       <div
         ref={titleElement}
