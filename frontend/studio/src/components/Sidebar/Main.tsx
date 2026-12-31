@@ -68,6 +68,13 @@ export function Main({ items }: MainProps) {
                 >
                   <RouterLink
                     to={item.path}
+                    viewTransition={
+                      item.path === "/chat" &&
+                      pathname !== "/chat" &&
+                      !isMobile &&
+                      !window.matchMedia("(prefers-reduced-motion: reduce)")
+                        .matches
+                    }
                     aria-label={item.title}
                     state={item.path === "/chat" ? { chatId: draft } : {}}
                     search={item.path === "/" ? { draft } : {}}

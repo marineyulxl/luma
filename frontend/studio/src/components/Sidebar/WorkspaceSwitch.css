@@ -1,0 +1,119 @@
+.workspace-switch {
+  --switch-step: 2.25rem; /* 32px 图标按钮和 4px 间隔 */
+  --switch-timing: 220ms cubic-bezier(0.22, 0.75, 0.32, 1);
+  position: relative;
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  gap: 0.25rem;
+  margin: 0.75rem 0.75rem 0.25rem;
+}
+.workspace-indicator {
+  position: absolute;
+  inset: 0 var(--switch-step) 0 0;
+  pointer-events: none;
+  border-radius: var(--radius);
+  background: var(--studio-selection);
+}
+.workspace-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+.workspace-label > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-indent: 0.375rem;
+}
+[aria-pressed="true"] .workspace-label {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+[data-collapsible="icon"] .workspace-switch {
+  flex-direction: column;
+}
+[data-collapsible="icon"] .workspace-label {
+  display: none;
+}
+[data-collapsible="icon"] .workspace-indicator {
+  inset: 0 0 var(--switch-step);
+}
+.workspace-switch[data-chat="true"] .workspace-indicator {
+  transform: translateX(var(--switch-step));
+}
+[data-collapsible="icon"]
+  .workspace-switch[data-chat="true"]
+  .workspace-indicator {
+  transform: translateY(var(--switch-step));
+}
+@media (hover: hover) {
+  .workspace-switch button[aria-pressed="false"]:hover {
+    background: var(--studio-hover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-indicator {
+    transition: transform var(--switch-timing);
+  }
+  .workspace-label {
+    transition:
+      grid-template-columns var(--switch-timing),
+      opacity 160ms ease-out;
+  }
+  .workspace-switch button {
+    transition:
+      color var(--studio-timing),
+      background-color var(--studio-timing);
+  }
+
+  /* 保持搜索框、切换器和底栏可交互，只捕获内容区。 */
+  :root:has(.workspace-switch) {
+    view-transition-name: none;
+  }
+  .workspace-switch + [data-sidebar="content"] {
+    view-transition-name: workspace-list;
+  }
+  @media (min-width: 768px) {
+    .studio:has(.workspace-switch) [data-slot="sidebar-inset"] {
+      view-transition-name: workspace-page;
+    }
+  }
+  :root:has(.workspace-switch)::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(workspace-list),
+  ::view-transition-group(workspace-page) {
+    --offset: 0px;
+    overflow: clip;
+    animation-duration: 220ms;
+  }
+  ::view-transition-group(workspace-list) {
+    --offset: -12px;
+  }
+  :root:has(.workspace-switch[data-chat="true"])::view-transition-group(
+    workspace-list
+  ) {
+    --offset: 12px;
+  }
+  ::view-transition-old(workspace-list),
+  ::view-transition-old(workspace-page) {
+    animation: workspace-out 150ms ease-in both;
+  }
+  ::view-transition-new(workspace-list),
+  ::view-transition-new(workspace-page) {
+    animation: workspace-in 220ms cubic-bezier(0.22, 0.75, 0.32, 1) both;
+  }
+}
+@keyframes workspace-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--offset)));
+  }
+}
+@keyframes workspace-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--offset));
+  }
+}

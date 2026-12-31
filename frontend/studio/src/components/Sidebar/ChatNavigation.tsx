@@ -4,44 +4,57 @@ import { useContext } from "react"
 import { useTranslation } from "react-i18next"
 import { ChatHistoryContext, useChatId } from "@/components/chat/history"
 import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar"
+import "./WorkspaceSwitch.css"
 
 export function WorkspaceSwitch({ chat }: { chat: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const chats = useContext(ChatHistoryContext)
+  const switchView = () => {
+    const viewTransition = !window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches
+    if (chat) return navigate({ to: "/records", viewTransition })
+    return navigate({
+      to: "/chat",
+      state: { chatId: chats?.lastId ?? crypto.randomUUID() },
+      viewTransition,
+    })
+  }
   return (
     <nav
       aria-label={t("nav.switchView")}
-      className="flex gap-1 px-3 pt-3 pb-1 group-data-[collapsible=icon]:flex-col"
+      data-chat={chat}
+      className="workspace-switch"
     >
+      <span className="workspace-indicator" aria-hidden="true" />
       {[
         {
           icon: House,
           label: t("nav.home"),
           active: !chat,
-          enter: () => navigate({ to: "/records" }),
         },
         {
           icon: MessageCircle,
           label: t("nav.chats"),
           active: chat,
-          enter: () =>
-            navigate({ to: "/chat", state: { chatId: chats?.lastId } }),
         },
-      ].map(({ icon: Icon, label, active, enter }) => (
+      ].map(({ icon: Icon, label, active }) => (
         <button
           key={label}
           type="button"
           title={label}
           aria-label={label}
           aria-pressed={active}
-          className="flex h-11 items-center gap-1.5 md:h-7.5 md:py-1.25 rounded-(--radius) px-2 text-sm font-medium text-muted-foreground hover:bg-[var(--studio-hover)] aria-pressed:bg-[var(--studio-selection)] aria-pressed:text-[var(--studio-ink)] group-data-[collapsible=icon]:size-8"
+          className="relative flex h-11 items-center rounded-(--radius) px-2 text-sm font-medium text-muted-foreground aria-pressed:text-[var(--studio-ink)] md:h-7.5 group-data-[collapsible=icon]:size-8"
           onClick={() => {
-            if (!active) void enter()
+            if (!active) void switchView()
           }}
         >
-          <Icon className="size-4" />
-          <span className="group-data-[collapsible=icon]:hidden">{label}</span>
+          <Icon className="size-4 shrink-0" />
+          <span className="workspace-label" aria-hidden="true">
+            <span>{label}</span>
+          </span>
         </button>
       ))}
     </nav>

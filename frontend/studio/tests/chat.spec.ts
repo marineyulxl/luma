@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 import { directoryCreator, loginForNoteTest } from "./utils/notes"
 
 test.beforeEach(async ({ page }) => {
@@ -6,6 +6,14 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/records")
   await expect(page.getByRole("link", { name: "新对话" })).toBeVisible()
 })
+
+async function expectSelection(indicator: Locator, button: Locator) {
+  await expect(async () => {
+    const bounds = await button.boundingBox()
+    expect(bounds).not.toBeNull()
+    expect(await indicator.boundingBox()).toEqual(bounds)
+  }).toPass({ timeout: 2000 })
+}
 
 async function ask(page: Page, question: string) {
   const input = page.getByPlaceholder("问问灵脑…")
@@ -202,7 +210,9 @@ test("主页和对话共用左栏，右侧没有独立的历史中栏", async ({
   await expect(home).toHaveAttribute("aria-pressed", "true")
   await chats.click()
   await expect(chats).toHaveAttribute("aria-pressed", "true")
-  await expect(chats).toHaveCSS("background-color", "rgb(231, 231, 231)")
+  const indicator = page.locator(".workspace-indicator")
+  await expect(indicator).toHaveCSS("background-color", "rgb(231, 231, 231)")
+  await expectSelection(indicator, chats)
   const newChat = page.getByRole("link", { name: "新对话" })
   await expect(newChat).toHaveCSS("height", "30px")
   await expect(newChat).toHaveCSS("padding-block", "5px")
@@ -393,4 +403,55 @@ test("另一标签页先写入时，旧页面提示冲突且可恢复最新记�
   await expect(other.getByText("先保存的问题")).toBeVisible()
   await expect(other.getByText("不能覆盖")).toHaveCount(0)
   await other.close()
+})
+
+test("快速切回主页时定位选中块，减少动态效果时立即切换", async ({ page }) => {
+  const home = page.getByRole("button", { name: "主页", exact: true })
+  const chats = page.getByRole("button", { name: "对话", exact: true })
+  const indicator = page.locator(".workspace-indicator")
+  const initial = await home.boundingBox()
+  const search = page.getByRole("button", { name: "搜索记录" })
+  const searchBox = await search.boundingBox()
+  await expect(indicator).toHaveCSS("transition-duration", "0.22s")
+  await expect(page.getByRole("main")).toHaveCSS(
+    "view-transition-name",
+    "workspace-page",
+  )
+  await expect(page.locator('[data-sidebar="content"]')).toHaveCSS(
+    "view-transition-name",
+    "workspace-list",
+  )
+  await chats.press("Enter")
+  await expect(chats).toHaveAttribute("aria-pressed", "true")
+  await home.press("Enter")
+  await expect(home).toHaveAttribute("aria-pressed", "true")
+  await expect.poll(() => indicator.boundingBox()).toEqual(initial)
+  expect(await search.boundingBox()).toEqual(searchBox)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await chats.click()
+  await expect(chats).toHaveAttribute("aria-pressed", "true")
+  await expect(indicator).toHaveCSS("transition-duration", "0s")
+  expect(await indicator.boundingBox()).toEqual(await chats.boundingBox())
+  await expect(page.locator('[data-sidebar="content"]')).toHaveCSS(
+    "view-transition-name",
+    "none",
+  )
+})
+
+test("折叠左栏和手机抽屉切换视图时选中块跟随按钮", async ({ page }) => {
+  await page.getByRole("button", { name: "收起侧栏" }).click()
+  const indicator = page.locator(".workspace-indicator")
+  const chats = page.getByRole("button", { name: "对话", exact: true })
+  await chats.click()
+  await expect(chats).toHaveAttribute("aria-pressed", "true")
+  await expectSelection(indicator, chats)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("button", { name: "展开或收起目录" }).click()
+  const home = page.getByRole("button", { name: "主页", exact: true })
+  await home.click()
+  await expect(home).toHaveAttribute("aria-pressed", "true")
+  await expect(
+    page.getByRole("link", { name: "新建笔记", exact: true }),
+  ).toBeVisible()
+  await expectSelection(indicator, home)
 })

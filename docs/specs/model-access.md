@@ -26,7 +26,7 @@
 | GET | `/api/v1/ai/chat/notes/{note_id}/preview` | 预览本轮可用正文和服务商 | [预览和确认](../architecture/API.md#开发环境的流式对话) | 已注册并核对运行时 OpenAPI |
 | POST | `/api/v1/ai/chat/stream` | 开发环境超级用户发起一轮问答 | [请求限制与 SSE 事件](../architecture/API.md#开发环境的流式对话) | 已注册并核对运行时 OpenAPI |
 
-[Studio 对话页](../../frontend/studio/src/routes/_layout/chat.tsx)使用 `@assistant-ui/react` 的消息与输入组件和 `useDataStreamRuntime`。FastAPI 直接输出 UI Message Stream，沿用现有 SSE 和取消机制。普通对话仅发送当前问题及最近六轮成功的普通问答，不自动附带当前笔记。左栏在主页和对话之间切换，窄屏共用侧栏抽屉。[对话区](../../frontend/studio/src/components/chat/ChatThread.tsx)在空白页居中显示标题与输入框，发送后改为底部输入。「＋」菜单可追加示例问题，保留当前草稿，不自动发送。
+[Studio 对话页](../../frontend/studio/src/routes/_layout/chat.tsx)使用 `@assistant-ui/react` 的消息与输入组件和 `useDataStreamRuntime`。FastAPI 直接输出 UI Message Stream，沿用现有 SSE 和取消机制。普通对话仅发送当前问题及最近六轮成功的普通问答，不自动附带当前笔记。左栏在主页和对话之间切换，窄屏共用侧栏抽屉。[切换器](../../frontend/studio/src/components/Sidebar/ChatNavigation.tsx)使用 CSS 过渡，路由提交时用浏览器视图过渡切换列表和桌面主区。保留原有笔记离开检查，遵循[减少动态效果设置](../design/DESIGN.md)。[对话区](../../frontend/studio/src/components/chat/ChatThread.tsx)在空白页居中显示标题与输入框，发送后改为底部输入。「＋」菜单可追加示例问题，保留当前草稿，不自动发送。
 
 [引用笔记](../../frontend/studio/src/components/chat/NotePreview.tsx)沿用笔记选择器。预览展示接收方、问题和正文，确认后只提交笔记编号、版本、服务商、模型、确认标志和本次问题。流式响应开始前重新检查归属、版本和接收方。笔记作为参考资料放入用户消息，不能授予额外权限。引用轮次不自动重发，重试须重新选择并确认。
 

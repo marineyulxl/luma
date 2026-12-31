@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useLocation } from "@tanstack/react-router"
+import { useRouterState } from "@tanstack/react-router"
 import { isAxiosError } from "axios"
 import { createContext, useState } from "react"
 import { z } from "zod"
@@ -13,7 +13,12 @@ declare module "@tanstack/react-router" {
 }
 
 export function useChatId() {
-  return useLocation({ select: (location) => location.state.chatId })
+  // 离开对话时保留当前内容，直到路由提交并完成旧视图取样。
+  return useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      (location.pathname === "/chat" ? location : resolvedLocation)?.state
+        .chatId,
+  })
 }
 
 const base = "/api/v1/ai/chat/threads"

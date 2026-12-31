@@ -30,8 +30,10 @@ function ChatPage() {
     return <Navigate to="/records" replace />
 
   // 离开时地址已切换，旧页面尚未卸载，不能再跳回对话。
-  if (!inChat) return null
-  if (!chatId) return <Navigate to="/chat" replace state={{ chatId: draft }} />
+  if (!chatId)
+    return inChat ? (
+      <Navigate to="/chat" replace state={{ chatId: draft }} />
+    ) : null
   const current = chats.threads.find((t) => t.id === chatId)
   const title = current?.title ?? t("nav.newChat")
   return (
