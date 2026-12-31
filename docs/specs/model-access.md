@@ -2,30 +2,35 @@
 
 ## 开发范围
 
-[开发路线](../development/DEVELOPMENT.md#对话与-ai-开发路线) 3.1–3.5 覆盖单轮问答、流式输出、连续追问、手写 Agent 循环和服务端模型配置。默认沿用 DeepSeek，可显式切换到 OpenAI 的 Chat Completions 接口。开发者从终端或开发环境 API 发送公开练习材料。按 [PRD 的授权规则](../product/PRD.md#个人记忆与授权)，普通问答不读取真实笔记、收藏对话或附件。3.6 增加 Studio「新对话」入口，仅供开发环境超级用户使用。本次会话列表随账号工作区保存在内存，刷新或退出清空。暂不提供用户密钥管理和服务端持久化。
+[开发路线](../development/DEVELOPMENT.md#对话与-ai-开发路线) 3.1–3.5 覆盖单轮问答、流式输出、连续追问、手写 Agent 循环和服务端模型配置。默认沿用 DeepSeek，可显式切换到 OpenAI 的 Chat Completions 接口。开发者从终端或开发环境 API 发送公开练习材料。按 [PRD 的授权规则](../product/PRD.md#个人记忆与授权)，普通问答不读取真实笔记、收藏对话或附件。3.6 增加 Studio「新对话」入口，仅供开发环境超级用户使用。对话按账号保存，刷新后可继续，重新登录可从左栏找回。首问自动作为标题。暂不提供用户密钥管理、会话重命名、搜索或删除。
 
 3.7 点击「引用笔记」手选一篇笔记，本轮只使用预览中的正文和问题。用户确认前不请求模型。复用笔记列表和 assistant-ui 消息元数据，不将正文放入历史或交给模型自行从全库取材。
 
 ## 实现方案
 
-从 backend 运行 `uv run --locked python -m scripts.check_model` 做单轮检查，或运行 `uv run --locked python -m scripts.chat --demo` 重放两轮练习。去掉 `--demo` 进入交互模式。原 `scripts.check_deepseek` 固定使用 DeepSeek。无数据库变更。
+从 backend 运行 `uv run --locked python -m scripts.check_model` 做单轮检查，或运行 `uv run --locked python -m scripts.chat --demo` 重放两轮练习。去掉 `--demo` 进入交互模式。原 `scripts.check_deepseek` 固定使用 DeepSeek。Studio 需先应用[对话历史迁移](../architecture/DATABASE-DESIGN.md#迁移)。
 
 - [配置解析](../../backend/app/modules/ai/model.py)从后端配置选择供应商、模型与独立密钥，见[配置表](../development/DEVELOPMENT.md#第三阶段大模型接入与最小-agent-loop)。只在使用时校验。模型名最长 200 字符，以 ASCII 字母或数字开头，后续还允许点、下划线、冒号和连字符。地址固定，失败不切换。终端会话或一次 HTTP 请求使用同一份配置。
 - [模型调用](../../backend/app/modules/ai/completions.py)使用 OpenAI Python SDK 的 Chat Completions 消息格式。DeepSeek 关闭思考模式并使用 `max_tokens`，OpenAI 使用 `max_completion_tokens`。关闭自动重试，单轮检查预算 128 Token，流式每步预算 1024 Token。两者共用消息组装、流式事件、工具循环和错误处理。
 
-- [终端](../../backend/scripts/chat.py)与 [SSE 路由](../../backend/app/modules/ai/router.py) 共用 [chat](../../backend/app/modules/ai/agent.py)。仅成功时保存最后一步的问答。终端在进程内保留最近 6 轮，`/new` 清空，`/exit` 退出。HTTP 请求自带历史。取消关闭流并放弃本轮，Studio 可显示中断状态和已有片段。
+- [终端](../../backend/scripts/chat.py)与 [SSE 路由](../../backend/app/modules/ai/router.py) 共用 [chat](../../backend/app/modules/ai/agent.py)。仅成功的普通问答用于下一轮上下文。终端在进程内保留最近 6 轮，`/new` 清空，`/exit` 退出。HTTP 请求自带历史。取消时关闭流，Studio 保留中断状态和已有片段。
 - [工具](../../backend/app/modules/ai/tools.py)普通问答在两条内置样例中匹配。引用笔记时，仅在[本轮预览](../../backend/app/modules/ai/notes.py)的正文内按行查找关键词。按 index 合并参数片段，按 ID 对应工具回复。每条请求只接受字段 query，去除首尾空白后 1–64 字符。命中、空数组、不可用的工具和查询错误均回填模型，原始异常不外发。工具记录限本轮。第 4 步仍要求工具时直接终止，不再执行。
 
 | 方法 | 路径 | 用途 | 契约 | 状态 |
 | --- | --- | --- | --- | --- |
 | POST | `https://api.deepseek.com/chat/completions` | 第三方问答与工具选择 | [Chat Completions](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion)，流式时附工具说明，按步读取增量与用量 | 实测通过 |
 | POST | `https://api.openai.com/v1/chat/completions` | 可选供应商的问答与工具选择 | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)，与 DeepSeek 共用流式消息协议 | 离线模拟通过 |
+| GET | `/api/v1/ai/chat/threads` | 当前账号的会话列表 | [历史](../architecture/API.md#studio-对话历史) | 已验证 |
+| GET | `/api/v1/ai/chat/threads/{thread_id}` | 读取消息和当前分支 | [历史](../architecture/API.md#studio-对话历史) | 已验证 |
+| POST | `/api/v1/ai/chat/threads/{thread_id}/messages` | 创建首问或追加消息 | [历史](../architecture/API.md#studio-对话历史) | 已验证 |
 | GET | `/api/v1/ai/chat/notes/{note_id}/preview` | 预览本轮可用正文和服务商 | [预览和确认](../architecture/API.md#开发环境的流式对话) | 已注册并核对运行时 OpenAPI |
 | POST | `/api/v1/ai/chat/stream` | 开发环境超级用户发起一轮问答 | [请求限制与 SSE 事件](../architecture/API.md#开发环境的流式对话) | 已注册并核对运行时 OpenAPI |
 
 [Studio 对话页](../../frontend/studio/src/routes/_layout/chat.tsx)使用 `@assistant-ui/react` 的消息与输入组件和 `useDataStreamRuntime`。FastAPI 直接输出 UI Message Stream，沿用现有 SSE 和取消机制。普通对话仅发送当前问题及最近六轮成功的普通问答，不自动附带当前笔记。左栏在主页和对话之间切换，窄屏共用侧栏抽屉。[对话区](../../frontend/studio/src/components/chat/ChatThread.tsx)在空白页居中显示标题与输入框，发送后改为底部输入。「＋」菜单可追加示例问题，保留当前草稿，不自动发送。
 
 [引用笔记](../../frontend/studio/src/components/chat/NotePreview.tsx)沿用笔记选择器。预览展示接收方、问题和正文，确认后只提交笔记编号、版本、服务商、模型、确认标志和本次问题。流式响应开始前重新检查归属、版本和接收方。笔记作为参考资料放入用户消息，不能授予额外权限。引用轮次不自动重发，重试须重新选择并确认。
+
+[历史适配器](../../frontend/studio/src/components/chat/messages.ts)采用 [assistant-ui 自有数据库方案](https://www.assistant-ui.com/docs/integrations/persistence/custom-adapter)的 `ThreadHistoryAdapter`。现有左栏和路由管理会话选择，[React Query](../../frontend/studio/src/components/chat/history.ts)按账号加载摘要，进入会话再读取消息。第一条提问创建会话，回答在结束、停止或失败时追加，按会话串行写入。重新生成保留旧回答，用最新分支继续。未提交的草稿与流式生成中的临时状态不持久化。刷新和重新登录不重新请求模型。
 
 ## 开发任务
 
@@ -47,7 +52,13 @@
 - [x] AI-14 在 `frontend/studio/src/components/chat/` 实现选择、预览、确认或取消，隔离后续问答。
 - [x] AI-15 在 `backend/tests/modules/ai/` 和 `frontend/studio/tests/chat.spec.ts` 验证权限、版本冲突、确认与历史隔离。
 
+- [x] AI-16 新建独立会话和消息表，校验账号归属、重复请求和并发冲突。
+- [x] AI-17 使用官方消息适配器恢复历史，保留左栏、引用标识、工具状态和用量。
+- [x] AI-18 验证刷新、重新登录、保存重试、分支恢复和引用轮次隔离。
+
 ## 验收标准
+
+2026-12-31 本机隔离 PostgreSQL 验证[归属、追加与迁移](../../backend/tests/modules/ai/test_history.py)。Chromium [对话用例](../../frontend/studio/tests/chat.spec.ts)验证空白会话不写库、刷新追问、重新登录恢复、停止和失败轮次不重发、引用预览正文和授权不写入保存请求、重新生成、保存及读取重试和跨标签页冲突。浏览器使用模拟 Agent，未调用真实模型，未验证其他浏览器。
 
 3.7 取消时保留草稿且不发模型请求。跨账号、未确认、已删除或版本与模型发生变化时，均在外发前拒绝。超长正文标明截取范围。切回旧会话后，普通追问不带引用问答。左栏下方随主页和对话切换，聊天页不显示独立中栏。
 

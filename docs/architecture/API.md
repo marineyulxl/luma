@@ -51,7 +51,16 @@
 | `text-end`、`finish-step`、`finish` | `finishReason` 为 `stop`，本轮成功，下一轮只带最终回答和对应问题 |
 | `error` | `errorText` 提供脱敏后的错误，终止本轮 |
 
-流以 `data: [DONE]` 收尾。取消、失败和意外断流均不加入后续上下文。客户端停止时取消请求，服务端关闭上游流。服务端不保存历史。建流前沿用认证错误，普通账号返回 403，参数非法返回 422，未知供应商、模型名格式错误或缺少必要配置时返回 503（`ai_unavailable`）。调用失败不切换供应商。
+流以 `data: [DONE]` 收尾。取消、失败和意外断流均不加入后续上下文。客户端停止时取消请求，服务端关闭上游流。流式接口独立于历史存取，不根据会话编号自动补充上下文。建流前沿用认证错误，普通账号返回 403，参数非法返回 422，未知供应商、模型名格式错误或缺少必要配置时返回 503（`ai_unavailable`）。调用失败不切换供应商。
+
+### Studio 对话历史
+
+与流式对话共用开发环境和超级用户限制，独立于模型密钥。成功响应带 `Cache-Control: no-store`。只允许访问登录账号的会话，其他账号与不存在的会话均返回 404。
+
+- `GET /ai/chat/threads` 按最近更新时间倒序返回摘要数组，含 `id`、`title` 和 `updated_at`。标题取首问去掉首尾空白后的前 100 个字符。
+- `GET /ai/chat/threads/{thread_id}` 返回 `head_id` 和 `messages`。每条含 `id`、`parent_id`、`created_at` 与 `body`，由 assistant-ui 按父子关系和当前末条编号恢复分支。
+- `POST /ai/chat/threads/{thread_id}/messages` 提交 `id`、`parent_id`、`expected_head` 和 `body`，返回会话摘要。会话编号为 UUID。第一条必须是用户消息，父编号和预期末条编号均为 null，同时创建会话。之后每次按已知末条编号追加。重新生成时父编号仍指向原问题。同一会话内相同消息编号、父编号与正文可重试，内容不一致或末条过期返回 409。非法字段返回 422。
+- 用户消息体为 `role=user`、`text` 与可选的引用标题 `note_title`。回答体为 `role=assistant`、`text`、`status`（`complete`、`cancelled`、`error`）、`tools` 状态数组、`usage` 用量数组。不存工具参数、模型错误详情或引用授权。
 
 ## 灵脑目标接口
 

@@ -1,13 +1,14 @@
-import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
+import {
+  createFileRoute,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router"
 import { MessageSquarePlus } from "lucide-react"
-import { useContext } from "react"
+import { useContext, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChatThread } from "@/components/chat/ChatThread"
-import {
-  ChatHistoryContext,
-  messageText,
-  useChatId,
-} from "@/components/chat/history"
+import { ChatHistoryContext, useChatId } from "@/components/chat/history"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
@@ -20,11 +21,19 @@ function ChatPage() {
   const navigate = useNavigate()
   const chats = useContext(ChatHistoryContext)
   const chatId = useChatId()
+  const inChat = useLocation({
+    select: (location) => location.pathname === "/chat",
+  })
+  const [draft] = useState(() => crypto.randomUUID())
+  const [attempt, setAttempt] = useState(0)
   if (!import.meta.env.DEV || !user?.is_superuser || !chats)
     return <Navigate to="/records" replace />
 
-  const current = chats.threads.get(chatId)
-  const title = current?.[0] ? messageText(current[0]) : t("nav.newChat")
+  // 离开时地址已切换，旧页面尚未卸载，不能再跳回对话。
+  if (!inChat) return null
+  if (!chatId) return <Navigate to="/chat" replace state={{ chatId: draft }} />
+  const current = chats.threads.find((t) => t.id === chatId)
+  const title = current?.title ?? t("nav.newChat")
   return (
     <section className="flex h-full min-h-0 flex-col bg-[var(--studio-paper)]">
       <title>{`${t("nav.chats")} | ${t("brand.name")}`}</title>
@@ -48,11 +57,25 @@ function ChatPage() {
           <MessageSquarePlus />
         </Button>
       </header>
-      <ChatThread
-        key={chatId}
-        initialMessages={current}
-        onSettled={(messages) => chats.save(chatId, messages)}
-      />
+      {chats.list.isPending ? (
+        <p role="status" className="m-auto">
+          {t("note.loading")}
+        </p>
+      ) : !chats.list.data ? (
+        <div role="alert" className="m-auto text-sm">
+          {t("chat.loadFailed")}{" "}
+          <Button variant="ghost" onClick={() => void chats.list.refetch()}>
+            {t("chat.tryAgain")}
+          </Button>
+        </div>
+      ) : (
+        <ChatThread
+          key={`${chatId}:${attempt}`}
+          id={chatId}
+          chats={chats}
+          reload={() => setAttempt((n) => n + 1)}
+        />
+      )}
     </section>
   )
 }

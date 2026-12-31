@@ -10,6 +10,7 @@ from app.api.deps import SessionDep, get_current_active_superuser
 from app.api.schemas import ApiError, ErrorResponse
 from app.core.config import settings
 from app.modules.accounts.models import User
+from app.modules.ai import history
 from app.modules.ai.agent import chat
 from app.modules.ai.model import ModelConfig, ModelError, resolve_model
 from app.modules.ai.notes import preview_note
@@ -104,3 +105,30 @@ async def stream_chat(
     except ModelError as exc:
         yield ServerSentEvent(data={"type": "error", "errorText": str(exc)})
     yield ServerSentEvent(raw_data="[DONE]")
+
+
+def private_response(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+threads = APIRouter(prefix="/chat/threads", dependencies=[Depends(private_response)])
+
+
+@threads.get("")
+def list_threads(db: SessionDep, user: Superuser) -> list[history.Summary]:
+    return history.list_threads(db, user.id)
+
+
+@threads.get("/{thread_id}")
+def read_thread(thread_id: UUID, db: SessionDep, user: Superuser) -> history.History:
+    return history.read_thread(db, user.id, thread_id)
+
+
+@threads.post("/{thread_id}/messages")
+def append_message(
+    thread_id: UUID, data: history.AppendMessage, db: SessionDep, user: Superuser
+) -> history.Summary:
+    return history.append_message(db, user.id, thread_id, data)
+
+
+router.include_router(threads)

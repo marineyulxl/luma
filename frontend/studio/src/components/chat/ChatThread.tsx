@@ -2,14 +2,13 @@ import {
   type AssistantRuntime,
   AssistantRuntimeProvider,
   ComposerPrimitive,
-  type ThreadMessage,
   ThreadPrimitive,
   useAui,
   useAuiState,
 } from "@assistant-ui/react"
 import { useDataStreamRuntime } from "@assistant-ui/react-data-stream"
 import { ArrowUp, FileText, Plus, Square } from "lucide-react"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { NoteLinkDialog } from "@/components/editor/content/NoteLinkDialog"
 import { Button } from "@/components/ui/button"
@@ -22,21 +21,26 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { getAccessToken, refreshSession } from "@/lib/auth"
 import { ChatMessage } from "./ChatMessage"
-import { chatPayload } from "./history"
+import type { SaveState, useChatHistory } from "./history"
+import { chatPayload, createHistoryAdapter } from "./messages"
 import { NotePreview } from "./NotePreview"
 
 export function ChatThread({
-  initialMessages,
-  onSettled,
+  id,
+  chats,
+  reload,
 }: {
-  initialMessages?: readonly ThreadMessage[]
-  onSettled: (messages: readonly ThreadMessage[]) => void
+  id: string
+  chats: ReturnType<typeof useChatHistory>
+  reload: () => void
 }) {
   const { t } = useTranslation()
+  const [state, setState] = useState<SaveState>()
+  const [history] = useState(() => createHistoryAdapter(chats, id, setState))
   const runtime: AssistantRuntime = useDataStreamRuntime({
     api: `${import.meta.env.VITE_API_URL ?? ""}/api/v1/ai/chat/stream`,
     protocol: "ui-message-stream",
-    initialMessages,
+    adapters: { history },
     headers: async () => ({ Authorization: `Bearer ${getAccessToken()}` }),
     body: async () => chatPayload(runtime.thread.getState().messages),
     onResponse: async (response) => {
@@ -56,32 +60,46 @@ export function ChatThread({
       )
     },
   })
-  const save = useEffectEvent(onSettled)
   useEffect(() => {
     const thread = runtime.thread
-    const initial = thread.getState().messages
-    let lastId = initial[initial.length - 1]?.id
-    const unsubscribe = thread.subscribe(() => {
-      const { messages, isRunning } = thread.getState()
-      const last = messages[messages.length - 1]
-      if (
-        isRunning ||
-        last?.role !== "assistant" ||
-        last.status.type === "running" ||
-        last.id === lastId
-      )
-        return
-      lastId = last.id
-      save(messages)
-    })
     return () => {
-      unsubscribe()
       if (thread.getState().isRunning) thread.cancelRun()
     }
   }, [runtime])
+  if (state === "loadFailed")
+    return (
+      <div role="alert" className="m-auto text-sm">
+        {t("chat.loadFailed")}{" "}
+        <Button variant="ghost" onClick={reload}>
+          {t("chat.tryAgain")}
+        </Button>
+      </div>
+    )
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadBody />
+      {state && state !== "saved" && (
+        <div
+          className="text-center text-xs text-muted-foreground pb-2"
+          role={state === "saving" ? "status" : "alert"}
+        >
+          {t(`chat.${state}`)}
+          {state === "saveFailed" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void chats.save(id, setState)}
+            >
+              {t("chat.tryAgain")}
+            </Button>
+          )}
+          {state === "conflict" && (
+            <Button variant="ghost" size="sm" onClick={reload}>
+              {t("chat.reload")}
+            </Button>
+          )}
+        </div>
+      )}
     </AssistantRuntimeProvider>
   )
 }
@@ -89,6 +107,13 @@ export function ChatThread({
 function ThreadBody() {
   const { t } = useTranslation()
   const empty = useAuiState((s) => s.thread.isEmpty)
+  const loading = useAuiState((s) => s.thread.isLoading)
+  if (loading)
+    return (
+      <p className="m-auto" role="status">
+        {t("note.loading")}
+      </p>
+    )
   return (
     <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-8 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
       {!empty && (

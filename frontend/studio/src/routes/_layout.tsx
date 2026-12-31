@@ -75,6 +75,7 @@ function Layout() {
     <Studio
       key={user.id}
       owner={user.id}
+      canChat={!!user.is_superuser}
       account={user.username ?? user.email ?? user.id}
     />
   )
@@ -103,9 +104,17 @@ function usePaneWidth(key: string, initial: number, min: number, max: number) {
   return { value, min, max, onChange: setValue, reset: () => setValue(initial) }
 }
 
-function Studio({ owner, account }: { owner: string; account: string }) {
+function Studio({
+  owner,
+  account,
+  canChat,
+}: {
+  owner: string
+  account: string
+  canChat: boolean
+}) {
   const { t } = useTranslation()
-  const chats = useChatHistory()
+  const chats = useChatHistory(owner, canChat)
   const [searchOpen, setSearchOpen] = useState(false)
   const [focus, setFocus] = useState(false)
   // 等待懒加载路由匹配完成再切换布局，避免重新挂载上一页的草稿。

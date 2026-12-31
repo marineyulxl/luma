@@ -9,27 +9,14 @@ import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
-import { messageText } from "./history"
+import { messageStats, messageText } from "./messages"
 import "./chat.css"
-
-const usage = z.object({
-  name: z.literal("usage"),
-  data: z.object({
-    input: z.number().nullable(),
-    output: z.number().nullable(),
-    total: z.number().nullable(),
-  }),
-})
-const tool = z.object({
-  name: z.literal("tool"),
-  data: z.object({ status: z.enum(["hit", "empty", "error"]) }),
-})
 
 export function ChatMessage() {
   const { t } = useTranslation()
   const message = useAuiState((s) => s.message)
   const cited = useAuiState(
-    (s) => !!s.thread.messages[s.message.index - 1]?.metadata.custom.note,
+    (s) => !!s.thread.messages[s.message.index - 1]?.metadata.custom.noteTitle,
   )
   const title = message.metadata.custom.noteTitle
   const text = messageText(message)
@@ -70,11 +57,7 @@ export function ChatMessage() {
     detail?.includes("[DONE]") || detail === "Failed to fetch"
       ? undefined
       : detail
-  const data = message.metadata.unstable_data
-  const tools = data.flatMap(
-    (item) => tool.safeParse(item).data?.data.status ?? [],
-  )
-  const counts = data.flatMap((item) => usage.safeParse(item).data?.data ?? [])
+  const { tools, usage: counts } = messageStats(message)
   const count = (key: "input" | "output" | "total") =>
     counts.some((row) => row[key] === null) || !counts.length
       ? "—"

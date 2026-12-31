@@ -7,14 +7,17 @@
 | 范围 | 表 |
 | --- | --- |
 | 模板与认证 | user、item、auth_session |
+| Studio 对话 | ai_threads、ai_messages |
 | 记录 | contents、content_bodies、note_revisions、content_relations、content_sources、index_jobs |
 | 目录 | folders、tags、content_tags |
 | 附件 | attachments、content_attachments |
 | 来源与导入 | sources、source_versions、raw_assets、import_jobs、import_items、conversations、conversation_messages、ingestion_runs、normalized_documents |
 
-共 23 张表。业务模型按领域维护在 app/modules/*/models.py，原字段类型、约束、索引与中文备注已保留。完整业务字段设计见 [数据库目标](DATABASE-TARGET.md)，其中旧账号和会话部分不代表当前实现。
+共 25 张表。业务模型按领域维护在 app/modules/*/models.py，原字段类型、约束、索引与中文备注已保留。完整业务字段设计见 [数据库目标](DATABASE-TARGET.md)，其中旧账号和会话部分不代表当前实现。
 
 ## 迁移
+
+迁移 `c3d710ba2f86` 接在 `b71ef213ae04` 后。[Studio 对话](../../backend/app/modules/ai/models.py)独立于网页收藏。会话按账号和更新时间索引，保存首问标题和当前末条消息 ID。消息以会话 ID 和消息 ID 组成主键，保留父消息 ID、时间和经校验的 JSONB 消息体。写入时锁定所属会话并核对末条消息。删除账号级联删除会话和消息。回退会删除这两张表，已在临时 schema 验证回退和升级。本机开发库只执行升级。
 
 迁移 `b71ef213ae04` 接在 `a91f8e32d512` 后。将空间迁为顶层文件夹，原分类的上级取父分类或原空间。笔记的 `folder_id` 优先取原分类，其次取原空间，均为空时保持未归类。迁移覆盖回收站，保留笔记 ID 与父笔记关系。回退按当前顶层拆回空间，嵌套文件夹的简介在旧结构中无法保留。
 

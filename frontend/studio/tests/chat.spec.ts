@@ -83,7 +83,10 @@ test("停止和失败不进入历史，手机抽屉可重开对话", async ({ pa
     .click()
   await expect(page.getByText("正常提问")).toBeVisible()
   await page.reload()
-  await expect(page.getByText("今天想聊什么？")).toBeVisible()
+  await expect(page.getByText("正常提问")).toBeVisible()
+  await expect(page.getByText("已停止生成")).toBeVisible()
+  await ask(page, "重新打开后追问")
+  await expect(page.getByText(/历史 1 轮/)).toBeVisible()
 })
 
 test("缺少密钥可重试，断流不当作完成", async ({ page }) => {
@@ -212,6 +215,8 @@ test("主页和对话共用左栏，右侧没有独立的历史中栏", async ({
   ).toHaveCount(0)
   await expect(page.locator("main aside")).toHaveCount(0)
   expect((await history.boundingBox())!.x).toBeLessThan(40)
+  await newChat.click()
+  await expect(page.getByText("今天想聊什么？")).toBeVisible()
   await ask(page, "今天看什么书？")
   const row = history.getByRole("button", { name: "今天看什么书？" })
   await expect(row).toHaveCSS("height", "30px")
@@ -242,7 +247,9 @@ test("引用只发本轮，取消保留草稿，切回会话后跳过引用问�
   await ask(page, "普通历史")
   await expect(page.getByText(/共 14 Token/)).toBeVisible()
   const requests: string[] = []
+  const writes: string[] = []
   page.on("request", (r) => {
+    if (r.url().endsWith("/messages")) writes.push(r.postData()!)
     if (r.url().endsWith("/ai/chat/stream")) requests.push(r.postData()!)
   })
   const input = page.getByPlaceholder("问问灵脑…")
@@ -271,6 +278,12 @@ test("引用只发本轮，取消保留草稿，切回会话后跳过引用问�
   })
   expect(JSON.parse(requests[0]).messages).toHaveLength(1)
   expect(requests[0]).not.toContain(text)
+  await expect(page.getByText("正在保存对话…")).toHaveCount(0)
+  const payloads = writes.join("\n")
+  expect(payloads).toContain(title)
+  expect(payloads).not.toContain(text)
+  expect(payloads).not.toContain(id)
+  expect(payloads).not.toContain("confirmed")
   await page.getByRole("button", { name: "新对话" }).click()
   await page.getByRole("button", { name: "展开或收起目录" }).click()
   await page
@@ -278,10 +291,106 @@ test("引用只发本轮，取消保留草稿，切回会话后跳过引用问�
     .getByRole("button", { name: "普通历史" })
     .click()
   await expect(page.getByText(`本轮引用 · ${title}`)).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(`本轮引用 · ${title}`)).toBeVisible()
   await ask(page, "普通追问")
   await expect(page.getByText(/共 14 Token/)).toHaveCount(3)
   expect(requests).toHaveLength(2)
   expect(JSON.parse(requests[1]).messages).toHaveLength(3)
   expect(requests[1]).not.toContain("帮我概括")
   expect(requests[1]).not.toContain(id)
+})
+
+test("刷新恢复重新生成后的回答和用量，连续新建不产生空会话", async ({
+  page,
+}) => {
+  const newChat = page.getByRole("link", { name: "新对话" })
+  await newChat.click()
+  const history = page.getByRole("navigation", { name: "对话记录" })
+  await expect(page.getByText("今天想聊什么？")).toBeVisible()
+  const count = await history.getByRole("button").count()
+  await newChat.click()
+  await expect(history.getByRole("button")).toHaveCount(count)
+  const title = "保存后继续学习"
+  await ask(page, title)
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+  await page.getByRole("button", { name: "重新生成" }).click()
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+  await expect(page.getByText("正在保存对话…")).toHaveCount(0)
+  await expect(history.getByRole("button")).toHaveCount(count + 1)
+  await page.reload()
+  await expect(page.getByText(/共 14 Token/)).toHaveCount(1)
+  await expect(page.getByText("已找到样例笔记")).toBeVisible()
+  await expect(history.getByRole("button", { name: title })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+  await ask(page, "继续学习")
+  await expect(page.getByText(/历史 1 轮/)).toBeVisible()
+})
+
+test("历史保存失败时可单独重试，不重复请求模型", async ({ page }) => {
+  await page.goto("/chat")
+  let calls = 0
+  page.on("request", (r) => {
+    if (r.url().endsWith("/ai/chat/stream")) calls++
+  })
+  const endpoint = "**/ai/chat/threads/*/messages"
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  )
+  await ask(page, "断网后重试保存")
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+  await expect(page.getByRole("alert")).toContainText("对话未保存")
+  await page.unroute(endpoint)
+  await page.getByRole("button", { name: "重试", exact: true }).click()
+  await expect(page.getByText("正在保存对话…")).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+  expect(calls).toBe(1)
+})
+
+test("重新登录可恢复会话，历史加载失败能重试", async ({ page }) => {
+  await page.getByRole("link", { name: "新对话" }).click()
+  const title = "跨登录保存的对话"
+  await ask(page, title)
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+  await expect(page.getByText("正在保存对话…")).toHaveCount(0)
+  await page.getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: "退出登录" }).click()
+  await expect(page).toHaveURL("/login")
+  await loginForNoteTest(page)
+  await page.goto("/chat")
+  await page.route(
+    "**/ai/chat/threads/*",
+    (r) => r.fulfill({ status: 503, json: {} }),
+    { times: 1 },
+  )
+  await page.getByRole("button", { name: title }).click()
+  await expect(page.getByRole("alert")).toContainText("对话记录加载失败")
+  await expect(page.getByPlaceholder("问问灵脑…")).toHaveCount(0)
+  await page.getByRole("button", { name: "重试", exact: true }).click()
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+})
+
+test("另一标签页先写入时，旧页面提示冲突且可恢复最新记录", async ({ page }) => {
+  const title = "多标签页并发"
+  await page.goto("/chat")
+  await ask(page, title)
+  await expect(page.getByText(/共 14 Token/)).toBeVisible()
+  await expect(page.getByText("正在保存对话…")).toHaveCount(0)
+  const other = await page.context().newPage()
+  await other.goto("/chat")
+  await other.getByRole("button", { name: title }).click()
+  await expect(other.getByText(/共 14 Token/)).toBeVisible()
+  await ask(page, "先保存的问题")
+  await expect(page.getByText(/共 14 Token/)).toHaveCount(2)
+  await expect(page.getByText("正在保存对话…")).toHaveCount(0)
+  await ask(other, "不能覆盖")
+  await expect(other.getByText(/共 14 Token/)).toHaveCount(2)
+  await expect(other.getByRole("alert")).toContainText("其他页面已更新对话")
+  await other.getByRole("button", { name: "重新加载" }).click()
+  await expect(other.getByText("先保存的问题")).toBeVisible()
+  await expect(other.getByText("不能覆盖")).toHaveCount(0)
+  await other.close()
 })
